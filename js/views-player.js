@@ -245,6 +245,39 @@
         </div>
       </section>
 
+      <!-- STORIA E PERSONALITÀ -->
+      <section class="card">
+        <h2>Storia e Personalità</h2>
+        <div class="grid3" style="margin-bottom:8px">
+          <label class="f">Età<input id="bioAge" type="number" min="1" max="150" value="${esc(c.age ?? '')}" placeholder="12"></label>
+          <label class="f">Altezza<input id="bioHeight" value="${esc(c.bio?.height || '')}" placeholder="es. 1,50 m"></label>
+          <label class="f">Peso<input id="bioWeight" value="${esc(c.bio?.weight || '')}" placeholder="es. 45 kg"></label>
+          <label class="f">Occhi<input id="bioEyes" value="${esc(c.bio?.eyes || '')}" placeholder="es. Marroni"></label>
+          <label class="f">Carnagione<input id="bioSkin" value="${esc(c.bio?.skin || '')}" placeholder="es. Chiara"></label>
+          <label class="f">Capelli<input id="bioHair" value="${esc(c.bio?.hair || '')}" placeholder="es. Neri"></label>
+        </div>
+        <label class="f">Aspetto fisico
+          <textarea id="bioAppearance" placeholder="Segni particolari, corporatura, abbigliamento...">${esc(c.bio?.appearance || '')}</textarea>
+        </label>
+        <div class="grid2">
+          <label class="f">Tratti della Personalità
+            <textarea id="bioPersonality" placeholder="Come si comporta, abitudini...">${esc(c.bio?.personality || '')}</textarea>
+          </label>
+          <label class="f">Ideali
+            <textarea id="bioIdeals" placeholder="Principi e convinzioni...">${esc(c.bio?.ideals || '')}</textarea>
+          </label>
+          <label class="f">Legami
+            <textarea id="bioBonds" placeholder="Persone, luoghi o oggetti cari...">${esc(c.bio?.bonds || '')}</textarea>
+          </label>
+          <label class="f">Difetti
+            <textarea id="bioFlaws" placeholder="Debolezze, paure, vizi...">${esc(c.bio?.flaws || '')}</textarea>
+          </label>
+        </div>
+        <label class="f">Storia del Personaggio
+          <textarea id="bioBackstory" placeholder="Origini, famiglia, passato prima di Hogwarts...">${esc(c.bio?.backstory || '')}</textarea>
+        </label>
+      </section>
+
       <!-- PRIVILEGI & NOTE -->
       <section class="card">
         <h2>Privilegi, Talenti &amp; Note</h2>
@@ -399,6 +432,28 @@
       const mode = id === 'stealth' && d.stealthMode ? d.stealthMode : 'norm';
       rollCheck({ label: sk.it, bonus: d.skills[id].val, mode });
     });
+
+    const bindBio = (sel, key) => {
+      const el = root.querySelector(sel);
+      if (el) el.onchange = (e) => {
+        c.bio = c.bio || {};
+        c.bio[key] = e.target.value;
+        app.save(false);
+      };
+    };
+    const ageEl = root.querySelector('#bioAge');
+    if (ageEl) ageEl.onchange = (e) => { c.age = e.target.value === '' ? '' : +e.target.value; app.save(false); };
+    bindBio('#bioHeight', 'height');
+    bindBio('#bioWeight', 'weight');
+    bindBio('#bioEyes', 'eyes');
+    bindBio('#bioSkin', 'skin');
+    bindBio('#bioHair', 'hair');
+    bindBio('#bioAppearance', 'appearance');
+    bindBio('#bioPersonality', 'personality');
+    bindBio('#bioIdeals', 'ideals');
+    bindBio('#bioBonds', 'bonds');
+    bindBio('#bioFlaws', 'flaws');
+    bindBio('#bioBackstory', 'backstory');
 
     root.querySelector('#charFeats').onchange = (e) => { c.feats = e.target.value; app.save(false); };
     root.querySelector('#charNotes').onchange = (e) => { c.notes = e.target.value; app.save(false); };

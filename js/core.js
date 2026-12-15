@@ -258,7 +258,7 @@
       inspiration: false, corruption: 0, conditions: [], exhaustion: 0,
       slotsUsed: {}, spUsed: 0, sigUsed: {},
       wand: { wood: '', core: '', length: '', flex: '' }, patronus: '', pet: '',
-      bio: { appearance: '', personality: '', ideals: '', bonds: '', flaws: '', backstory: '' },
+      bio: { height: '', weight: '', eyes: '', skin: '', hair: '', appearance: '', personality: '', ideals: '', bonds: '', flaws: '', backstory: '' },
       features: '', notes: '', feats: '',
       spells: { known: [...FREE_SPELLS], fav: [] },
       inventory: [DEFAULT_CLOAK(house)], frogCards: [], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
@@ -358,7 +358,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v10';
+  const KEY = 'ww.v11';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -418,11 +418,11 @@
       ch.house = r.house;
       ch.year = 2;
       if (r.wand) ch.wand = { ...r.wand };
-      ch.portrait = `assets/portraits/anno_2_face/${r.slug}.png?v=10`;
-      ch.portraitFull = `assets/portraits/anno_2/${r.slug}.png?v=10`;
+      ch.portrait = `assets/portraits/anno_2_face/${r.slug}.png?v=11`;
+      ch.portraitFull = `assets/portraits/anno_2/${r.slug}.png?v=11`;
       ch.history = {
-        1: `assets/portraits/anno_1_bust/${r.slug}.png?v=10`,
-        2: `assets/portraits/anno_2_bust/${r.slug}.png?v=10`,
+        1: `assets/portraits/anno_1_bust/${r.slug}.png?v=11`,
+        2: `assets/portraits/anno_2_bust/${r.slug}.png?v=11`,
       };
       if (r.id === 'p1') {
         ch.style = 'intellect';
@@ -520,6 +520,44 @@
           note: 'Trovato nel Tunnel del Warlock · Proprietà ignote',
           desc: 'Antico anello recuperato nel Tunnel del Warlock. Le sue proprietà magiche e la sua origine sono ancora sconosciute.',
         });
+      }
+      if (r.id === 'p6') {
+        ch.style = 'intellect';
+        ch.school = 'divination';
+        ch.spec = 'Veggenti';
+        ch.level = 3;
+        ch.age = 12;
+        ch.abilities = { str: 11, dex: 13, con: 12, int: 16, wis: 11, cha: 13 };
+        ch.hp = { max: 21, cur: 21, temp: 0 };
+        ch.speed = 9;
+        ch.skills = { investigation: 1, creatures: 1, perception: 1, persuasion: 2 };
+        ch.feats = [
+          'Astuzia del Goblin (Talento Innato): taglia Piccola; vantaggio ai TS su Intelligenza, Saggezza e Carisma contro la magia; parli anche il Goblinese.',
+          'Tratti di Serpeverde: maestria in Persuasione (doppio bonus di competenza).',
+          'Divinazione · Veggente: Indovino / Percepire il pericolo.',
+          'Lanciare Incantesimi Rituali (Intelletto Lv.1).',
+        ].join('\n');
+        ch.bio = {
+          height: '1,20 m',
+          weight: '35 kg',
+          eyes: 'Marroni',
+          skin: 'Pelle scura',
+          hair: 'Marroni',
+          appearance: 'Statura minuta (1,20 m, 35 kg), pelle scura, occhi e capelli marroni. Indossa la divisa di Serpeverde.',
+          personality: '',
+          ideals: '',
+          bonds: '',
+          flaws: '',
+          backstory: '',
+        };
+        ch.spells = {
+          known: [
+            'Politio',
+            'Lumos/Nox', 'Wingardium Leviosa', 'Colovaria', 'Bombarda', 'Accio', 'Impervius',
+            'Sagittario', 'Locomotor Mortis', 'Protego', 'Incendio', 'Obscuro', 'Arresto Momentum',
+          ],
+          fav: [],
+        };
       }
       return {
         id: r.id,
