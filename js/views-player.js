@@ -101,15 +101,15 @@
           <button class="btn sm ghost act" id="manageGearBtn">Gestisci</button>
         </h2>
         ${d.equipped.length ? d.equipped.map(it => {
-          const imgSrc = it.img || (/mantell.*invernal/i.test(it.name) ? 'assets/gear/mantello_invernale.png' : '');
+          const imgSrc = it.img || (/mantell.*invernal/i.test(it.name) ? 'assets/gear/mantello_invernale_tassorosso.png' : '');
           return `
             <div class="item">
-              <div class="gear-thumb">
+              <div class="gear-thumb" data-view-it="${esc(it.id)}" style="cursor:pointer">
                 ${imgSrc
                   ? `<img src="${esc(imgSrc)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block'"><span style="display:none">${I.shield()}</span>`
                   : I.wand()}
               </div>
-              <div class="main">
+              <div class="main" data-view-it="${esc(it.id)}">
                 <b>${esc(it.name)}</b>
                 <div class="sub">${esc(it.note || it.cat || 'Equipaggiato')}</div>
               </div>
@@ -256,6 +256,10 @@
       });
     };
     root.querySelector('#manageGearBtn').onclick = () => openGearModal(c, app);
+    root.querySelectorAll('[data-view-it]').forEach(el => el.onclick = () => {
+      const it = (c.inventory || []).find(x => x.id === el.dataset.viewIt);
+      if (it) openItemDetailModal(it, c, app);
+    });
     root.querySelector('#editCharBtn').onclick = () => openEditCharModal(c, app);
     root.querySelectorAll('[data-hist-yr]').forEach(el => el.onclick = () => {
       const yr = el.dataset.histYr;
@@ -382,6 +386,41 @@
 
     root.querySelector('#charFeats').onchange = (e) => { c.feats = e.target.value; app.save(false); };
     root.querySelector('#charNotes').onchange = (e) => { c.notes = e.target.value; app.save(false); };
+  }
+
+  function openItemDetailModal(it, c, app) {
+    const imgSrc = it.img || '';
+    const body = `
+      ${imgSrc ? `<img class="pot-hero" src="${esc(imgSrc)}" alt="${esc(it.name)}">` : ''}
+      <dl class="kv">
+        <dt>Categoria</dt><dd>${esc(it.cat || 'Oggetto')}</dd>
+        <dt>Quantità</dt><dd>${it.qty || 1}</dd>
+        ${it.w ? `<dt>Peso</dt><dd>${it.w} lb</dd>` : ''}
+        ${it.container ? `<dt>Posizione</dt><dd>${esc(it.container)}</dd>` : ''}
+        <dt>Stato</dt><dd>${it.equipped ? 'Equipaggiato' : 'Nello zaino'}</dd>
+      </dl>
+      ${it.note ? `<p class="small"><b>Effetto rapido:</b> ${esc(it.note)}</p>` : ''}
+      ${it.desc ? it.desc.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('') : ''}
+    `;
+    openModal({
+      title: it.name,
+      body,
+      foot: `
+        <button class="btn house grow" id="dtToggleEq">${it.equipped ? 'Togli dall\'equipaggiamento' : 'Equipaggia'}</button>
+        <button class="btn ghost" id="dtEditIt">Modifica</button>
+      `,
+      onMount: (m) => {
+        m.querySelector('#dtToggleEq').onclick = () => {
+          it.equipped = !it.equipped;
+          closeModal();
+          app.save();
+        };
+        m.querySelector('#dtEditIt').onclick = () => {
+          closeModal();
+          openItemModal(it, c, app);
+        };
+      },
+    });
   }
 
   function openGearModal(c, app) {
@@ -815,7 +854,7 @@
           <div class="row" style="justify-content:space-between">
             <div>
               <b>Peso trasportato</b>
-              <div class="small muted">${d.weight.toFixed(1)} / ${d.carry.toFixed(0)} lb</div>
+              <div class="small muted">${d.weight.toFixed(1)} / ${d.carry.toFixed(0)} lb${d.hasBag ? ` · Nella Valigia: ${d.bagWeight.toFixed(1)} / 500 lb` : ''}</div>
             </div>
             <div class="row" style="gap:6px">
               <button class="btn sm ghost" id="catItemBtn">Catalogo</button>
@@ -828,8 +867,9 @@
           <h2>Oggetti nello Zaino</h2>
           ${(c.inventory || []).length ? c.inventory.map(it => `
             <div class="item">
-              <div class="main" data-edit-it="${it.id}">
-                <b>${it.equipped ? '[Equipaggiato] ' : ''}${esc(it.name)} ${it.qty > 1 ? `×${it.qty}` : ''}</b>
+              ${it.img ? `<div class="gear-thumb" data-view-bag="${esc(it.id)}" style="cursor:pointer"><img src="${esc(it.img)}" alt=""></div>` : ''}
+              <div class="main" data-view-bag="${esc(it.id)}">
+                <b>${it.equipped ? '[Equipaggiato] ' : ''}${esc(it.name)} ${it.qty > 1 ? `×${it.qty}` : ''}${it.container ? ` <span class="chip sch-tag" style="font-size:.64rem;padding:1px 6px">${esc(it.container)}</span>` : ''}</b>
                 <div class="sub">${esc(it.cat || 'Oggetto')}${it.w ? ` · ${it.w} lb` : ''}${it.note ? ` · ${esc(it.note)}` : ''}</div>
               </div>
               <div class="row nowrap" style="gap:4px">
@@ -893,9 +933,9 @@
     if (uiState.bagTab === 'bag') {
       root.querySelector('#addItemBtn').onclick = () => openItemModal(null, c, app);
       root.querySelector('#catItemBtn').onclick = () => openCatalogModal(c, app);
-      root.querySelectorAll('[data-edit-it]').forEach(el => el.onclick = () => {
-        const it = c.inventory.find(x => x.id === el.dataset.editIt);
-        if (it) openItemModal(it, c, app);
+      root.querySelectorAll('[data-view-bag]').forEach(el => el.onclick = () => {
+        const it = c.inventory.find(x => x.id === el.dataset.viewBag);
+        if (it) openItemDetailModal(it, c, app);
       });
       root.querySelectorAll('[data-it-inc]').forEach(b => b.onclick = () => {
         const it = c.inventory.find(x => x.id === b.dataset.itInc);

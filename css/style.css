@@ -37,7 +37,7 @@ body.h-elf        { --house: #5c462c; --house-2: #d4af53; }
 body.h-gm         { --house: #332352; --house-2: #d4af53; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; }
 body {
   font-family: var(--font-body);
   font-size: 17px;
@@ -110,7 +110,7 @@ h3 { font-size: 1rem; }
 .iconbtn:active { transform: scale(.96); }
 
 /* ---------------- main ---------------- */
-#view { padding: 14px; max-width: 900px; margin: 0 auto; outline: none; }
+#view { padding: 14px; max-width: 900px; width: 100%; margin: 0 auto; outline: none; overflow-x: hidden; }
 
 /* ---------------- tab bar ---------------- */
 #tabbar {
@@ -272,6 +272,7 @@ input[type=checkbox] { width: 19px; height: 19px; margin: 0; accent-color: var(-
   display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px;
   border: 1px solid rgba(110,75,28,.35); background: rgba(255,255,255,.28); padding: 8px 10px; border-radius: 3px;
 }
+.dnd-meta-grid > * { min-width: 0; overflow-wrap: anywhere; }
 .dnd-cell b { display: block; font-family: var(--font-title); font-size: .66rem; letter-spacing: .07em; text-transform: uppercase; color: var(--ink-soft); }
 .dnd-cell span { font-size: .92rem; font-weight: 600; color: var(--parch-ink); }
 

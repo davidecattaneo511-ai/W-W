@@ -229,20 +229,28 @@
 
   const FREE_SPELLS = ['Politio'];
 
-  const DEFAULT_CLOAK = () => ({
+  const HOUSE_CLOAKS = {
+    Gryffindor: 'assets/gear/mantello_invernale_grifondoro.png',
+    Hufflepuff: 'assets/gear/mantello_invernale_tassorosso.png',
+    Ravenclaw: 'assets/gear/mantello_invernale_corvonero.png',
+    Slytherin: 'assets/gear/mantello_invernale_serpeverde.png',
+  };
+
+  const DEFAULT_CLOAK = (house) => ({
     id: uid(),
     name: 'Mantello invernale',
     cat: 'Mantello',
     qty: 1,
     w: 20,
     equipped: true,
-    img: 'assets/gear/mantello_invernale.png',
+    img: HOUSE_CLOAKS[house] || 'assets/gear/mantello_invernale_tassorosso.png',
     note: 'CA 11 + DES (max 2) · Svantaggio a Furtività',
+    desc: 'Pesante mantello invernale richiesto per la frequenza ad Hogwarts. Protegge dal freddo e nasconde parzialmente i movimenti nei duelli (CA 11 + mod. DES, max 2), ma il peso e l\'ingombro impongono Svantaggio alle prove di Destrezza (Furtività).',
   });
 
-  function newCharacter(name, playerName) {
+  function newCharacter(name, playerName, house) {
     return {
-      v: 6, id: uid(), name: name || '', player: playerName || '', house: '', style: 'willpower', school: '', spec: '',
+      v: 7, id: uid(), name: name || '', player: playerName || '', house: house || '', style: 'willpower', school: '', spec: '',
       background: '', level: 1, xp: 0, year: 1, age: 11, portrait: '',
       abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
       saveExtra: {}, skills: {}, acOverride: '', speed: 9, initMisc: 0,
@@ -253,7 +261,7 @@
       bio: { appearance: '', personality: '', ideals: '', bonds: '', flaws: '', backstory: '' },
       features: '', notes: '', feats: '',
       spells: { known: [...FREE_SPELLS], fav: [] },
-      inventory: [DEFAULT_CLOAK()], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
+      inventory: [DEFAULT_CLOAK(house)], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
       updated: Date.now(),
     };
   }
@@ -289,15 +297,20 @@
         equipMods.push({ kind: 'bonus', label: `${cloak.name}: Vantaggio a Furtività` });
       }
     }
+    const hasBag = (c.inventory || []).some(i => /valigia espandibile/i.test(i.name));
+    if (hasBag) {
+      equipMods.push({ kind: 'bonus', label: 'Valigia Espandibile: capienza 500 lb (225 kg)' });
+    }
     if (c.acOverride !== '' && c.acOverride != null) ac = +c.acOverride;
     const slots = SLOTS[lvl] || [];
-    const weight = (c.inventory || []).reduce((t, i) => t + (+i.w || 0) * (+i.qty || 1), 0);
+    const weight = (c.inventory || []).reduce((t, i) => t + (i.container ? 0 : (+i.w || 0) * (+i.qty || 1)), 0);
+    const bagWeight = (c.inventory || []).reduce((t, i) => t + (i.container ? (+i.w || 0) * (+i.qty || 1) : 0), 0);
     const corr = CORRUPTION.find(t => c.corruption >= t.min && c.corruption <= t.max) || CORRUPTION[0];
     return {
-      st, lvl, pb, m, castMod, saves, skills, ac, slots, row, equipped, equipMods, stealthMode,
+      st, lvl, pb, m, castMod, saves, skills, ac, slots, row, equipped, equipMods, stealthMode, hasBag, bagWeight,
       dc: 8 + pb + castMod, atk: pb + castMod,
       init: m.dex + (+c.initMisc || 0), passive: 10 + skills.perception.val,
-      spMax: row.sp, weight, carry: (c.abilities.str || 10) * 7.5, corr,
+      spMax: row.sp, weight, carry: hasBag ? 500 : (c.abilities.str || 10) * 7.5, corr,
     };
   }
 
@@ -345,7 +358,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v6';
+  const KEY = 'ww.v7';
   const ROSTER = [
     { id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram' },
     { id: 'p2', name: 'Robert Flint', pin: 'Robert', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'robert' },
@@ -366,7 +379,7 @@
 
   function defaultState() {
     const players = ROSTER.map(r => {
-      const ch = newCharacter(r.name, r.name);
+      const ch = newCharacter(r.name, r.name, r.house);
       ch.house = r.house;
       ch.year = 2;
       ch.portrait = `assets/portraits/anno_2_face/${r.slug}.png`;
@@ -396,7 +409,7 @@
           fav: [],
         };
         ch.inventory = [
-          DEFAULT_CLOAK(),
+          DEFAULT_CLOAK(r.house),
           { id: uid(), name: 'Essenza di Purvincolo', cat: 'Pozione', qty: 4, w: 0.5, equipped: false, note: 'Cura 4d4+4 PF' },
           { id: uid(), name: 'Pozione Fungiface', cat: 'Pozione', qty: 3, w: 0.5, equipped: false, note: 'Pozione' },
           { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 3, w: 0, equipped: false, note: 'Numeri: 51, 88, 90' },
@@ -406,6 +419,62 @@
         ch.wallet = { g: 14, s: 16, k: 7, r: 0 };
       } else {
         ch.inventory.push({ id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0, equipped: true, note: '' });
+      }
+      if (r.id === 'p2') {
+        ch.inventory.push({
+          id: uid(), name: 'Deluminatore (Spegnino)', cat: 'Oggetto Magico', qty: 1, w: 0.5, equipped: true,
+          img: 'assets/gear/deluminatore.png',
+          note: 'Dono Prof.ssa McGranitt · Fiamme: 1/3 (Fiamma dell\'Architetto)',
+          desc: 'Conosciuto anche come "Spegnino", donato a Robert dalla Professoressa McGranitt. Con 1 azione può assorbire tutte le fonti di luce entro 18 metri (o una fonte specifica), conservandole al suo interno finché non vengono rilasciate con un altro clic. Può contenere fino a 3 fiamme diverse.\n\nFiamma attuale (1/3): Fiamma copiata dalla statua dell\'Architetto — quando rilasciata, illumina entro 6 metri rivelando antiche rune celate e iscrizioni magiche invisibili.',
+        });
+      }
+      if (r.id === 'p3') {
+        ch.inventory.push(
+          {
+            id: uid(), name: 'Valigia Espandibile', cat: 'Contenitore Magico', qty: 1, w: 15, equipped: true,
+            img: 'assets/gear/valigia_espandibile.png',
+            note: 'Capienza 500 lb (225 kg) · Peso fisso 15 lb (Borsa Conservante)',
+            desc: 'Valigia incantata con Incantesimo Estensivo Indetectabile (equivalente alla Borsa Conservante 5e). Pesa sempre 15 lb (circa 7 kg) indipendentemente dal contenuto e può contenere fino a 500 lb (225 kg) di oggetti in uno spazio extradimensionale. Estrarre un oggetto richiede 1 azione; capovolgerla con 1 azione fa uscire tutto il contenuto. Una creatura vivente all\'interno ha aria per 10 minuti.',
+          },
+          {
+            id: uid(), name: 'Liuto di Beda il Bardo', cat: 'Vessillo dell\'Anima', qty: 1, w: 3, equipped: false,
+            container: 'Valigia Espandibile', img: 'assets/gear/liuto.png',
+            note: 'Ammalia persone e creature (TS SAG CD 13, 1/riposo lungo)',
+            desc: 'Antico liuto probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione puoi suonare una melodia incantata udibile entro 9 metri: fino a 3 creature o esseri a tua scelta devono superare un Tiro Salvezza su Saggezza (CD 13 o tua CD Incantesimi se superiore) o restare Affascinati per 1 minuto (ripetono il TS se subiscono danni o se attaccati dai tuoi alleati). Ricarica: riposo lungo.',
+          },
+          {
+            id: uid(), name: 'Violino di Beda il Bardo', cat: 'Vessillo dell\'Anima', qty: 1, w: 2, equipped: false,
+            container: 'Valigia Espandibile', img: 'assets/gear/violino.png',
+            note: 'Ricongiunge anime ai corpi o le imprigiona (1/riposo lungo)',
+            desc: 'Antico violino probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione (1 volta per riposo lungo), scegli uno spirito o un\'anima separata dal corpo entro 9 metri:\n• Ricongiungimento: se consenziente o indebolita, l\'anima viene guidata di nuovo nel proprio corpo (stabilizza a 0 PF o termina possessioni/separazioni).\n• Prigionia: un\'entità spirituale ostile deve superare un TS su Carisma (CD 13 o tua CD Incantesimi) o restare sigillata nella cassa armonica per 1 ora.',
+          },
+          {
+            id: uid(), name: 'Strofilampada', cat: 'Oggetto Magico', qty: 10, w: 1, equipped: false,
+            container: 'Valigia Espandibile', img: 'assets/gear/strofilampada.png',
+            note: 'Lampada orientale · Strofinata produce luce magica (6 m + 6 m)',
+            desc: 'Vecchia lampada magica di provenienza orientale. Strofinandola con 1 azione si accende senza fuoco né olio, proiettando luce intensa per 6 metri e luce fioca per altri 6 metri per 1 ora (può essere spenta strofinandola di nuovo).',
+          },
+          {
+            id: uid(), name: 'Salinzucca', cat: 'Oggetto Magico', qty: 1, w: 3, equipped: false,
+            container: 'Valigia Espandibile', img: 'assets/gear/salinzucca.png',
+            note: 'Dono di Brodie Peapag · Hinkypunk cosciente (richiede sale marino)',
+            desc: 'Zucca di vetro donata da Brodie Peapag che racchiude un Hinkypunk dotato di coscienza. Versando una presa di sale marino al suo interno, l\'Hinkypunk si ridesta e può interagire, parlare e fare luce con la sua lanterna per 10 minuti prima di tornare a dormire.',
+          },
+          {
+            id: uid(), name: 'Folletto della Cornovaglia Impagliato', cat: 'Curiosità', qty: 1, w: 1, equipped: false,
+            container: 'Valigia Espandibile', img: 'assets/gear/folletto_cornovaglia_impagliato.png',
+            note: 'Conservato nella valigia espandibile',
+            desc: 'Un Folletto della Cornovaglia imbalsamato, conservato come trofeo o reperto magico all\'interno della valigia espandibile.',
+          }
+        );
+      }
+      if (r.id === 'p4') {
+        ch.inventory.push({
+          id: uid(), name: 'Anello Misterioso', cat: 'Anello', qty: 1, w: 0, equipped: true,
+          img: 'assets/gear/anello_misterioso.png',
+          note: 'Trovato nel tunnel del Warlock · Proprietà ignote',
+          desc: 'Antico anello recuperato nel tunnel dello Stregone (Warlock). Le sue proprietà magiche e la sua origine sono ancora sconosciute.',
+        });
       }
       return {
         id: r.id,
