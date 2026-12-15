@@ -7,7 +7,7 @@
 
   const {
     ABILITIES, SKILLS, STYLES, SCHOOLS, HOUSE_STYLE, CONDITIONS, SCHOOL_IT,
-    CATALOG, ACTIONS, METAMAGIC, FREE_SPELLS, esc, fmt, clamp, derive, uid,
+    CATALOG, ACTIONS, METAMAGIC, FREE_SPELLS, esc, fmt, clamp, derive, spellEligibility, uid,
     walletKnuts, knutsToWallet, fmtMoney,
   } = window.WW;
   const { toast, openModal, closeModal, rollCheck, openDiceModal, spellDetailModal } = window.UI;
@@ -37,8 +37,56 @@
     const hs = HOUSE_STYLE[c.house];
     const sch = SCHOOLS.find(s => s.id === c.school);
     const hpPct = d.lvl ? clamp(Math.round(((c.hp.cur || 0) / Math.max(1, c.hp.max || 1)) * 100), 0, 100) : 0;
+    const showLevelUp = !!(app.state.gm?.levelUpActive && !c.levelUpDone);
+    const avgHpGain = Math.max(1, (d.st.hd / 2 + 1) + d.m.con);
+    const isAsiLvl = /Aumento Caratteristica/i.test(d.row.feat || '');
 
     root.innerHTML = `
+      ${showLevelUp ? `
+        <section class="card house" id="levelUpCard" style="border-width:2px">
+          <h2>Salita di Livello · Sbloccata dal Preside
+            <button class="btn sm ghost act" id="lvlDoneBtn">Fatto</button>
+          </h2>
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div>
+              <div class="small muted">Livello attuale (${esc(d.st.it)})</div>
+              <b style="font-size:1.15rem">Livello ${d.lvl}</b>
+            </div>
+            <div class="row nowrap" style="gap:6px">
+              <button class="btn sm ghost" id="lvlMinus">−1</button>
+              <button class="btn sm house" id="lvlPlus">+1 Livello</button>
+            </div>
+          </div>
+          <div class="small" style="padding:6px 8px;border-radius:4px;background:rgba(0,0,0,.06);margin-bottom:8px">
+            <b>Nuovi parametri Lv.${d.lvl}:</b> Comp. +${d.pb} · Slot ${d.slots.map((s, i) => `${i + 1}°:${s}`).join(' ')} · ${d.row.cantrips} Trucchetti · ${d.row.known} Incantesimi${d.spMax ? ` · ${d.spMax} Punti Stregoneria` : ''}${d.row.feat ? `<br><b>Privilegi:</b> ${esc(d.row.feat)}` : ''}
+          </div>
+          <div class="row" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+            <span class="small"><b>PF Max: ${c.hp.max}</b></span>
+            <div class="row nowrap" style="gap:6px">
+              <button class="btn sm ghost" id="lvlHpAvg">+ Media (+${avgHpGain})</button>
+              <button class="btn sm ghost" id="lvlHpRoll">Tira 1d${d.st.hd}${fmt(d.m.con)}</button>
+            </div>
+          </div>
+          <div class="small muted" style="margin-bottom:4px">
+            Caratteristiche ${isAsiLvl ? '<span class="chip bonus-tag" style="font-size:.66rem;padding:1px 6px">Aumento Caratteristica disponibile!</span>' : ''}
+          </div>
+          <div class="grid3" style="gap:6px;margin-bottom:10px">
+            ${ABILITIES.map(a => `
+              <div class="stat" style="padding:5px 4px">
+                <div class="l">${a.sh} (${fmt(d.m[a.id])})</div>
+                <div class="row" style="justify-content:center;gap:4px;margin-top:2px">
+                  <button class="btn sm ghost" data-lu-ab="${a.id}" data-lu-d="-1" style="padding:1px 6px">−</button>
+                  <b>${c.abilities[a.id]}</b>
+                  <button class="btn sm ghost" data-lu-ab="${a.id}" data-lu-d="1" style="padding:1px 6px">+</button>
+                </div>
+              </div>`).join('')}
+          </div>
+          <div class="grid2">
+            <button class="btn sm house" id="lvlLearnSpellsBtn">Scegli Incantesimi</button>
+            <button class="btn sm ghost" id="lvlOpenEditBtn">Modifica Completa</button>
+          </div>
+        </section>` : ''}
+
       <!-- INTESTAZIONE D&D + CORNICE RITRATTO -->
       <section class="card house">
         <div class="dnd-hero">
@@ -457,6 +505,42 @@
 
     root.querySelector('#charFeats').onchange = (e) => { c.feats = e.target.value; app.save(false); };
     root.querySelector('#charNotes').onchange = (e) => { c.notes = e.target.value; app.save(false); };
+
+    if (showLevelUp) {
+      root.querySelector('#lvlMinus').onclick = () => { c.level = clamp((+c.level || 1) - 1, 1, 20); app.save(); };
+      root.querySelector('#lvlPlus').onclick = () => { c.level = clamp((+c.level || 1) + 1, 1, 20); app.save(); };
+      root.querySelector('#lvlHpAvg').onclick = () => {
+        c.hp.max = (+c.hp.max || 1) + avgHpGain;
+        c.hp.cur = (+c.hp.cur || 0) + avgHpGain;
+        toast(`+${avgHpGain} PF Max (nuovo massimo: ${c.hp.max})`);
+        app.save();
+      };
+      root.querySelector('#lvlHpRoll').onclick = () => {
+        const roll = Math.floor(Math.random() * d.st.hd) + 1;
+        const gain = Math.max(1, roll + d.m.con);
+        c.hp.max = (+c.hp.max || 1) + gain;
+        c.hp.cur = (+c.hp.cur || 0) + gain;
+        toast(`Dado Vita 1d${d.st.hd} (${roll}) ${fmt(d.m.con)} -> +${gain} PF Max (${c.hp.max})`, 3400);
+        app.save();
+      };
+      root.querySelectorAll('[data-lu-ab]').forEach(b => b.onclick = () => {
+        const id = b.dataset.luAb;
+        const delta = +b.dataset.luD;
+        c.abilities[id] = clamp((+c.abilities[id] || 10) + delta, 1, 30);
+        app.save();
+      });
+      root.querySelector('#lvlLearnSpellsBtn').onclick = () => {
+        uiState.spellMode = 'learn';
+        const tab = document.querySelector('#tabbar [data-tab="spells"]');
+        if (tab) tab.click();
+      };
+      root.querySelector('#lvlOpenEditBtn').onclick = () => openEditCharModal(c, app);
+      root.querySelector('#lvlDoneBtn').onclick = () => {
+        c.levelUpDone = true;
+        toast('Salita di Livello completata!');
+        app.save();
+      };
+    }
   }
 
   function openWandModal(c) {
@@ -927,13 +1011,20 @@
   function openSpellForChar(sp, c, app) {
     const known = new Set(c.spells?.known || []);
     const isKnown = known.has(sp.name);
+    const elig = spellEligibility(sp, c);
     spellDetailModal(sp, {
       isKnown,
+      elig,
       onToggleKnown: () => {
         c.spells = c.spells || { known: [], fav: [] };
-        if (isKnown) c.spells.known = c.spells.known.filter(x => x !== sp.name);
-        else c.spells.known.push(sp.name);
-        toast(isKnown ? `Rimosso ${sp.name}` : `Imparato ${sp.name}`);
+        if (isKnown) {
+          c.spells.known = c.spells.known.filter(x => x !== sp.name);
+          toast(`Rimosso ${sp.name}`);
+        } else {
+          if (!elig.ok) { toast(elig.reason); return; }
+          c.spells.known.push(sp.name);
+          toast(`Imparato ${sp.name}`);
+        }
         app.save();
       },
       onCast: sp.level > 0 ? () => castSpell(sp, c, app) : null,
@@ -947,10 +1038,13 @@
     const allSpells = window.WW_SPELLS || [];
     const known = new Set(c.spells?.known || []);
     const fav = new Set(c.spells?.fav || []);
+    const sch = SCHOOLS.find(s => s.id === c.school);
+    const learnableSet = new Set(allSpells.filter(sp => !known.has(sp.name) && spellEligibility(sp, c).ok).map(sp => sp.name));
 
     const q = uiState.spellQ.trim().toLowerCase();
     const list = allSpells.filter(sp => {
       if (uiState.spellMode === 'known' && !known.has(sp.name)) return false;
+      if (uiState.spellMode === 'learn' && !learnableSet.has(sp.name)) return false;
       if (uiState.spellLvl !== 'all' && sp.level !== +uiState.spellLvl) return false;
       if (uiState.spellSchool !== 'all' && sp.school !== uiState.spellSchool) return false;
       if (q && !(sp.name.toLowerCase().includes(q) || (sp.sub || '').toLowerCase().includes(q) || (sp.tags || '').toLowerCase().includes(q))) return false;
@@ -958,8 +1052,8 @@
     }).sort((a, b) => (fav.has(b.name) - fav.has(a.name)) || (a.level - b.level) || a.name.localeCompare(b.name));
 
     const freeSet = new Set(FREE_SPELLS || []);
-    const knownCantrips = allSpells.filter(s => s.level === 0 && known.has(s.name) && !freeSet.has(s.name)).length;
-    const knownLeveled = allSpells.filter(s => s.level > 0 && known.has(s.name)).length;
+    const knownCantrips = allSpells.filter(s => s.level === 0 && known.has(s.name) && !freeSet.has(s.name) && !/Scuola di Magia\s*-/i.test(s.tags || '')).length;
+    const knownLeveled = allSpells.filter(s => s.level > 0 && known.has(s.name) && !/Scuola di Magia\s*-/i.test(s.tags || '')).length;
 
     root.innerHTML = `
       <section class="card house">
@@ -985,8 +1079,17 @@
 
       <div class="seg">
         <button class="${uiState.spellMode === 'known' ? 'on' : ''}" data-sm="known">I miei (${known.size})</button>
+        <button class="${uiState.spellMode === 'learn' ? 'on' : ''}" data-sm="learn">Imparabili (${learnableSet.size})</button>
         <button class="${uiState.spellMode === 'all' ? 'on' : ''}" data-sm="all">Grimorio (${allSpells.length})</button>
       </div>
+
+      ${uiState.spellMode === 'learn' ? `
+        <section class="card" style="padding:10px 12px">
+          <div class="small">
+            <b>Idonei per te</b> (${esc(d.st.it)} Lv.${d.lvl}${sch ? ' · ' + esc(sch.it) : ''}): fino al <b>${d.slots.length}° livello</b>.<br>
+            <span class="muted">Spazi disponibili: <b>${Math.max(0, d.row.cantrips - knownCantrips)}</b> trucchetti · <b>${Math.max(0, d.row.known - knownLeveled)}</b> incantesimi.</span>
+          </div>
+        </section>` : ''}
 
       <div class="searchbar">
         <input id="spSearch" type="search" placeholder="Cerca incantesimo (es. Expelliarmus, Protego, Oscuro)..." value="${esc(uiState.spellQ)}">
@@ -1013,10 +1116,12 @@
                 <b>${esc(sp.name)}${isFree ? ' <span class="chip sch-tag" style="font-size:.66rem;padding:1px 6px">Gratuito</span>' : ''}</b>
                 <div class="sub">${esc(SCHOOL_IT[sp.school] || sp.school)} · ${esc(sp.time)}${tagNote}${sp.damage ? ' · ' + esc(sp.damage) : ''}</div>
               </div>
-              <button class="star ${isFav ? 'on' : ''}" data-sp-fav="${esc(sp.name)}" aria-label="Preferito">${I.star('ico', isFav)}</button>
+              ${uiState.spellMode === 'learn'
+                ? `<button class="btn sm house" data-sp-learn="${esc(sp.name)}">+ Impara</button>`
+                : `<button class="star ${isFav ? 'on' : ''}" data-sp-fav="${esc(sp.name)}" aria-label="Preferito">${I.star('ico', isFav)}</button>`}
             </div>`;
         }).join('')
-          : `<div class="empty">${uiState.spellMode === 'known' ? 'Non hai ancora aggiunto incantesimi.<br>Passa a "Grimorio" per impararli.' : 'Nessun incantesimo trovato.'}</div>`}
+          : `<div class="empty">${uiState.spellMode === 'known' ? 'Non hai ancora aggiunto incantesimi.<br>Passa a "Imparabili" per sceglierli.' : uiState.spellMode === 'learn' ? 'Nessun altro incantesimo apprendibile al tuo livello, scuola e stile attuali.' : 'Nessun incantesimo trovato.'}</div>`}
       </section>
     `;
 
@@ -1047,13 +1152,28 @@
       const sp = allSpells.find(s => s.name === el.dataset.spOpen);
       if (sp) openSpellForChar(sp, c, app);
     });
+    root.querySelectorAll('[data-sp-learn]').forEach(b => b.onclick = () => {
+      const sp = allSpells.find(s => s.name === b.dataset.spLearn);
+      if (!sp) return;
+      const elig = spellEligibility(sp, c);
+      if (!elig.ok) { toast(elig.reason); return; }
+      c.spells = c.spells || { known: [], fav: [] };
+      if (!c.spells.known.includes(sp.name)) c.spells.known.push(sp.name);
+      toast(`Imparato ${sp.name}!`);
+      app.save();
+    });
     root.querySelectorAll('[data-sp-fav]').forEach(b => b.onclick = () => {
       const name = b.dataset.spFav;
+      const sp = allSpells.find(s => s.name === name);
       c.spells = c.spells || { known: [], fav: [] };
       if (c.spells.fav.includes(name)) c.spells.fav = c.spells.fav.filter(x => x !== name);
       else {
+        if (!c.spells.known.includes(name) && sp) {
+          const elig = spellEligibility(sp, c);
+          if (!elig.ok) { toast(elig.reason); return; }
+          c.spells.known.push(name);
+        }
         c.spells.fav.push(name);
-        if (!c.spells.known.includes(name)) c.spells.known.push(name);
       }
       app.save();
     });

@@ -46,9 +46,21 @@
       g.desc.toLowerCase().includes(q) || g.container.toLowerCase().includes(q)
     ) : [];
 
+    const lvlActive = !!app.state.gm?.levelUpActive;
+    const lvlDoneCount = players.filter(p => p.char?.levelUpDone).length;
+
     root.innerHTML = `
       <section class="card dark">
-        <h2>Panoramica del Party (${players.length})</h2>
+        <div class="row" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+          <h2 style="margin:0">Panoramica del Party (${players.length})</h2>
+          <button class="btn sm ${lvlActive ? 'ghost' : 'house'}" id="gmLevelUpBtn">
+            ${lvlActive ? 'Chiudi Salita Livello' : 'Salita di Livello'}
+          </button>
+        </div>
+        ${lvlActive ? `
+          <div class="small" style="margin:0 0 8px;padding:6px 8px;border:1px solid var(--gold);border-radius:4px;background:rgba(212,175,55,.1)">
+            <b>Salita di Livello ATTIVA</b> su tutte le schede · Completati: <b>${lvlDoneCount}/${players.length}</b>
+          </div>` : ''}
         <p class="small muted" style="margin:0 0 8px">Controlla PF, CA, CD Magie o cerca qualsiasi oggetto/equipaggiamento posseduto dai giocatori.</p>
         <input id="gmGearSearch" type="search" placeholder="Cerca oggetto, bacchetta, pozione, giocatore..." value="${esc(gmUi.partyQ)}">
       </section>
@@ -90,6 +102,20 @@
           </section>`;
       }).join('')}
     `;
+
+    const gLvlBtn = root.querySelector('#gmLevelUpBtn');
+    if (gLvlBtn) gLvlBtn.onclick = () => {
+      app.state.gm = app.state.gm || {};
+      const next = !app.state.gm.levelUpActive;
+      app.state.gm.levelUpActive = next;
+      if (next) {
+        (app.state.players || []).forEach(p => { if (p.char) p.char.levelUpDone = false; });
+        toast('Salita di Livello attivata su tutte le schede del party!');
+      } else {
+        toast('Salita di Livello disattivata.');
+      }
+      app.save();
+    };
 
     const gInp = root.querySelector('#gmGearSearch');
     gInp.oninput = () => {

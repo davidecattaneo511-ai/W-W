@@ -194,11 +194,14 @@
         ${sp.condition ? `<dt>Condizione</dt><dd>${esc(sp.condition)}</dd>` : ''}
       </dl>
       ${(sp.desc || []).map(p => `<p>${esc(p)}</p>`).join('')}
+      ${!opts.isKnown && opts.elig && !opts.elig.ok ? `<p class="small" style="color:var(--bad);margin-top:8px"><b>Non apprendibile:</b> ${esc(opts.elig.reason)}</p>` : ''}
+      ${opts.elig?.isSchoolSpell ? `<p class="small" style="color:var(--ok);margin-top:8px"><b>Incantesimo della tua Scuola di Magia</b> (non occupa limiti conosciuti).</p>` : ''}
     `;
 
     const footBtns = [];
     if (opts.onToggleKnown) {
-      footBtns.push(`<button class="btn ${opts.isKnown ? 'ghost' : 'house'}" id="spKnownBtn">${opts.isKnown ? 'Nei tuoi incantesimi' : '+ Impara incantesimo'}</button>`);
+      const blocked = !opts.isKnown && opts.elig && !opts.elig.ok;
+      footBtns.push(`<button class="btn ${opts.isKnown ? 'ghost' : blocked ? 'ghost' : 'house'}" id="spKnownBtn" ${blocked ? 'disabled' : ''}>${opts.isKnown ? 'Nei tuoi incantesimi' : blocked ? 'Non apprendibile' : '+ Impara incantesimo'}</button>`);
     }
     if (opts.onCast && sp.level > 0) {
       footBtns.push(`<button class="btn" id="spCastBtn">Lancia (slot ${sp.level}°)</button>`);

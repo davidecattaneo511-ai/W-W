@@ -314,6 +314,50 @@
     };
   }
 
+  function spellSchoolReq(sp) {
+    const t = sp?.tags || '';
+    if (/Scuola di Magia\s*-\s*Incantesimi/i.test(t)) return 'charms';
+    if (/Scuola di Magia\s*-\s*Fatture/i.test(t)) return 'jhc';
+    if (/Scuola di Magia\s*-\s*Trasfigurazione/i.test(t)) return 'transfig';
+    if (/Scuola di Magia\s*-\s*Guarigione/i.test(t)) return 'healing';
+    if (/Scuola di Magia\s*-\s*Divinazione/i.test(t)) return 'divination';
+    return null;
+  }
+
+  function spellEligibility(sp, c) {
+    const d = derive(c);
+    const maxSlot = d.slots.length;
+    const freeSet = new Set(FREE_SPELLS || []);
+    const isFree = freeSet.has(sp.name);
+    const reqSchool = spellSchoolReq(sp);
+    const isSchoolSpell = !!reqSchool && reqSchool === c.school;
+    if (reqSchool && reqSchool !== c.school) {
+      const schName = SCHOOLS.find(s => s.id === reqSchool)?.it || reqSchool;
+      return { ok: false, isFree, isSchoolSpell: false, reason: `Riservato alla Scuola di Magia: ${schName}.` };
+    }
+    if (sp.level > maxSlot) {
+      return { ok: false, isFree, isSchoolSpell, reason: `Richiede slot di ${sp.level}° livello (${d.st.it} Lv.${d.lvl} arriva al ${maxSlot}°).` };
+    }
+    const known = new Set(c.spells?.known || []);
+    if (!known.has(sp.name) && !isFree && !isSchoolSpell) {
+      const allSpells = window.WW_SPELLS || [];
+      const knownCantrips = allSpells.filter(s => s.level === 0 && known.has(s.name) && !freeSet.has(s.name) && !spellSchoolReq(s)).length;
+      const knownLeveled = allSpells.filter(s => s.level > 0 && known.has(s.name) && !spellSchoolReq(s)).length;
+      if (sp.level === 0 && knownCantrips >= d.row.cantrips) {
+        return { ok: false, isFree, isSchoolSpell, reason: `Limite trucchetti raggiunto (${knownCantrips}/${d.row.cantrips} per ${d.st.it} Lv.${d.lvl}).` };
+      }
+      if (sp.level > 0 && knownLeveled >= d.row.known) {
+        return { ok: false, isFree, isSchoolSpell, reason: `Limite incantesimi raggiunto (${knownLeveled}/${d.row.known} per ${d.st.it} Lv.${d.lvl}).` };
+      }
+    }
+    return {
+      ok: true,
+      isFree,
+      isSchoolSpell,
+      reason: isSchoolSpell ? 'Incantesimo esclusivo della tua Scuola di Magia.' : '',
+    };
+  }
+
   // ---------------------------------------------------------- moneta
   const KNUT = { k: 1, s: 29, g: 493, r: 9860 };
   const walletKnuts = (w) => (w.k || 0) + (w.s || 0) * 29 + (w.g || 0) * 493 + (w.r || 0) * 9860;
@@ -358,7 +402,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v11';
+  const KEY = 'ww.v12';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -571,7 +615,7 @@
       v: 8,
       current: null,
       players,
-      gm: { pin: 'ruiu69', notes: '', session: '', party: {}, init: [], round: 1, turn: 0, npcs: [] },
+      gm: { pin: 'ruiu69', levelUpActive: false, notes: '', session: '', party: {}, init: [], round: 1, turn: 0, npcs: [] },
       cloud: { binId: '', apiKey: '' },
       rollLog: [],
     };
@@ -579,6 +623,6 @@
 
   window.WW = {
     ABILITIES, SKILLS, SLOTS, STYLES, SCHOOLS, HOUSE_STYLE, HOUSE_COLORS, CONDITIONS, CORRUPTION, SCHOOL_IT, CATALOG, ACTIONS, METAMAGIC,
-    FREE_SPELLS, ROSTER, potionImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
+    FREE_SPELLS, ROSTER, potionImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
   };
 })();
