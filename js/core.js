@@ -402,7 +402,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v13';
+  const KEY = 'ww.v14';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -504,18 +504,51 @@
         }
       }
       if (r.id === 'p2') {
-        ch.inventory.push({
-          id: uid(), name: 'Deluminatore (Spegnino)', cat: 'Oggetto Magico', qty: 1, w: 0.5, equipped: true,
-          img: 'assets/gear/deluminatore.png',
-          isDeluminator: true,
-          flames: [
-            { name: 'Fiamma dell\'Architetto', desc: 'Copiata dalla statua dell\'Architetto: illumina entro 6 metri rivelando antiche rune celate e iscrizioni magiche invisibili.', active: false },
-            null,
-            null,
+        ch.style = 'technique';
+        ch.school = 'charms';
+        ch.spec = 'Duellanti';
+        ch.background = 'Combinaguai';
+        ch.level = 3;
+        ch.age = 12;
+        ch.abilities = { str: 8, dex: 16, con: 14, int: 10, wis: 16, cha: 10 };
+        ch.hp = { max: 20, cur: 20, temp: 0 };
+        ch.speed = 9;
+        ch.skills = { sleight: 1, stealth: 1, insight: 1, perception: 1 };
+        ch.feats = [
+          'Magia Senza Bacchetta (Talento Innato): puoi lanciare senza bacchetta né componente somatica Accio, Alohomora, Colovaria, Illegibilus, Incendio Glacia, Pereo e Wingardium Leviosa (senza poter alzare il livello dello slot).',
+          'Tratti di Tassorosso: Lealtà Incrollabile (vantaggio ai TS contro effetti che ti costringano ad attaccare/agire contro un alleato); Visite alle Cucine (educato con elfi domestici ed esseri magici, accesso facile a spuntini).',
+          'Combinaguai: Pensatore Creativo (alibi inventati semi-plausibili, trovi scorciatoie e condividi segreti tra ribelli).',
+          'Incantesimi · Duellante (Lv.1): Colpo Mirato (puoi mirare a oggetti specifici o parti del corpo e limitare lì gli effetti dell\'incantesimo).',
+          'Tecnica (Lv.2–3): Fonte della Magia (4 Punti Stregoneria); Deviazione degli Incantesimi (Reazione: spendi PS pari a 2 × liv. incantesimo per superare automaticamente il TS o annullare l\'effetto e reindirizzarlo a una creatura entro 3 m); Metamagia: Incantesimo Gemello, Incantesimo Rapido.',
+        ].join('\n');
+        ch.spells = {
+          known: [
+            'Politio',
+            'Bombarda', 'Accio', 'Wingardium Leviosa', 'Alohomora',
+            'Petrificus Totalus', 'Protego', 'Diffindo',
+            'Stupeficium', 'Expelliarmus', 'Pellucidi Pellis', 'Muffliato',
           ],
-          note: 'Dono Prof.ssa McGranitt · 1/3 fiamme occupate',
-          desc: 'Conosciuto anche come "Spegnino", donato a Robert dalla Professoressa McGranitt. Con 1 azione assorbe tutte le fonti di luce entro 18 metri (o una fonte specifica), conservandole al suo interno finché non vengono rilasciate con un altro clic. Può contenere fino a 3 fiamme diverse.',
-        });
+          fav: ['Bombarda', 'Petrificus Totalus', 'Protego', 'Stupeficium'],
+        };
+        ch.wallet = { g: 0, s: 15, k: 0, r: 0 };
+        ch.inventory.push(
+          {
+            id: uid(), name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', qty: 1, w: 2, equipped: false,
+            note: 'Borsa scolastica, 3 abiti da lavoro neri, cappello a punta, 2 pergamene da 3 m, 3 piume, 2 boccette d\'inchiostro nero.',
+          },
+          {
+            id: uid(), name: 'Deluminatore (Spegnino)', cat: 'Oggetto Magico', qty: 1, w: 0.5, equipped: true,
+            img: 'assets/gear/deluminatore.png',
+            isDeluminator: true,
+            flames: [
+              { name: 'Fiamma dell\'Architetto', desc: 'Copiata dalla statua dell\'Architetto: illumina entro 6 metri rivelando antiche rune celate e iscrizioni magiche invisibili.', active: false },
+              null,
+              null,
+            ],
+            note: 'Dono Prof.ssa McGranitt · 1/3 fiamme occupate',
+            desc: 'Conosciuto anche come "Spegnino", donato a Robert dalla Professoressa McGranitt. Con 1 azione assorbe tutte le fonti di luce entro 18 metri (o una fonte specifica), conservandole al suo interno finché non vengono rilasciate con un altro clic. Può contenere fino a 3 fiamme diverse.',
+          }
+        );
       }
       if (r.id === 'p3') {
         ch.inventory.push(
