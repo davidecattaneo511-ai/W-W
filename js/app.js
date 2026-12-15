@@ -40,7 +40,28 @@
       const fab = document.getElementById('diceFab');
       fab.innerHTML = I.dice();
       fab.onclick = () => openDiceModal();
+      this.checkImportHash();
       this.render();
+    },
+
+    checkImportHash() {
+      const h = window.location.hash || '';
+      if (!h.startsWith('#import=')) return;
+      try {
+        const b64 = decodeURIComponent(h.slice(8));
+        const json = decodeURIComponent(escape(atob(b64)));
+        const data = JSON.parse(json);
+        if (data && data.pid && data.char) {
+          const target = this.state.players.find(p => p.id === data.pid);
+          if (target && confirm(`Importare la scheda aggiornata di "${data.char.name || target.label}"?`)) {
+            target.char = { ...target.char, ...data.char };
+            if (data.char.name) target.label = data.char.name;
+            this.save(false);
+            toast(`Scheda di ${target.label} aggiornata!`);
+          }
+        }
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      } catch (e) { console.error(e); }
     },
 
     save(rerender = true) {
@@ -236,8 +257,9 @@
     openSettingsModal() {
       const cur = this.state.current;
       const target = cur === 'gm' ? this.state.gm : this.currentPlayer();
+      const cloud = this.state.cloud || { binId: '', apiKey: '' };
       openModal({
-        title: 'Sicurezza & Backup',
+        title: 'Sicurezza, Condivisione & Cloud',
         body: `
           ${target ? `
             <label class="f">Password per questa area (lascia vuoto per disattivare)
@@ -245,15 +267,26 @@
             </label>
             <button class="btn house block sm" id="savePinBtn" style="margin-bottom:14px">Salva Password</button>
           ` : ''}
-          <div class="divider">Backup &amp; Condivisione</div>
-          <p class="small muted">Esporta un file JSON per condividere una scheda con il Preside o salvare l'intera campagna.</p>
+          <div class="divider">Condivisione Rapida</div>
+          <p class="small muted">Copia un link diretto con la tua scheda per inviarlo al Preside su WhatsApp/Drive, oppure esporta un file JSON.</p>
           <div class="grid2" style="margin-bottom:10px">
+            ${cur && cur !== 'gm' ? '<button class="btn sm house" id="copyLinkBtn">Copia Link Scheda</button>' : ''}
             ${cur && cur !== 'gm' ? '<button class="btn sm" id="expCharBtn">Esporta Scheda</button>' : ''}
             <button class="btn sm" id="expAllBtn">Esporta Tutto</button>
           </div>
           <label class="f">Importa Backup JSON (campagna o singola scheda)
             <input id="impFile" type="file" accept=".json,application/json">
           </label>
+          <div class="divider">Sincronizzazione Cloud (JSONBin.io)</div>
+          <p class="small muted">Opzionale: il Preside può creare un Bin gratuito su jsonbin.io e condividere Bin ID e Master Key con il party per sincronizzare le schede online.</p>
+          <div class="grid2">
+            <label class="f">Bin ID<input id="cBin" value="${esc(cloud.binId || '')}" placeholder="es. 65f..."></label>
+            <label class="f">API Key<input id="cKey" type="password" value="${esc(cloud.apiKey || '')}" placeholder="$2a$10$..."></label>
+          </div>
+          <div class="grid2">
+            <button class="btn sm house" id="cloudPushBtn">Invia al Cloud</button>
+            <button class="btn sm" id="cloudPullBtn">Scarica dal Cloud</button>
+          </div>
         `,
         onMount: (m) => {
           const sp = m.querySelector('#savePinBtn');
@@ -262,6 +295,19 @@
             this.save(false);
             toast(target.pin ? 'Password aggiornata.' : 'Password rimossa.');
             closeModal();
+          };
+          const cl = m.querySelector('#copyLinkBtn');
+          if (cl) cl.onclick = async () => {
+            const p = this.currentPlayer();
+            const payload = { pid: p.id, char: p.char };
+            const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+            const url = `${window.location.origin}${window.location.pathname}#import=${encodeURIComponent(b64)}`;
+            try {
+              await navigator.clipboard.writeText(url);
+              toast('Link scheda copiato! Invialo su WhatsApp.');
+            } catch {
+              prompt('Copia questo link:', url);
+            }
           };
           const ec = m.querySelector('#expCharBtn');
           if (ec) ec.onclick = () => {
@@ -272,6 +318,40 @@
           m.querySelector('#expAllBtn').onclick = () => {
             downloadJSON(`WW_Campagna_${new Date().toISOString().slice(0, 10)}.json`, this.state);
             toast('Backup completo esportato.');
+          };
+          const saveCloudCfg = () => {
+            this.state.cloud = { binId: m.querySelector('#cBin').value.trim(), apiKey: m.querySelector('#cKey').value.trim() };
+            this.save(false);
+            return this.state.cloud;
+          };
+          m.querySelector('#cloudPushBtn').onclick = async () => {
+            const cfg = saveCloudCfg();
+            if (!cfg.binId || !cfg.apiKey) { toast('Inserisci Bin ID e API Key.'); return; }
+            try {
+              const res = await fetch(`https://api.jsonbin.io/v3/b/${cfg.binId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'X-Master-Key': cfg.apiKey },
+                body: JSON.stringify(this.state),
+              });
+              toast(res.ok ? 'Campagna salvata sul Cloud.' : 'Errore Cloud: ' + res.status);
+            } catch { toast('Errore di rete.'); }
+          };
+          m.querySelector('#cloudPullBtn').onclick = async () => {
+            const cfg = saveCloudCfg();
+            if (!cfg.binId || !cfg.apiKey) { toast('Inserisci Bin ID e API Key.'); return; }
+            try {
+              const res = await fetch(`https://api.jsonbin.io/v3/b/${cfg.binId}/latest`, {
+                headers: { 'X-Master-Key': cfg.apiKey },
+              });
+              if (!res.ok) { toast('Errore Cloud: ' + res.status); return; }
+              const data = await res.json();
+              if (data.record?.players) {
+                this.state = { ...data.record, cloud: cfg, current: this.state.current };
+                closeModal();
+                this.save();
+                toast('Campagna aggiornata dal Cloud.');
+              }
+            } catch { toast('Errore di rete.'); }
           };
           m.querySelector('#impFile').onchange = (e) => {
             const file = e.target.files[0];

@@ -318,13 +318,13 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v3';
+  const KEY = 'ww.v4';
   const ROSTER = [
     { id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram' },
     { id: 'p2', name: 'Robert Flint', pin: 'Robert', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'robert' },
     { id: 'p3', name: 'Ennon', pin: 'Ennon', house: 'House-elf', color: 'h-elf', slug: 'ennon' },
     { id: 'p4', name: 'Livia Albano', pin: 'Livia', house: 'Ravenclaw', color: 'h-ravenclaw', slug: 'livia' },
-    { id: 'p5', name: 'Cyrus Gryllus Acheta', pin: 'Cyrus', house: 'Slytherin', color: 'h-slytherin', slug: 'cyrus' },
+    { id: 'p5', name: 'Cyrus Gryllus Acheta', pin: 'Cyrus', color: 'h-slytherin', house: 'Slytherin', slug: 'cyrus' },
     { id: 'p6', name: 'Alexander Stowok', pin: 'Alexander', house: 'Slytherin', color: 'h-slytherin', slug: 'alexander' },
   ];
 
@@ -342,11 +342,41 @@
       const ch = newCharacter(r.name, r.name);
       ch.house = r.house;
       ch.year = 2;
-      ch.portrait = `assets/portraits/anno_2/${r.slug}.png`;
+      ch.portrait = `assets/portraits/anno_2_face/${r.slug}.png`;
+      ch.portraitFull = `assets/portraits/anno_2/${r.slug}.png`;
       ch.history = {
         1: `assets/portraits/anno_1_bust/${r.slug}.png`,
         2: `assets/portraits/anno_2_bust/${r.slug}.png`,
       };
+      if (r.id === 'p1') {
+        ch.style = 'intellect';
+        ch.school = 'healing';
+        ch.spec = 'Guaritori';
+        ch.level = 3;
+        ch.abilities = { str: 8, dex: 14, con: 14, int: 16, wis: 14, cha: 9 };
+        ch.hp = { max: 22, cur: 22, temp: 0 };
+        ch.acOverride = 13;
+        ch.speed = 9;
+        ch.skills = { sleight: 1, stealth: 1, investigation: 1, medicine: 1, potions: 1 };
+        ch.feats = 'Lanciare Incantesimi Rituali (Intelletto Lv.1)\nSo preparare Star Grass Salve\nVantaggio ai Tiri Salvezza contro Paura (annotato su scheda)';
+        ch.notes = 'Figurine delle Cioccorane (Carte Maghi): #51, #88, #90';
+        ch.spells = {
+          known: [
+            'Anapneo', 'Accio', 'Alohomora', 'Lumos/Nox', 'Furnunculus', 'Genu Recurvatum', 'Infirma Cerebra', 'Gratta e Netta',
+            'Reparifors', 'Protego', 'Inanimatus Conjurus', 'Petrificus Totalus', 'Obscuro', 'Episkey',
+            'Expelliarmus', 'Geminio', 'Sputalumache', 'Stupeficium',
+          ],
+          fav: [],
+        };
+        ch.inventory = [
+          { id: uid(), name: 'Essenza di Purvincolo', cat: 'Pozione', qty: 4, w: 0.5, equipped: false, note: 'Cura 4d4+4 PF' },
+          { id: uid(), name: 'Pozione Fungiface', cat: 'Pozione', qty: 3, w: 0.5, equipped: false, note: 'Pozione' },
+          { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 3, w: 0, equipped: false, note: 'Numeri: 51, 88, 90' },
+          { id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0, equipped: true, note: '' },
+          { id: uid(), name: 'Zaino scolastico', cat: 'Equipaggiamento', qty: 1, w: 2, equipped: false, note: '' },
+        ];
+        ch.wallet = { g: 14, s: 16, k: 7, r: 0 };
+      }
       return {
         id: r.id,
         label: r.name,
@@ -356,10 +386,11 @@
       };
     });
     return {
-      v: 3,
+      v: 4,
       current: null,
       players,
       gm: { pin: 'ruiu69', notes: '', session: '', party: {}, init: [], round: 1, turn: 0, npcs: [] },
+      cloud: { binId: '', apiKey: '' },
       rollLog: [],
     };
   }

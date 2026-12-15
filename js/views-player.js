@@ -41,7 +41,7 @@
       <!-- INTESTAZIONE D&D + CORNICE RITRATTO -->
       <section class="card house">
         <div class="dnd-hero">
-          <div class="portrait-wrap" id="portraitTrigger" title="Tocca per cambiare ritratto">
+          <div class="portrait-wrap" id="portraitTrigger" title="Tocca per ingrandire">
             ${I.corner().replace('class="ornament"', 'class="ornament tl"')}
             ${I.corner().replace('class="ornament"', 'class="ornament tr"')}
             ${I.corner().replace('class="ornament"', 'class="ornament br"')}
@@ -49,7 +49,7 @@
             <div class="portrait-box">
               ${c.portrait
                 ? `<img src="${esc(c.portrait)}" alt="${esc(c.name)}">`
-                : `<div class="ph">${I.portrait()}<span>Ritratto<br>Tocca per caricare</span></div>`}
+                : `<div class="ph">${I.portrait()}<span>Ritratto</span></div>`}
             </div>
             <div class="portrait-cap">${hs ? esc(hs.it) : 'Mago / Strega'} · ${c.year || 1}° Anno</div>
           </div>
@@ -218,7 +218,14 @@
     `;
 
     // Handlers
-    root.querySelector('#portraitTrigger').onclick = () => openPortraitModal(c, app);
+    root.querySelector('#portraitTrigger').onclick = () => {
+      const fullImg = c.portraitFull || (c.portrait ? c.portrait.replace('anno_2_face/', 'anno_2/') : '');
+      if (!fullImg) return;
+      openModal({
+        title: `${c.name || 'Personaggio'} · Anno ${c.year || 2}`,
+        body: `<div class="center"><img src="${esc(fullImg)}" alt="${esc(c.name)}" style="max-width:100%;max-height:68vh;border-radius:6px;border:2px solid var(--gold)"></div>`,
+      });
+    };
     root.querySelector('#editCharBtn').onclick = () => openEditCharModal(c, app);
     root.querySelectorAll('[data-hist-yr]').forEach(el => el.onclick = () => {
       const yr = el.dataset.histYr;
@@ -344,60 +351,6 @@
 
     root.querySelector('#charFeats').onchange = (e) => { c.feats = e.target.value; app.save(false); };
     root.querySelector('#charNotes').onchange = (e) => { c.notes = e.target.value; app.save(false); };
-  }
-
-  function openPortraitModal(c, app) {
-    openModal({
-      title: 'Ritratto del Personaggio',
-      body: `
-        <p class="small muted" style="margin-top:0">Carica un'immagine dal dispositivo (verrà ridimensionata automaticamente) oppure incolla un indirizzo URL.</p>
-        <label class="f">Carica immagine dal dispositivo
-          <input id="pFile" type="file" accept="image/*">
-        </label>
-        <label class="f">Oppure URL immagine
-          <input id="pUrl" type="url" value="${c.portrait && !c.portrait.startsWith('data:') ? esc(c.portrait) : ''}" placeholder="https://...">
-        </label>
-      `,
-      foot: `
-        <button class="btn house grow" id="pSaveUrl">Salva URL</button>
-        ${c.portrait ? '<button class="btn danger" id="pRemove">Rimuovi</button>' : ''}
-      `,
-      onMount: (m) => {
-        m.querySelector('#pFile').onchange = (e) => {
-          const file = e.target.files[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            const img = new Image();
-            img.onload = () => {
-              const maxW = 420;
-              const scale = Math.min(1, maxW / Math.max(img.width, img.height));
-              const canvas = document.createElement('canvas');
-              canvas.width = Math.round(img.width * scale);
-              canvas.height = Math.round(img.height * scale);
-              canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-              c.portrait = canvas.toDataURL('image/jpeg', 0.82);
-              closeModal();
-              app.save();
-              toast('Ritratto aggiornato.');
-            };
-            img.src = reader.result;
-          };
-          reader.readAsDataURL(file);
-        };
-        m.querySelector('#pSaveUrl').onclick = () => {
-          c.portrait = m.querySelector('#pUrl').value.trim();
-          closeModal();
-          app.save();
-        };
-        const rm = m.querySelector('#pRemove');
-        if (rm) rm.onclick = () => {
-          c.portrait = '';
-          closeModal();
-          app.save();
-        };
-      },
-    });
   }
 
   function openConditionsModal(c, app) {
