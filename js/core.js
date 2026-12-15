@@ -358,14 +358,49 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v7';
+  const KEY = 'ww.v8';
   const ROSTER = [
-    { id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram' },
-    { id: 'p2', name: 'Robert Flint', pin: 'Robert', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'robert' },
-    { id: 'p3', name: 'Ennon', pin: 'Ennon', house: 'House-elf', color: 'h-elf', slug: 'ennon' },
-    { id: 'p4', name: 'Livia Albano', pin: 'Livia', house: 'Ravenclaw', color: 'h-ravenclaw', slug: 'livia' },
-    { id: 'p5', name: 'Cyrus Gryllus Acheta', pin: 'Cyrus', color: 'h-slytherin', house: 'Slytherin', slug: 'cyrus' },
-    { id: 'p6', name: 'Alexander Stowok', pin: 'Alexander', house: 'Slytherin', color: 'h-slytherin', slug: 'alexander' },
+    {
+      id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
+      wand: {
+        wood: 'Carpino', core: 'Piuma di Fenice', length: '10¾ pollici', flex: 'Flessibile',
+        maker: 'Ollivander', img: 'assets/gear/bacchetta_vikram.png',
+        notes: 'Acquistata da Ollivander. Il legno di carpino sceglie maghi con una vocazione pura e decisa; la piuma di fenice è il nucleo più raro, capace della più ampia gamma di magie.',
+      },
+    },
+    {
+      id: 'p2', name: 'Robert Flint', pin: 'Robert', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'robert',
+      wand: {
+        wood: 'Pino', core: 'Crine di Unicorno', length: '12¾ pollici', flex: 'Cedevole',
+        maker: 'Ollivander', img: 'assets/gear/bacchetta_robert.png',
+        notes: 'Acquistata da Ollivander. Il pino predilige maghi indipendenti e creativi; il crine di unicorno garantisce una magia costante, fedele e priva di sbalzi.',
+      },
+    },
+    { id: 'p3', name: 'Ennon', pin: 'Ennon', house: 'House-elf', color: 'h-elf', slug: 'ennon', wand: null },
+    {
+      id: 'p4', name: 'Livia Albano', pin: 'Livia', house: 'Ravenclaw', color: 'h-ravenclaw', slug: 'livia',
+      wand: {
+        wood: 'Faggio', core: 'Corda di Cuore di Drago', length: '9¾ pollici', flex: 'Ragionevolmente flessibile',
+        maker: 'Ollivander', img: 'assets/gear/bacchetta_livia.png',
+        notes: 'Acquistata da Ollivander. Il legno di faggio si lega a chi possiede saggezza e finezza d\'animo; la corda di cuore di drago sprigiona incantesimi di grande potenza.',
+      },
+    },
+    {
+      id: 'p5', name: 'Cyrus Gryllus Acheta', pin: 'Cyrus', house: 'Slytherin', color: 'h-slytherin', slug: 'cyrus',
+      wand: {
+        wood: 'Pino', core: 'Crine di Unicorno', length: '10½ pollici', flex: 'Rigida',
+        maker: 'Ollivander', img: 'assets/gear/bacchetta_cyrus.png',
+        notes: 'Acquistata da Ollivander. Il pino risponde a spiriti misteriosi e determinati; la flessibilità rigida riflette una volontà ferma e risoluta.',
+      },
+    },
+    {
+      id: 'p6', name: 'Alexander Stowok', pin: 'Alexander', house: 'Slytherin', color: 'h-slytherin', slug: 'alexander',
+      wand: {
+        wood: 'Faggio', core: 'Crine di Unicorno', length: '14½ pollici', flex: 'Ragionevolmente elastica',
+        maker: 'Ollivander', img: 'assets/gear/bacchetta_alexander.png',
+        notes: 'Acquistata da Ollivander. Una bacchetta lunga e autorevole: la saggezza del faggio unita alla lealtà e precisione del crine di unicorno.',
+      },
+    },
   ];
 
   const Store = {
@@ -382,6 +417,7 @@
       const ch = newCharacter(r.name, r.name, r.house);
       ch.house = r.house;
       ch.year = 2;
+      if (r.wand) ch.wand = { ...r.wand };
       ch.portrait = `assets/portraits/anno_2_face/${r.slug}.png`;
       ch.portraitFull = `assets/portraits/anno_2/${r.slug}.png`;
       ch.history = {
@@ -424,8 +460,14 @@
         ch.inventory.push({
           id: uid(), name: 'Deluminatore (Spegnino)', cat: 'Oggetto Magico', qty: 1, w: 0.5, equipped: true,
           img: 'assets/gear/deluminatore.png',
-          note: 'Dono Prof.ssa McGranitt · Fiamme: 1/3 (Fiamma dell\'Architetto)',
-          desc: 'Conosciuto anche come "Spegnino", donato a Robert dalla Professoressa McGranitt. Con 1 azione può assorbire tutte le fonti di luce entro 18 metri (o una fonte specifica), conservandole al suo interno finché non vengono rilasciate con un altro clic. Può contenere fino a 3 fiamme diverse.\n\nFiamma attuale (1/3): Fiamma copiata dalla statua dell\'Architetto — quando rilasciata, illumina entro 6 metri rivelando antiche rune celate e iscrizioni magiche invisibili.',
+          isDeluminator: true,
+          flames: [
+            { name: 'Fiamma dell\'Architetto', desc: 'Copiata dalla statua dell\'Architetto: illumina entro 6 metri rivelando antiche rune celate e iscrizioni magiche invisibili.', active: false },
+            null,
+            null,
+          ],
+          note: 'Dono Prof.ssa McGranitt · 1/3 fiamme occupate',
+          desc: 'Conosciuto anche come "Spegnino", donato a Robert dalla Professoressa McGranitt. Con 1 azione assorbe tutte le fonti di luce entro 18 metri (o una fonte specifica), conservandole al suo interno finché non vengono rilasciate con un altro clic. Può contenere fino a 3 fiamme diverse.',
         });
       }
       if (r.id === 'p3') {
@@ -463,8 +505,8 @@
           {
             id: uid(), name: 'Folletto della Cornovaglia Impagliato', cat: 'Curiosità', qty: 1, w: 1, equipped: false,
             container: 'Valigia Espandibile', img: 'assets/gear/folletto_cornovaglia_impagliato.png',
-            note: 'Conservato nella valigia espandibile',
-            desc: 'Un Folletto della Cornovaglia imbalsamato, conservato come trofeo o reperto magico all\'interno della valigia espandibile.',
+            note: 'Trofeo imbalsamato',
+            desc: 'Un Folletto della Cornovaglia imbalsamato in posa minacciosa, conservato come curioso reperto o componente da studio.',
           }
         );
       }
@@ -485,7 +527,7 @@
       };
     });
     return {
-      v: 4,
+      v: 8,
       current: null,
       players,
       gm: { pin: 'ruiu69', notes: '', session: '', party: {}, init: [], round: 1, turn: 0, npcs: [] },

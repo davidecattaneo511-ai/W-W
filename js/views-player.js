@@ -95,6 +95,19 @@
         </div>
       </section>
 
+      <!-- BACCHETTA (ORIZZONTALE + SCHEDA OLLIVANDER) -->
+      ${c.wand && (c.wand.wood || c.wand.core || c.wand.img) ? `
+        <section class="card">
+          <h2>Bacchetta <span class="small muted act">${esc(c.wand.maker || 'Ollivander')} · Tocca per dettagli</span></h2>
+          <div class="wand-card" id="wandDetailBtn">
+            ${c.wand.img ? `<div class="wand-strip"><img src="${esc(c.wand.img)}" alt="Bacchetta di ${esc(c.name)}"></div>` : ''}
+            <div class="row small" style="justify-content:space-between">
+              <b>${esc([c.wand.wood, c.wand.core].filter(Boolean).join(' · '))}</b>
+              <span class="muted">${esc([c.wand.length, c.wand.flex].filter(Boolean).join(' · '))}</span>
+            </div>
+          </div>
+        </section>` : ''}
+
       <!-- VESTIARIO & EQUIPAGGIAMENTO -->
       <section class="card">
         <h2>Vestiario &amp; Equipaggiamento
@@ -256,6 +269,8 @@
       });
     };
     root.querySelector('#manageGearBtn').onclick = () => openGearModal(c, app);
+    const wdBtn = root.querySelector('#wandDetailBtn');
+    if (wdBtn) wdBtn.onclick = () => openWandModal(c);
     root.querySelectorAll('[data-view-it]').forEach(el => el.onclick = () => {
       const it = (c.inventory || []).find(x => x.id === el.dataset.viewIt);
       if (it) openItemDetailModal(it, c, app);
@@ -264,7 +279,7 @@
     root.querySelectorAll('[data-hist-yr]').forEach(el => el.onclick = () => {
       const yr = el.dataset.histYr;
       const raw = c.history?.[yr];
-      const fullImg = yr === '2' && c.portrait ? c.portrait : (raw ? raw.replace('_bust/', '/') : '');
+      const fullImg = yr === '2' && c.portraitFull ? c.portraitFull : (raw ? raw.replace('_bust/', '/') : '');
       if (!fullImg) return;
       openModal({
         title: `${c.name || 'Personaggio'} · Anno ${yr}`,
@@ -388,36 +403,193 @@
     root.querySelector('#charNotes').onchange = (e) => { c.notes = e.target.value; app.save(false); };
   }
 
+  function openWandModal(c) {
+    const w = c.wand || {};
+    openModal({
+      title: `Bacchetta di ${c.name || 'Mago'}`,
+      body: `
+        ${w.img ? `<div class="wand-strip" style="height:76px;margin-bottom:10px"><img src="${esc(w.img)}" alt="Bacchetta"></div>` : ''}
+        <dl class="kv">
+          <dt>Fabbricante</dt><dd>${esc(w.maker || 'Garrick Ollivander · Diagon Alley')}</dd>
+          <dt>Legno</dt><dd>${esc(w.wood || '—')}</dd>
+          <dt>Nucleo</dt><dd>${esc(w.core || '—')}</dd>
+          <dt>Lunghezza</dt><dd>${esc(w.length || '—')}</dd>
+          <dt>Flessibilità</dt><dd>${esc(w.flex || '—')}</dd>
+        </dl>
+        ${w.notes ? `<p>${esc(w.notes)}</p>` : ''}
+      `,
+    });
+  }
+
   function openItemDetailModal(it, c, app) {
     const imgSrc = it.img || '';
+    const isDelum = it.isDeluminator || /deluminatore|spegnino/i.test(it.name);
+    if (isDelum && !Array.isArray(it.flames)) {
+      it.flames = [null, null, null];
+    }
+
+    const renderDelumSlots = () => {
+      if (!isDelum) return '';
+      const occ = it.flames.filter(Boolean).length;
+      return `
+        <div class="divider">Camere di Luce (${occ}/3 occupate)</div>
+        ${it.flames.map((fl, idx) => fl ? `
+          <div class="flame-slot">
+            <span class="flame-orb ${fl.active ? 'lit' : 'full'}"></span>
+            <div class="grow">
+              <b>${esc(fl.name)} ${fl.active ? '(Rilasciata)' : '(Custodita)'}</b>
+              <div class="small muted">${esc(fl.desc || '')}</div>
+            </div>
+            <button class="btn sm ${fl.active ? 'ghost' : 'house'}" data-fl-tog="${idx}">${fl.active ? 'Assorbi' : 'Rilascia'}</button>
+            <button class="btn sm ghost" data-fl-del="${idx}" title="Libera slot">×</button>
+          </div>` : `
+          <div class="flame-slot empty">
+            <span class="flame-orb"></span>
+            <div class="grow small muted">Slot ${idx + 1} · Libero</div>
+            <button class="btn sm ghost" data-fl-add="${idx}">+ Cattura Luce</button>
+          </div>`).join('')}
+      `;
+    };
+
     const body = `
       ${imgSrc ? `<img class="pot-hero" src="${esc(imgSrc)}" alt="${esc(it.name)}">` : ''}
       <dl class="kv">
         <dt>Categoria</dt><dd>${esc(it.cat || 'Oggetto')}</dd>
         <dt>Quantità</dt><dd>${it.qty || 1}</dd>
         ${it.w ? `<dt>Peso</dt><dd>${it.w} lb</dd>` : ''}
-        ${it.container ? `<dt>Posizione</dt><dd>${esc(it.container)}</dd>` : ''}
+        ${it.container ? `<dt>Contenitore</dt><dd>${esc(it.container)}</dd>` : ''}
         <dt>Stato</dt><dd>${it.equipped ? 'Equipaggiato' : 'Nello zaino'}</dd>
       </dl>
       ${it.note ? `<p class="small"><b>Effetto rapido:</b> ${esc(it.note)}</p>` : ''}
       ${it.desc ? it.desc.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('') : ''}
+      <div id="delumBox">${renderDelumSlots()}</div>
     `;
+
     openModal({
       title: it.name,
       body,
       foot: `
-        <button class="btn house grow" id="dtToggleEq">${it.equipped ? 'Togli dall\'equipaggiamento' : 'Equipaggia'}</button>
+        <button class="btn house grow" id="dtToggleEq">${it.equipped ? 'Togli' : 'Equipaggia'}</button>
+        <button class="btn" id="dtTrade">Scambia / Dona</button>
         <button class="btn ghost" id="dtEditIt">Modifica</button>
       `,
       onMount: (m) => {
+        const bindDelum = () => {
+          m.querySelectorAll('[data-fl-tog]').forEach(b => b.onclick = () => {
+            const fl = it.flames[+b.dataset.flTog];
+            if (fl) {
+              fl.active = !fl.active;
+              app.save(false);
+              m.querySelector('#delumBox').innerHTML = renderDelumSlots();
+              bindDelum();
+              toast(fl.active ? `Rilasciata: ${fl.name}` : `Assorbita: ${fl.name}`);
+            }
+          });
+          m.querySelectorAll('[data-fl-del]').forEach(b => b.onclick = () => {
+            if (!confirm('Svuotare questa camera di luce?')) return;
+            it.flames[+b.dataset.flDel] = null;
+            const occ = it.flames.filter(Boolean).length;
+            it.note = `Dono Prof.ssa McGranitt · ${occ}/3 fiamme occupate`;
+            app.save(false);
+            m.querySelector('#delumBox').innerHTML = renderDelumSlots();
+            bindDelum();
+          });
+          m.querySelectorAll('[data-fl-add]').forEach(b => b.onclick = () => {
+            const idx = +b.dataset.flAdd;
+            const nm = prompt('Nome della fiamma/luce catturata (es. Lanterna del Lago):');
+            if (!nm || !nm.trim()) return;
+            const ds = prompt('Effetto o descrizione (opzionale):', '') || '';
+            it.flames[idx] = { name: nm.trim(), desc: ds.trim(), active: false };
+            const occ = it.flames.filter(Boolean).length;
+            it.note = `Dono Prof.ssa McGranitt · ${occ}/3 fiamme occupate`;
+            app.save(false);
+            m.querySelector('#delumBox').innerHTML = renderDelumSlots();
+            bindDelum();
+          });
+        };
+        if (isDelum) bindDelum();
+
         m.querySelector('#dtToggleEq').onclick = () => {
           it.equipped = !it.equipped;
+          if (it.equipped) it.container = '';
           closeModal();
           app.save();
+        };
+        m.querySelector('#dtTrade').onclick = () => {
+          closeModal();
+          openTradeModal(it, c, app);
         };
         m.querySelector('#dtEditIt').onclick = () => {
           closeModal();
           openItemModal(it, c, app);
+        };
+      },
+    });
+  }
+
+  function openTradeModal(it, c, app) {
+    const others = (app.state.players || []).filter(p => p.char.id !== c.id);
+    const selfHasBag = (c.inventory || []).some(x => /valigia espandibile/i.test(x.name) && x.id !== it.id);
+    const renderForm = (m) => {
+      const targetId = m.querySelector('#trWho')?.value || others[0]?.id;
+      const targetP = others.find(p => p.id === targetId);
+      const targetHasBag = targetP && (targetP.char.inventory || []).some(x => /valigia espandibile/i.test(x.name));
+      const box = m.querySelector('#trDestWrap');
+      if (box) {
+        box.innerHTML = (targetHasBag || (targetId === 'self' && selfHasBag)) ? `
+          <label class="f">Dove riporlo
+            <select id="trDest">
+              <option value="">Zaino normale</option>
+              <option value="Valigia Espandibile" selected>Valigia Espandibile</option>
+            </select>
+          </label>` : '<input type="hidden" id="trDest" value="">';
+      }
+    };
+    openModal({
+      title: `Scambia / Dona: ${it.name}`,
+      body: `
+        <label class="f">Destinatario
+          <select id="trWho">
+            ${selfHasBag ? `<option value="self">${esc(c.name)} (sposta tra zaino e valigia)</option>` : ''}
+            ${others.map(p => `<option value="${esc(p.id)}">${esc(p.char.name || p.label)}</option>`).join('')}
+          </select>
+        </label>
+        <div class="grid2">
+          <label class="f">Quantità (disp. ${it.qty || 1})
+            <input id="trQty" type="number" min="1" max="${it.qty || 1}" value="1">
+          </label>
+          <div id="trDestWrap"></div>
+        </div>
+      `,
+      foot: '<button class="btn house block" id="trSend">Conferma Trasferimento</button>',
+      onMount: (m) => {
+        renderForm(m);
+        m.querySelector('#trWho').onchange = () => renderForm(m);
+        m.querySelector('#trSend').onclick = () => {
+          const who = m.querySelector('#trWho').value;
+          const qty = clamp(+m.querySelector('#trQty').value || 1, 1, it.qty || 1);
+          const container = m.querySelector('#trDest')?.value || '';
+          if (who === 'self') {
+            it.container = container;
+            if (container) it.equipped = false;
+            closeModal();
+            app.save();
+            toast(container ? `Spostato in ${container}.` : 'Spostato nello zaino.');
+            return;
+          }
+          const destP = others.find(p => p.id === who);
+          if (!destP) return;
+          const copy = { ...it, id: uid(), qty, equipped: false, container };
+          destP.char.inventory = destP.char.inventory || [];
+          destP.char.inventory.push(copy);
+          if ((it.qty || 1) <= qty) {
+            c.inventory = c.inventory.filter(x => x.id !== it.id);
+          } else {
+            it.qty -= qty;
+          }
+          closeModal();
+          app.save();
+          toast(`${it.name} consegnato a ${destP.char.name || destP.label}.`);
         };
       },
     });
