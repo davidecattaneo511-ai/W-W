@@ -1,0 +1,18 @@
+{
+  "name": "Wands & Wizards · Grimorio del Party",
+  "short_name": "W&W Grimorio",
+  "description": "Scheda personaggio, zaino, portafoglio, incantesimi, regole e area Preside per Wands & Wizards 5e.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#120d1d",
+  "theme_color": "#120d1d",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,1065 @@
+/* =========================================================
+   views-player.js — Scheda D&D 5e Autentica con Cornice Ritratto,
+                     Azioni, Incantesimi, Zaino & Portafoglio
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const {
+    ABILITIES, SKILLS, STYLES, SCHOOLS, HOUSE_STYLE, CONDITIONS, SCHOOL_IT,
+    CATALOG, ACTIONS, METAMAGIC, esc, fmt, clamp, derive, uid,
+    walletKnuts, knutsToWallet, fmtMoney,
+  } = window.WW;
+  const { toast, openModal, closeModal, rollCheck, openDiceModal, spellDetailModal } = window.UI;
+  const I = window.ICONS;
+
+  const uiState = {
+    spellMode: 'known',
+    spellQ: '',
+    spellLvl: 'all',
+    spellSchool: 'all',
+    actionTab: 'action',
+    bagTab: 'bag',
+  };
+
+  function getChar(app) {
+    return app.currentPlayer()?.char;
+  }
+
+  // ==========================================================
+  // 1. SCHEDA PERSONAGGIO (STILE D&D 5e + CORNICE MINALIMA)
+  // ==========================================================
+  function renderSheet(root, app) {
+    const c = getChar(app);
+    if (!c) return;
+    const d = derive(c);
+    const hs = HOUSE_STYLE[c.house];
+    const sch = SCHOOLS.find(s => s.id === c.school);
+    const hpPct = d.lvl ? clamp(Math.round(((c.hp.cur || 0) / Math.max(1, c.hp.max || 1)) * 100), 0, 100) : 0;
+
+    root.innerHTML = `
+      <!-- INTESTAZIONE D&D + CORNICE RITRATTO -->
+      <section class="card house">
+        <div class="dnd-hero">
+          <div class="portrait-wrap" id="portraitTrigger" title="Tocca per cambiare ritratto">
+            ${I.corner().replace('class="ornament"', 'class="ornament tl"')}
+            ${I.corner().replace('class="ornament"', 'class="ornament tr"')}
+            ${I.corner().replace('class="ornament"', 'class="ornament br"')}
+            ${I.corner().replace('class="ornament"', 'class="ornament bl"')}
+            <div class="portrait-box">
+              ${c.portrait
+                ? `<img src="${esc(c.portrait)}" alt="${esc(c.name)}">`
+                : `<div class="ph">${I.portrait()}<span>Ritratto<br>Tocca per caricare</span></div>`}
+            </div>
+            <div class="portrait-cap">${hs ? esc(hs.it) : 'Mago / Strega'} · ${c.year || 1}° Anno</div>
+          </div>
+
+          <div class="dnd-banner">
+            <div>
+              <div class="row nowrap" style="justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+                ${c.house ? `<span class="sheet-crest">${I.houseCrest(c.house)}</span>` : ''}
+                <h1 class="dnd-name grow" style="margin:0">${esc(c.name || 'Nuovo Personaggio')}</h1>
+                <button class="btn sm house" id="editCharBtn">${I.edit()} Modifica</button>
+              </div>
+              <div class="dnd-meta-grid">
+                <div class="dnd-cell"><b>Stile &amp; Livello</b><span>${esc(d.st.it)} · Lv. ${d.lvl}</span></div>
+                <div class="dnd-cell"><b>Casata</b><span>${hs ? esc(hs.it) : 'Non assegnata'}</span></div>
+                <div class="dnd-cell"><b>Scuola di Magia</b><span>${sch ? esc(sch.it) : '—'}${c.spec ? ` (${esc(c.spec)})` : ''}</span></div>
+                <div class="dnd-cell"><b>Origine</b><span>${esc(c.background || '—')}</span></div>
+                <div class="dnd-cell"><b>Bacchetta</b><span>${c.wand?.wood || c.wand?.core ? esc([c.wand.wood, c.wand.core].filter(Boolean).join(' · ')) : '—'}</span></div>
+                <div class="dnd-cell"><b>Patronus / Famiglio</b><span>${esc([c.patronus, c.pet].filter(Boolean).join(' · ') || '—')}</span></div>
+              </div>
+            </div>
+
+            <div class="row small" style="justify-content:space-between;margin-top:8px;padding-top:6px;border-top:1px dashed rgba(90,60,20,.3)">
+              <span>Percezione Passiva: <b>${d.passive}</b></span>
+              <label class="row" style="gap:6px;cursor:pointer">
+                <input type="checkbox" id="inspChk" ${c.inspiration ? 'checked' : ''}> Ispirazione
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COMBATTIMENTO & STATISTICHE D&D -->
+      <section class="card">
+        <div class="dnd-combat-row" style="margin-bottom:8px">
+          <div class="ac-shield"><div class="v">${d.ac}</div><div class="l">Classe Armatura</div></div>
+          <div class="stat click" id="rollInit"><div class="v">${fmt(d.init)}</div><div class="l">Iniziativa</div></div>
+          <div class="stat"><div class="v">${c.speed || 9} m</div><div class="l">Velocità</div></div>
+        </div>
+        <div class="dnd-combat-row">
+          <div class="stat"><div class="v">+${d.pb}</div><div class="l">Competenza</div></div>
+          <div class="stat"><div class="v">${d.dc}</div><div class="l">CD Incantesimi</div></div>
+          <div class="stat click" id="rollSpellAtk"><div class="v">${fmt(d.atk)}</div><div class="l">Attacco Magico</div></div>
+        </div>
+      </section>
+
+      <!-- PUNTI FERITA & RIPOSO -->
+      <section class="card">
+        <h2>Punti Ferita
+          <span class="act row" style="gap:4px">
+            <button class="btn sm ghost" id="shortRestBtn">Riposo Breve</button>
+            <button class="btn sm ghost" id="longRestBtn">Riposo Lungo</button>
+          </span>
+        </h2>
+        <div class="row" style="justify-content:space-between;margin:8px 0">
+          <div>
+            <span class="hpbig">${c.hp.cur}</span><span class="muted"> / ${c.hp.max}</span>
+            ${c.hp.temp ? `<span class="chip def-tag" style="margin-left:6px">+${c.hp.temp} temp</span>` : ''}
+          </div>
+          <div class="stepper">
+            <button id="hpMinus" aria-label="Subisci danno">−</button>
+            <input id="hpDelta" type="number" value="1" min="1" aria-label="Quantità PF">
+            <button id="hpPlus" aria-label="Cura">+</button>
+          </div>
+        </div>
+        <div class="hpbar"><div style="width:${hpPct}%"></div></div>
+        <div class="row small" style="justify-content:space-between;margin-top:8px">
+          <span>Dadi Vita: <b>${Math.max(0, d.lvl - (c.hdUsed || 0))}/${d.lvl}</b> (1d${d.st.hd}) <button class="btn sm ghost" id="useHdBtn" style="margin-left:4px">Usa</button></span>
+          <button class="btn sm ghost" id="tempHpBtn">PF Temp</button>
+        </div>
+        ${c.hp.cur <= 0 ? `
+          <div style="margin-top:10px;padding-top:8px;border-top:1px dashed rgba(90,60,20,.3)">
+            <div class="small"><b>Tiri Salvezza contro Morte</b> (danni Oscuri sono letali; standard solo svenimento)</div>
+            <div class="row" style="margin-top:6px;justify-content:space-between">
+              <div class="row">Successi: ${[0, 1, 2].map(i => `<input type="checkbox" data-ds="${i}" ${c.death.s > i ? 'checked' : ''}>`).join('')}</div>
+              <div class="row">Fallimenti: ${[0, 1, 2].map(i => `<input type="checkbox" data-df="${i}" ${c.death.f > i ? 'checked' : ''}>`).join('')}</div>
+              <button class="btn sm" id="rollDeathBtn">Tira TS</button>
+            </div>
+          </div>` : ''}
+      </section>
+
+      <!-- CARATTERISTICHE D&D -->
+      <section class="card">
+        <h2>Caratteristiche <span class="small muted act">Tocca per tirare</span></h2>
+        <div class="grid6">
+          ${ABILITIES.map(a => `
+            <div class="ability" data-ab="${a.id}">
+              <div class="lab">${a.sh}</div>
+              <div class="mod">${fmt(d.m[a.id])}</div>
+              <div class="save ${d.saves[a.id].prof ? 'prof' : ''}">${d.saves[a.id].prof ? '● ' : ''}TS ${fmt(d.saves[a.id].val)}</div>
+              <div class="score">${c.abilities[a.id]}</div>
+            </div>`).join('')}
+        </div>
+      </section>
+
+      <!-- ABILITÀ MAGICE (LEDGER D&D) -->
+      <section class="card">
+        <h2>Abilità Magiche <span class="small muted act">Pallino = comp. · Nome = tira</span></h2>
+        <div class="skills-cols">
+          ${SKILLS.map(s => {
+            const sk = d.skills[s.id];
+            const dotCls = sk.p === 2 ? 'p2' : sk.p === 1 ? 'p1' : '';
+            const abSh = ABILITIES.find(a => a.id === s.ab).sh;
+            return `
+              <div class="skill">
+                <span class="dot ${dotCls}" data-sk-prof="${s.id}" title="Cicla competenza / maestria"></span>
+                <span class="nm" data-sk-roll="${s.id}">${esc(s.it)}</span>
+                <span class="ab">${abSh}</span>
+                <span class="bn" data-sk-roll="${s.id}">${fmt(sk.val)}</span>
+              </div>`;
+          }).join('')}
+        </div>
+      </section>
+
+      <!-- CONDIZIONI & CORRUZIONE -->
+      <section class="card">
+        <h2>Condizioni &amp; Corruzione
+          <button class="btn sm ghost act" id="condBtn">+ Condizioni</button>
+        </h2>
+        <div class="chips wrap" style="margin-bottom:8px">
+          ${(c.conditions || []).length
+            ? c.conditions.map(cn => `<button class="chip tag-cond" data-rm-cond="${esc(cn)}">${esc(cn)} ×</button>`).join('')
+            : '<span class="small muted">Nessuna condizione attiva</span>'}
+        </div>
+        <div class="row small" style="justify-content:space-between;padding-top:6px;border-top:1px dashed rgba(90,60,20,.25)">
+          <span>Corruzione Oscura: <b>${c.corruption || 0}</b> (${esc(d.corr.it)}${d.corr.dc ? ` · CD ${d.corr.dc}` : ''})</span>
+          <span class="row" style="gap:4px">
+            <button class="btn sm ghost" id="corrMinus">−</button>
+            <button class="btn sm ghost" id="corrPlus">+</button>
+          </span>
+        </div>
+      </section>
+
+      <!-- STORICO ANNI 1–7 -->
+      <section class="card">
+        <h2>Storico · Anni ad Hogwarts <span class="small muted act">Tocca un anno</span></h2>
+        <div class="storico-grid">
+          ${[1, 2, 3, 4, 5, 6, 7].map(yr => {
+            const bust = c.history?.[yr];
+            const unlocked = !!bust;
+            return `
+              <div class="storico-item ${unlocked ? '' : 'locked'}" ${unlocked ? `data-hist-yr="${yr}"` : ''}>
+                <div class="storico-circle">
+                  ${unlocked
+                    ? `<img class="bust" src="${esc(bust)}" alt="${esc(c.name)} Anno ${yr}">`
+                    : I.lock()}
+                </div>
+                <span class="storico-lbl">Anno ${yr}</span>
+              </div>`;
+          }).join('')}
+        </div>
+      </section>
+
+      <!-- PRIVILEGI & NOTE -->
+      <section class="card">
+        <h2>Privilegi, Talenti &amp; Note</h2>
+        <div class="small muted" style="margin-bottom:6px">
+          <b>${esc(d.st.it)} Lv.${d.lvl}:</b> ${esc(d.st.acNote)} · Conosciuti: ${d.row.cantrips} trucchetti, ${d.row.known} incantesimi${d.spMax ? ` · ${d.spMax} Punti Stregoneria` : ''}.
+        </div>
+        <label class="f">Privilegi &amp; Talenti
+          <textarea id="charFeats" placeholder="Tratti di Casata, Scuola di Magia, Talenti...">${esc(c.feats || '')}</textarea>
+        </label>
+        <label class="f">Appunti di campagna
+          <textarea id="charNotes" placeholder="Indizi, PNG, obiettivi della sessione...">${esc(c.notes || '')}</textarea>
+        </label>
+      </section>
+    `;
+
+    // Handlers
+    root.querySelector('#portraitTrigger').onclick = () => openPortraitModal(c, app);
+    root.querySelector('#editCharBtn').onclick = () => openEditCharModal(c, app);
+    root.querySelectorAll('[data-hist-yr]').forEach(el => el.onclick = () => {
+      const yr = el.dataset.histYr;
+      const raw = c.history?.[yr];
+      const fullImg = yr === '2' && c.portrait ? c.portrait : (raw ? raw.replace('_bust/', '/') : '');
+      if (!fullImg) return;
+      openModal({
+        title: `${c.name || 'Personaggio'} · Anno ${yr}`,
+        body: `<div class="center"><img src="${esc(fullImg)}" alt="Anno ${yr}" style="max-width:100%;max-height:62vh;border-radius:6px;border:2px solid var(--gold)"></div>`,
+      });
+    });
+
+    const deltaVal = () => Math.max(1, +root.querySelector('#hpDelta').value || 1);
+    root.querySelector('#hpMinus').onclick = () => {
+      let dmg = deltaVal();
+      if (c.hp.temp > 0) {
+        const absorb = Math.min(c.hp.temp, dmg);
+        c.hp.temp -= absorb;
+        dmg -= absorb;
+      }
+      c.hp.cur = Math.max(0, (c.hp.cur || 0) - dmg);
+      app.save();
+    };
+    root.querySelector('#hpPlus').onclick = () => {
+      c.hp.cur = Math.min(c.hp.max || 1, (c.hp.cur || 0) + deltaVal());
+      if (c.hp.cur > 0) c.death = { s: 0, f: 0 };
+      app.save();
+    };
+    root.querySelector('#tempHpBtn').onclick = () => {
+      const v = prompt('Punti Ferita Temporanei:', c.hp.temp || 0);
+      if (v === null) return;
+      c.hp.temp = Math.max(0, +v || 0);
+      app.save();
+    };
+    root.querySelector('#useHdBtn').onclick = () => {
+      if ((c.hdUsed || 0) >= d.lvl) { toast('Nessun Dado Vita rimasto.'); return; }
+      c.hdUsed = (c.hdUsed || 0) + 1;
+      const roll = Math.floor(Math.random() * d.st.hd) + 1;
+      const heal = Math.max(1, roll + d.m.con);
+      c.hp.cur = Math.min(c.hp.max, c.hp.cur + heal);
+      toast(`Dado Vita 1d${d.st.hd} (${roll}) ${fmt(d.m.con)} -> +${heal} PF`, 3200);
+      app.save();
+    };
+    root.querySelector('#shortRestBtn').onclick = () => {
+      if (d.lvl >= 20 && c.style === 'technique') c.spUsed = Math.max(0, (c.spUsed || 0) - 4);
+      c.sigUsed = {};
+      toast('Riposo Breve completato.');
+      app.save();
+    };
+    root.querySelector('#longRestBtn').onclick = () => {
+      if (!confirm('Eseguire un Riposo Lungo? Ripristina PF, slot incantesimo, punti stregoneria e metà Dadi Vita.')) return;
+      c.hp.cur = c.hp.max;
+      c.hp.temp = 0;
+      c.slotsUsed = {};
+      c.spUsed = 0;
+      c.sigUsed = {};
+      c.death = { s: 0, f: 0 };
+      c.hdUsed = Math.max(0, (c.hdUsed || 0) - Math.max(1, Math.floor(d.lvl / 2)));
+      toast('Riposo Lungo completato. Energia magica ripristinata.');
+      app.save();
+    };
+
+    root.querySelectorAll('[data-ds]').forEach(el => el.onchange = () => {
+      const i = +el.dataset.ds; c.death.s = el.checked ? i + 1 : i; app.save();
+    });
+    root.querySelectorAll('[data-df]').forEach(el => el.onchange = () => {
+      const i = +el.dataset.df; c.death.f = el.checked ? i + 1 : i; app.save();
+    });
+    const rdb = root.querySelector('#rollDeathBtn');
+    if (rdb) rdb.onclick = () => {
+      const r = rollCheck({ label: 'TS contro Morte', bonus: 0 });
+      if (r.picked === 20) { c.hp.cur = 1; c.death = { s: 0, f: 0 }; toast('20 naturale! Recuperi 1 PF.'); }
+      else if (r.picked === 1) c.death.f = Math.min(3, c.death.f + 2);
+      else if (r.picked >= 10) c.death.s = Math.min(3, c.death.s + 1);
+      else c.death.f = Math.min(3, c.death.f + 1);
+      app.save();
+    };
+
+    root.querySelector('#rollInit').onclick = () => rollCheck({ label: 'Iniziativa', bonus: d.init });
+    root.querySelector('#rollSpellAtk').onclick = () => rollCheck({ label: 'Attacco con Incantesimo', bonus: d.atk });
+    root.querySelector('#inspChk').onchange = (e) => { c.inspiration = e.target.checked; app.save(false); };
+
+    root.querySelectorAll('[data-ab]').forEach(el => el.onclick = () => {
+      const id = el.dataset.ab;
+      const ab = ABILITIES.find(a => a.id === id);
+      openModal({
+        title: `${ab.it} (${c.abilities[id]})`,
+        body: `
+          <div class="grid2">
+            <button class="btn house" id="abChk">Prova (${fmt(d.m[id])})</button>
+            <button class="btn" id="abSave">TS (${fmt(d.saves[id].val)})</button>
+          </div>
+          <div class="spacer"></div>
+          <button class="btn ghost block" id="abAdv">Tira con Vantaggio / Svantaggio</button>
+        `,
+        onMount: (m) => {
+          m.querySelector('#abChk').onclick = () => { closeModal(); rollCheck({ label: `Prova di ${ab.it}`, bonus: d.m[id] }); };
+          m.querySelector('#abSave').onclick = () => { closeModal(); rollCheck({ label: `TS di ${ab.it}`, bonus: d.saves[id].val }); };
+          m.querySelector('#abAdv').onclick = () => { closeModal(); openDiceModal({ label: ab.it, bonus: d.m[id] }); };
+        },
+      });
+    });
+
+    root.querySelector('#condBtn').onclick = () => openConditionsModal(c, app);
+    root.querySelectorAll('[data-rm-cond]').forEach(b => b.onclick = () => {
+      c.conditions = (c.conditions || []).filter(x => x !== b.dataset.rmCond);
+      app.save();
+    });
+    root.querySelector('#corrMinus').onclick = () => { c.corruption = Math.max(0, (c.corruption || 0) - 1); app.save(); };
+    root.querySelector('#corrPlus').onclick = () => { c.corruption = (c.corruption || 0) + 1; app.save(); };
+
+    root.querySelectorAll('[data-sk-prof]').forEach(el => el.onclick = (e) => {
+      e.stopPropagation();
+      const id = el.dataset.skProf;
+      c.skills[id] = ((+c.skills[id] || 0) + 1) % 3;
+      app.save();
+    });
+    root.querySelectorAll('[data-sk-roll]').forEach(el => el.onclick = () => {
+      const id = el.dataset.skRoll;
+      const sk = SKILLS.find(s => s.id === id);
+      rollCheck({ label: sk.it, bonus: d.skills[id].val });
+    });
+
+    root.querySelector('#charFeats').onchange = (e) => { c.feats = e.target.value; app.save(false); };
+    root.querySelector('#charNotes').onchange = (e) => { c.notes = e.target.value; app.save(false); };
+  }
+
+  function openPortraitModal(c, app) {
+    openModal({
+      title: 'Ritratto del Personaggio',
+      body: `
+        <p class="small muted" style="margin-top:0">Carica un'immagine dal dispositivo (verrà ridimensionata automaticamente) oppure incolla un indirizzo URL.</p>
+        <label class="f">Carica immagine dal dispositivo
+          <input id="pFile" type="file" accept="image/*">
+        </label>
+        <label class="f">Oppure URL immagine
+          <input id="pUrl" type="url" value="${c.portrait && !c.portrait.startsWith('data:') ? esc(c.portrait) : ''}" placeholder="https://...">
+        </label>
+      `,
+      foot: `
+        <button class="btn house grow" id="pSaveUrl">Salva URL</button>
+        ${c.portrait ? '<button class="btn danger" id="pRemove">Rimuovi</button>' : ''}
+      `,
+      onMount: (m) => {
+        m.querySelector('#pFile').onchange = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const maxW = 420;
+              const scale = Math.min(1, maxW / Math.max(img.width, img.height));
+              const canvas = document.createElement('canvas');
+              canvas.width = Math.round(img.width * scale);
+              canvas.height = Math.round(img.height * scale);
+              canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+              c.portrait = canvas.toDataURL('image/jpeg', 0.82);
+              closeModal();
+              app.save();
+              toast('Ritratto aggiornato.');
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        };
+        m.querySelector('#pSaveUrl').onclick = () => {
+          c.portrait = m.querySelector('#pUrl').value.trim();
+          closeModal();
+          app.save();
+        };
+        const rm = m.querySelector('#pRemove');
+        if (rm) rm.onclick = () => {
+          c.portrait = '';
+          closeModal();
+          app.save();
+        };
+      },
+    });
+  }
+
+  function openConditionsModal(c, app) {
+    const active = new Set(c.conditions || []);
+    const body = CONDITIONS.map(([name, desc]) => `
+      <label class="item" style="cursor:pointer">
+        <input type="checkbox" data-cn="${esc(name)}" ${active.has(name) ? 'checked' : ''}>
+        <div class="main"><b>${esc(name)}</b><div class="small muted">${esc(desc)}</div></div>
+      </label>`).join('');
+    openModal({
+      title: 'Condizioni attive',
+      body,
+      foot: '<button class="btn house block" id="saveCond">Salva condizioni</button>',
+      onMount: (m) => {
+        m.querySelector('#saveCond').onclick = () => {
+          c.conditions = Array.from(m.querySelectorAll('[data-cn]:checked')).map(x => x.dataset.cn);
+          closeModal();
+          app.save();
+        };
+      },
+    });
+  }
+
+  function openEditCharModal(c, app) {
+    const houses = Object.entries(HOUSE_STYLE);
+    const bgs = (window.WW_REF?.backgrounds || []).map(b => b.name);
+    const body = `
+      <div class="grid2">
+        <label class="f">Nome Personaggio<input id="eName" value="${esc(c.name)}"></label>
+        <label class="f">Giocatore<input id="ePlayer" value="${esc(c.player)}"></label>
+      </div>
+      <div class="grid2">
+        <label class="f">Casata
+          <select id="eHouse">
+            <option value="">— Nessuna —</option>
+            ${houses.map(([k, v]) => `<option value="${esc(k)}" ${c.house === k ? 'selected' : ''}>${esc(v.it)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="f">Stile di Lancio
+          <select id="eStyle">
+            ${Object.values(STYLES).map(s => `<option value="${s.id}" ${c.style === s.id ? 'selected' : ''}>${esc(s.it)} (1d${s.hd})</option>`).join('')}
+          </select>
+        </label>
+      </div>
+      <div class="grid2">
+        <label class="f">Scuola di Magia
+          <select id="eSchool">
+            <option value="">— Scegli —</option>
+            ${SCHOOLS.map(s => `<option value="${s.id}" ${c.school === s.id ? 'selected' : ''}>${esc(s.it)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="f">Specializzazione<input id="eSpec" value="${esc(c.spec)}" placeholder="es. Duellante, Auror..."></label>
+      </div>
+      <div class="grid3">
+        <label class="f">Livello<input id="eLvl" type="number" min="1" max="20" value="${c.level || 1}"></label>
+        <label class="f">Anno Hogwarts<input id="eYear" type="number" min="1" max="7" value="${c.year || 1}"></label>
+        <label class="f">PF Massimi<input id="eHpMax" type="number" min="1" value="${c.hp.max || 10}"></label>
+      </div>
+      <div class="grid3">
+        <label class="f">Velocità (m)<input id="eSpd" type="number" value="${c.speed || 9}"></label>
+        <label class="f">CA Override<input id="eAc" type="number" value="${esc(c.acOverride)}" placeholder="Auto"></label>
+        <label class="f">Origine
+          <select id="eBg">
+            <option value="">— Nessuna —</option>
+            ${bgs.map(b => `<option value="${esc(b)}" ${c.background === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
+          </select>
+        </label>
+      </div>
+      <div class="divider">Caratteristiche</div>
+      <div class="grid3">
+        ${ABILITIES.map(a => `<label class="f">${a.it}<input type="number" min="1" max="30" id="e_${a.id}" value="${c.abilities[a.id]}"></label>`).join('')}
+      </div>
+      <div class="divider">Bacchetta &amp; Famiglio</div>
+      <div class="grid2">
+        <label class="f">Legno<input id="eWood" value="${esc(c.wand?.wood)}" placeholder="es. Agrifoglio"></label>
+        <label class="f">Nucleo<input id="eCore" value="${esc(c.wand?.core)}" placeholder="es. Piuma di fenice"></label>
+        <label class="f">Lunghezza<input id="eLen" value="${esc(c.wand?.length)}" placeholder="es. 11 pollici"></label>
+        <label class="f">Flessibilità<input id="eFlex" value="${esc(c.wand?.flex)}" placeholder="es. Flessibile"></label>
+        <label class="f">Patronus<input id="ePat" value="${esc(c.patronus)}" placeholder="es. Cervo"></label>
+        <label class="f">Animale Magico<input id="ePet" value="${esc(c.pet)}" placeholder="es. Civetta"></label>
+      </div>
+    `;
+    openModal({
+      title: 'Modifica Scheda Personaggio',
+      body,
+      foot: '<button class="btn house block" id="saveEditChar">Salva Scheda</button>',
+      onMount: (m) => {
+        m.querySelector('#saveEditChar').onclick = () => {
+          c.name = m.querySelector('#eName').value.trim();
+          c.player = m.querySelector('#ePlayer').value.trim();
+          c.house = m.querySelector('#eHouse').value;
+          c.style = m.querySelector('#eStyle').value;
+          c.school = m.querySelector('#eSchool').value;
+          c.spec = m.querySelector('#eSpec').value.trim();
+          c.level = clamp(+m.querySelector('#eLvl').value || 1, 1, 20);
+          c.year = clamp(+m.querySelector('#eYear').value || 1, 1, 7);
+          const newMax = Math.max(1, +m.querySelector('#eHpMax').value || 10);
+          if (c.hp.cur === c.hp.max) c.hp.cur = newMax;
+          c.hp.max = newMax;
+          c.hp.cur = Math.min(c.hp.cur, c.hp.max);
+          c.speed = +m.querySelector('#eSpd').value || 9;
+          c.acOverride = m.querySelector('#eAc').value.trim();
+          c.background = m.querySelector('#eBg').value;
+          ABILITIES.forEach(a => c.abilities[a.id] = clamp(+m.querySelector('#e_' + a.id).value || 10, 1, 30));
+          c.wand = {
+            wood: m.querySelector('#eWood').value.trim(),
+            core: m.querySelector('#eCore').value.trim(),
+            length: m.querySelector('#eLen').value.trim(),
+            flex: m.querySelector('#eFlex').value.trim(),
+          };
+          c.patronus = m.querySelector('#ePat').value.trim();
+          c.pet = m.querySelector('#ePet').value.trim();
+          const p = app.currentPlayer();
+          if (p && c.name) p.label = c.name;
+          closeModal();
+          app.save();
+          toast('Scheda aggiornata.');
+        };
+      },
+    });
+  }
+
+  // ==========================================================
+  // 2. AZIONI POSSIBILI
+  // ==========================================================
+  function renderActions(root, app) {
+    const c = getChar(app);
+    if (!c) return;
+    const d = derive(c);
+    const knownSet = new Set(c.spells?.known || []);
+    const allSpells = window.WW_SPELLS || [];
+    const mySpells = allSpells.filter(s => knownSet.has(s.name));
+    const spLeft = Math.max(0, d.spMax - (c.spUsed || 0));
+
+    const matchTime = (sp, tab) => {
+      const t = (sp.time || '').toLowerCase();
+      if (tab === 'bonus') return t.includes('bonus');
+      if (tab === 'reaction') return t.includes('reazion') || t.includes('reaction');
+      if (tab === 'action') return (t.includes('azion') || t.includes('action')) && !t.includes('bonus');
+      return false;
+    };
+    const tabSpells = mySpells.filter(sp => matchTime(sp, uiState.actionTab));
+
+    root.innerHTML = `
+      <div class="seg">
+        <button class="${uiState.actionTab === 'action' ? 'on' : ''}" data-at="action">Azione</button>
+        <button class="${uiState.actionTab === 'bonus' ? 'on' : ''}" data-at="bonus">Bonus</button>
+        <button class="${uiState.actionTab === 'reaction' ? 'on' : ''}" data-at="reaction">Reazione</button>
+        <button class="${uiState.actionTab === 'free' ? 'on' : ''}" data-at="free">Movimento</button>
+      </div>
+
+      ${d.spMax > 0 ? `
+        <section class="card house">
+          <div class="row" style="justify-content:space-between">
+            <div>
+              <b>Punti Stregoneria</b>
+              <div class="small muted">Rimasti: <b>${spLeft} / ${d.spMax}</b></div>
+            </div>
+            <div class="row" style="gap:6px">
+              <button class="btn sm ghost" id="spMinus">−1</button>
+              <button class="btn sm ghost" id="spPlus">+1</button>
+              <button class="btn sm" id="metaBtn">Metamagia</button>
+            </div>
+          </div>
+        </section>` : ''}
+
+      ${tabSpells.length ? `
+        <section class="card">
+          <h2>I tuoi incantesimi (${uiState.actionTab === 'action' ? 'Azione' : uiState.actionTab === 'bonus' ? 'Azione Bonus' : 'Reazione'})</h2>
+          ${tabSpells.map(sp => `
+            <div class="item">
+              <div class="lvlbadge">${sp.level === 0 ? 'T' : sp.level}</div>
+              <div class="main" data-open-sp="${esc(sp.name)}">
+                <b>${esc(sp.name)}</b>
+                <div class="sub">${esc(sp.range)} · ${esc(sp.duration)}${sp.damage ? ' · ' + esc(sp.damage) : ''}</div>
+              </div>
+              <button class="btn sm ghost" data-cast-sp="${esc(sp.name)}">Lancia</button>
+            </div>`).join('')}
+        </section>` : ''}
+
+      <section class="card">
+        <h2>Azioni Disponibili</h2>
+        ${(ACTIONS[uiState.actionTab] || []).map(([name, desc]) => `
+          <div class="item">
+            <div class="main">
+              <b>${esc(name)}</b>
+              <div class="small muted">${esc(desc)}</div>
+            </div>
+          </div>`).join('')}
+      </section>
+
+      <section class="card dark">
+        <h2>Smaterializzazione Rapida</h2>
+        <p class="small muted" style="margin-top:0">Richiede bonus competenza +4 (Lv. 9+) e uno slot incantesimo (1°=3 m, 2°=15 m, 3°=60 m, 4°=300 m, 5°=1,5 km...).</p>
+        <div class="row">
+          <button class="btn sm" id="appRollNorm">Prova (${fmt(d.castMod)})</button>
+          <button class="btn sm ghost" id="appRollAdv">Partenza calma (Vant.)</button>
+        </div>
+      </section>
+    `;
+
+    root.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { uiState.actionTab = b.dataset.at; app.render(); });
+    const spM = root.querySelector('#spMinus');
+    if (spM) spM.onclick = () => { c.spUsed = Math.min(d.spMax, (c.spUsed || 0) + 1); app.save(); };
+    const spP = root.querySelector('#spPlus');
+    if (spP) spP.onclick = () => { c.spUsed = Math.max(0, (c.spUsed || 0) - 1); app.save(); };
+    const mb = root.querySelector('#metaBtn');
+    if (mb) mb.onclick = () => {
+      openModal({
+        title: 'Metamagia & Lancio Flessibile',
+        body: METAMAGIC.map(([n, desc]) => `<div class="item"><div class="main"><b>${esc(n)}</b><div class="small muted">${esc(desc)}</div></div></div>`).join(''),
+      });
+    };
+
+    root.querySelectorAll('[data-open-sp]').forEach(el => el.onclick = () => {
+      const sp = allSpells.find(s => s.name === el.dataset.openSp);
+      if (sp) openSpellForChar(sp, c, app);
+    });
+    root.querySelectorAll('[data-cast-sp]').forEach(el => el.onclick = () => {
+      const sp = allSpells.find(s => s.name === el.dataset.castSp);
+      if (sp) castSpell(sp, c, app);
+    });
+
+    const handleApp = (mode) => {
+      const r = rollCheck({ label: 'Smaterializzazione', bonus: d.castMod, mode });
+      const outcome = r.total >= 15 ? 'Arrivo perfetto!' : r.total >= 11 ? 'Fuori bersaglio (d20%)' : r.total >= 7 ? 'Ti fermi in tempo (nessun effetto)' : r.total >= 5 ? 'Spaccamento minore + fuori bersaglio' : 'Spaccamento grave! (d100%)';
+      toast(`Smaterializzazione (${r.total}): ${outcome}`, 4200);
+    };
+    root.querySelector('#appRollNorm').onclick = () => handleApp('norm');
+    root.querySelector('#appRollAdv').onclick = () => handleApp('adv');
+  }
+
+  // ==========================================================
+  // 3. INCANTESIMI & SLOT
+  // ==========================================================
+  function castSpell(sp, c, app) {
+    if (sp.level === 0) {
+      toast(`Lanciato trucchetto ${sp.name}.`);
+      return;
+    }
+    const d = derive(c);
+    const max = d.slots[sp.level - 1] || 0;
+    const used = +(c.slotsUsed?.[sp.level] || 0);
+    if (max === 0) { toast(`Non hai ancora slot di ${sp.level}° livello.`); return; }
+    if (used >= max) { toast(`Slot di ${sp.level}° livello esauriti.`); return; }
+    c.slotsUsed = c.slotsUsed || {};
+    c.slotsUsed[sp.level] = used + 1;
+    toast(`Lanciato ${sp.name} (slot ${sp.level}°: ${max - used - 1}/${max} rimasti)`);
+    app.save();
+  }
+
+  function openSpellForChar(sp, c, app) {
+    const known = new Set(c.spells?.known || []);
+    const isKnown = known.has(sp.name);
+    spellDetailModal(sp, {
+      isKnown,
+      onToggleKnown: () => {
+        c.spells = c.spells || { known: [], fav: [] };
+        if (isKnown) c.spells.known = c.spells.known.filter(x => x !== sp.name);
+        else c.spells.known.push(sp.name);
+        toast(isKnown ? `Rimosso ${sp.name}` : `Imparato ${sp.name}`);
+        app.save();
+      },
+      onCast: sp.level > 0 ? () => castSpell(sp, c, app) : null,
+    });
+  }
+
+  function renderSpells(root, app) {
+    const c = getChar(app);
+    if (!c) return;
+    const d = derive(c);
+    const allSpells = window.WW_SPELLS || [];
+    const known = new Set(c.spells?.known || []);
+    const fav = new Set(c.spells?.fav || []);
+
+    const q = uiState.spellQ.trim().toLowerCase();
+    const list = allSpells.filter(sp => {
+      if (uiState.spellMode === 'known' && !known.has(sp.name)) return false;
+      if (uiState.spellLvl !== 'all' && sp.level !== +uiState.spellLvl) return false;
+      if (uiState.spellSchool !== 'all' && sp.school !== uiState.spellSchool) return false;
+      if (q && !(sp.name.toLowerCase().includes(q) || (sp.sub || '').toLowerCase().includes(q) || (sp.tags || '').toLowerCase().includes(q))) return false;
+      return true;
+    }).sort((a, b) => (fav.has(b.name) - fav.has(a.name)) || (a.level - b.level) || a.name.localeCompare(b.name));
+
+    const knownCantrips = allSpells.filter(s => s.level === 0 && known.has(s.name)).length;
+    const knownLeveled = allSpells.filter(s => s.level > 0 && known.has(s.name)).length;
+
+    root.innerHTML = `
+      <section class="card house">
+        <h2>Slot Incantesimo
+          <span class="small muted act">CD ${d.dc} · Att. ${fmt(d.atk)}</span>
+        </h2>
+        ${d.slots.map((max, idx) => {
+          const lv = idx + 1;
+          const used = +(c.slotsUsed?.[lv] || 0);
+          return `
+            <div class="slotrow">
+              <div class="lv">${lv}° liv.</div>
+              <div class="pips">
+                ${Array.from({ length: max }, (_, i) => `<button class="pip ${i < (max - used) ? '' : 'used'}" data-slot-lv="${lv}" data-slot-i="${i}" aria-label="Slot ${lv}"></button>`).join('')}
+              </div>
+              <span class="small muted" style="margin-left:auto">${max - used}/${max}</span>
+            </div>`;
+        }).join('')}
+        <div class="small muted" style="margin-top:6px">
+          Conosciuti: <b>${knownCantrips}/${d.row.cantrips}</b> trucchetti · <b>${knownLeveled}/${d.row.known}</b> incantesimi
+        </div>
+      </section>
+
+      <div class="seg">
+        <button class="${uiState.spellMode === 'known' ? 'on' : ''}" data-sm="known">I miei (${known.size})</button>
+        <button class="${uiState.spellMode === 'all' ? 'on' : ''}" data-sm="all">Grimorio (${allSpells.length})</button>
+      </div>
+
+      <div class="searchbar">
+        <input id="spSearch" type="search" placeholder="Cerca incantesimo (es. Expelliarmus, Protego, Oscuro)..." value="${esc(uiState.spellQ)}">
+        <div class="chips dark" style="margin-top:6px">
+          <button class="chip ${uiState.spellLvl === 'all' ? 'on' : ''}" data-sl="all">Tutti</button>
+          <button class="chip ${uiState.spellLvl === '0' ? 'on' : ''}" data-sl="0">T</button>
+          ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => `<button class="chip ${uiState.spellLvl === String(l) ? 'on' : ''}" data-sl="${l}">${l}°</button>`).join('')}
+        </div>
+        <div class="chips dark" style="margin-top:4px">
+          <button class="chip ${uiState.spellSchool === 'all' ? 'on' : ''}" data-ss="all">Tutte le scuole</button>
+          ${Object.entries(SCHOOL_IT).map(([k, it]) => `<button class="chip ${uiState.spellSchool === k ? 'on' : ''}" data-ss="${k}">${esc(it)}</button>`).join('')}
+        </div>
+      </div>
+
+      <section class="card">
+        ${list.length ? list.map(sp => {
+          const isFav = fav.has(sp.name);
+          const tagNote = /Dark|Oscur|Senza Perdono/i.test(sp.tags || '') ? ' · Oscuro' : /Defens|Difens/i.test(sp.tags || '') ? ' · Difensivo' : '';
+          return `
+            <div class="item">
+              <div class="lvlbadge">${sp.level === 0 ? 'T' : sp.level}</div>
+              <div class="main" data-sp-open="${esc(sp.name)}">
+                <b>${esc(sp.name)}</b>
+                <div class="sub">${esc(SCHOOL_IT[sp.school] || sp.school)} · ${esc(sp.time)}${tagNote}${sp.damage ? ' · ' + esc(sp.damage) : ''}</div>
+              </div>
+              <button class="star ${isFav ? 'on' : ''}" data-sp-fav="${esc(sp.name)}" aria-label="Preferito">${I.star('ico', isFav)}</button>
+            </div>`;
+        }).join('')
+          : `<div class="empty">${uiState.spellMode === 'known' ? 'Non hai ancora aggiunto incantesimi.<br>Passa a "Grimorio" per impararli.' : 'Nessun incantesimo trovato.'}</div>`}
+      </section>
+    `;
+
+    root.querySelectorAll('[data-slot-lv]').forEach(pip => pip.onclick = () => {
+      const lv = +pip.dataset.slotLv;
+      const max = d.slots[lv - 1] || 0;
+      const used = +(c.slotsUsed?.[lv] || 0);
+      const isAvail = !pip.classList.contains('used');
+      c.slotsUsed = c.slotsUsed || {};
+      c.slotsUsed[lv] = isAvail ? Math.min(max, used + 1) : Math.max(0, used - 1);
+      app.save();
+    });
+
+    root.querySelectorAll('[data-sm]').forEach(b => b.onclick = () => { uiState.spellMode = b.dataset.sm; app.render(); });
+    root.querySelectorAll('[data-sl]').forEach(b => b.onclick = () => { uiState.spellLvl = b.dataset.sl; app.render(); });
+    root.querySelectorAll('[data-ss]').forEach(b => b.onclick = () => { uiState.spellSchool = b.dataset.ss; app.render(); });
+
+    const inp = root.querySelector('#spSearch');
+    inp.oninput = () => {
+      uiState.spellQ = inp.value;
+      const pos = inp.selectionStart;
+      app.render();
+      const inp2 = document.querySelector('#spSearch');
+      if (inp2) { inp2.focus(); inp2.setSelectionRange(pos, pos); }
+    };
+
+    root.querySelectorAll('[data-sp-open]').forEach(el => el.onclick = () => {
+      const sp = allSpells.find(s => s.name === el.dataset.spOpen);
+      if (sp) openSpellForChar(sp, c, app);
+    });
+    root.querySelectorAll('[data-sp-fav]').forEach(b => b.onclick = () => {
+      const name = b.dataset.spFav;
+      c.spells = c.spells || { known: [], fav: [] };
+      if (c.spells.fav.includes(name)) c.spells.fav = c.spells.fav.filter(x => x !== name);
+      else {
+        c.spells.fav.push(name);
+        if (!c.spells.known.includes(name)) c.spells.known.push(name);
+      }
+      app.save();
+    });
+  }
+
+  // ==========================================================
+  // 4. ZAINO & PORTAFOGLIO
+  // ==========================================================
+  function renderBag(root, app) {
+    const c = getChar(app);
+    if (!c) return;
+    const d = derive(c);
+    c.wallet = c.wallet || { g: 0, s: 0, k: 0, r: 0 };
+    const totalKnuts = walletKnuts(c.wallet);
+    const equiv = knutsToWallet(totalKnuts, false);
+
+    root.innerHTML = `
+      <div class="seg">
+        <button class="${uiState.bagTab === 'bag' ? 'on' : ''}" data-bt="bag">Zaino (${(c.inventory || []).length})</button>
+        <button class="${uiState.bagTab === 'wallet' ? 'on' : ''}" data-bt="wallet">Portafoglio</button>
+      </div>
+
+      ${uiState.bagTab === 'bag' ? `
+        <section class="card house">
+          <div class="row" style="justify-content:space-between">
+            <div>
+              <b>Peso trasportato</b>
+              <div class="small muted">${d.weight.toFixed(1)} / ${d.carry.toFixed(0)} lb</div>
+            </div>
+            <div class="row" style="gap:6px">
+              <button class="btn sm ghost" id="catItemBtn">Catalogo</button>
+              <button class="btn sm house" id="addItemBtn">+ Oggetto</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Oggetti nello Zaino</h2>
+          ${(c.inventory || []).length ? c.inventory.map(it => `
+            <div class="item">
+              <div class="main" data-edit-it="${it.id}">
+                <b>${it.equipped ? '[Equipaggiato] ' : ''}${esc(it.name)} ${it.qty > 1 ? `×${it.qty}` : ''}</b>
+                <div class="sub">${esc(it.cat || 'Oggetto')}${it.w ? ` · ${it.w} lb` : ''}${it.note ? ` · ${esc(it.note)}` : ''}</div>
+              </div>
+              <div class="row nowrap" style="gap:4px">
+                <button class="btn sm ghost" data-it-dec="${it.id}">−</button>
+                <button class="btn sm ghost" data-it-inc="${it.id}">+</button>
+              </div>
+            </div>`).join('')
+            : `<div class="empty">Lo zaino è vuoto.<br>Aggiungi oggetti o il Pacchetto Studente dal Catalogo.</div>`}
+        </section>
+      ` : `
+        <section class="card house">
+          <div class="row" style="justify-content:space-between">
+            <div>
+              <b>Totale Gringott</b>
+              <div class="small muted">Equivalente: ${fmtMoney(equiv)}</div>
+            </div>
+            <button class="btn sm house" id="txBtn">± Transazione</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Monete del Mondo Magico</h2>
+          <div class="small muted" style="margin-bottom:10px">1 Galeone = 17 Falci = 493 Zellini · 1 Rubino = 20 Galeoni</div>
+          ${[
+            ['g', 'G', 'Galeoni (Oro)', '17 Falci'],
+            ['s', 'F', 'Falci (Argento)', '29 Zellini'],
+            ['k', 'Z', 'Zellini (Bronzo)', 'Valuta base'],
+            ['r', 'R', 'Rubini Gringott', '20 Galeoni'],
+          ].map(([key, sym, nm, sub]) => `
+            <div class="coin">
+              <div class="disc ${key}">${sym}</div>
+              <div class="grow">
+                <div class="amt">${c.wallet[key] || 0}</div>
+                <div class="nm">${nm} · ${sub}</div>
+              </div>
+              <div class="row nowrap" style="gap:4px">
+                <button class="btn sm ghost" data-c-dec="${key}">−</button>
+                <button class="btn sm" data-c-inc="${key}">+</button>
+              </div>
+            </div>`).join('')}
+          <button class="btn ghost block sm" id="normCoinsBtn" style="margin-top:6px">Converti resto (Falci -> Galeoni)</button>
+        </section>
+
+        ${(c.walletLog || []).length ? `
+          <section class="card">
+            <h2>Registro Movimenti</h2>
+            ${c.walletLog.slice(0, 15).map(l => `
+              <div class="item">
+                <div class="main">
+                  <b>${esc(l.desc || 'Movimento')}</b>
+                  <div class="sub">${esc(l.at)}</div>
+                </div>
+                <b style="color:${l.sign === '+' ? 'var(--ok)' : 'var(--bad)'}">${l.sign}${esc(l.amt)}</b>
+              </div>`).join('')}
+          </section>` : ''}
+      `}
+    `;
+
+    root.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { uiState.bagTab = b.dataset.bt; app.render(); });
+
+    if (uiState.bagTab === 'bag') {
+      root.querySelector('#addItemBtn').onclick = () => openItemModal(null, c, app);
+      root.querySelector('#catItemBtn').onclick = () => openCatalogModal(c, app);
+      root.querySelectorAll('[data-edit-it]').forEach(el => el.onclick = () => {
+        const it = c.inventory.find(x => x.id === el.dataset.editIt);
+        if (it) openItemModal(it, c, app);
+      });
+      root.querySelectorAll('[data-it-inc]').forEach(b => b.onclick = () => {
+        const it = c.inventory.find(x => x.id === b.dataset.itInc);
+        if (it) { it.qty = (+it.qty || 1) + 1; app.save(); }
+      });
+      root.querySelectorAll('[data-it-dec]').forEach(b => b.onclick = () => {
+        const it = c.inventory.find(x => x.id === b.dataset.itDec);
+        if (!it) return;
+        if ((+it.qty || 1) <= 1) {
+          if (confirm(`Rimuovere "${it.name}" dallo zaino?`)) c.inventory = c.inventory.filter(x => x.id !== it.id);
+        } else it.qty--;
+        app.save();
+      });
+    } else {
+      root.querySelectorAll('[data-c-inc]').forEach(b => b.onclick = () => {
+        c.wallet[b.dataset.cInc] = (c.wallet[b.dataset.cInc] || 0) + 1; app.save();
+      });
+      root.querySelectorAll('[data-c-dec]').forEach(b => b.onclick = () => {
+        c.wallet[b.dataset.cDec] = Math.max(0, (c.wallet[b.dataset.cDec] || 0) - 1); app.save();
+      });
+      root.querySelector('#normCoinsBtn').onclick = () => {
+        const rubies = c.wallet.r || 0;
+        const rest = walletKnuts({ g: c.wallet.g, s: c.wallet.s, k: c.wallet.k, r: 0 });
+        const conv = knutsToWallet(rest, false);
+        c.wallet = { ...conv, r: rubies };
+        toast('Monete convertite.');
+        app.save();
+      };
+      root.querySelector('#txBtn').onclick = () => openTxModal(c, app);
+    }
+  }
+
+  function openItemModal(it, c, app) {
+    const isNew = !it;
+    const v = it || { name: '', cat: 'Equipaggiamento', qty: 1, w: 0, note: '', equipped: false };
+    openModal({
+      title: isNew ? 'Nuovo Oggetto' : 'Modifica Oggetto',
+      body: `
+        <label class="f">Nome<input id="itName" value="${esc(v.name)}" placeholder="es. Pozione Polisucco"></label>
+        <div class="grid3">
+          <label class="f">Categoria<input id="itCat" value="${esc(v.cat)}"></label>
+          <label class="f">Quantità<input id="itQty" type="number" min="1" value="${v.qty || 1}"></label>
+          <label class="f">Peso (lb)<input id="itW" type="number" step="0.1" min="0" value="${v.w || 0}"></label>
+        </div>
+        <label class="f">Note / Effetto<textarea id="itNote" placeholder="Effetti, cariche, CA...">${esc(v.note)}</textarea></label>
+        <label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="itEq" ${v.equipped ? 'checked' : ''}> Equipaggiato / Indossato</label>
+      `,
+      foot: `
+        <button class="btn house grow" id="saveIt">Salva</button>
+        ${!isNew ? '<button class="btn danger" id="delIt">Elimina</button>' : ''}
+      `,
+      onMount: (m) => {
+        m.querySelector('#saveIt').onclick = () => {
+          const name = m.querySelector('#itName').value.trim();
+          if (!name) { toast('Inserisci un nome.'); return; }
+          const obj = {
+            id: v.id || uid(), name,
+            cat: m.querySelector('#itCat').value.trim() || 'Oggetto',
+            qty: Math.max(1, +m.querySelector('#itQty').value || 1),
+            w: Math.max(0, +m.querySelector('#itW').value || 0),
+            note: m.querySelector('#itNote').value.trim(),
+            equipped: m.querySelector('#itEq').checked,
+          };
+          c.inventory = c.inventory || [];
+          if (isNew) c.inventory.push(obj);
+          else Object.assign(it, obj);
+          closeModal();
+          app.save();
+        };
+        const del = m.querySelector('#delIt');
+        if (del) del.onclick = () => {
+          c.inventory = c.inventory.filter(x => x.id !== it.id);
+          closeModal();
+          app.save();
+        };
+      },
+    });
+  }
+
+  function openCatalogModal(c, app) {
+    const potions = (window.WW_REF?.potions || []).slice(0, 30);
+    openModal({
+      title: 'Catalogo Diagon Alley',
+      body: `
+        <button class="btn house block sm" id="addStdPack" style="margin-bottom:10px">Aggiungi Pacchetto Studente Standard (+15 Falci)</button>
+        <div class="divider">Equipaggiamento &amp; Mantelli</div>
+        ${CATALOG.map((it, idx) => `
+          <div class="item">
+            <div class="main"><b>${esc(it.name)}</b><div class="sub">${esc(it.cat)}${it.note ? ' · ' + esc(it.note) : ''}</div></div>
+            <button class="btn sm ghost" data-cat-add="${idx}">+</button>
+          </div>`).join('')}
+        <div class="divider">Pozioni</div>
+        ${potions.map((p, idx) => `
+          <div class="item">
+            <div class="main"><b>${esc(p.name)}</b><div class="sub">${esc(p.rarity)}${p.price ? ' · ' + p.price + ' g' : ''}</div></div>
+            <button class="btn sm ghost" data-pot-add="${idx}">+</button>
+          </div>`).join('')}
+      `,
+      onMount: (m) => {
+        m.querySelector('#addStdPack').onclick = () => {
+          c.inventory = c.inventory || [];
+          [
+            { name: 'Zaino scolastico', cat: 'Equipaggiamento', qty: 1, w: 2 },
+            { name: 'Veste da lavoro (nera)', cat: 'Vestiario', qty: 3, w: 3 },
+            { name: 'Cappello a punta (nero)', cat: 'Vestiario', qty: 1, w: 1 },
+            { name: 'Rotolo di pergamena (3 m)', cat: 'Cancelleria', qty: 2, w: 0.5 },
+            { name: 'Piuma', cat: 'Cancelleria', qty: 3, w: 0 },
+            { name: 'Boccetta di inchiostro nero', cat: 'Cancelleria', qty: 2, w: 0.2 },
+            { name: 'Mantello invernale', cat: 'Mantello', qty: 1, w: 20, note: 'CA 11 + DES (max 2), svantaggio Furtività' },
+          ].forEach(x => c.inventory.push({ id: uid(), equipped: false, note: '', ...x }));
+          c.wallet.s = (c.wallet.s || 0) + 15;
+          toast('Pacchetto Studente aggiunto.');
+          closeModal();
+          app.save();
+        };
+        m.querySelectorAll('[data-cat-add]').forEach(b => b.onclick = () => {
+          const it = CATALOG[+b.dataset.catAdd];
+          c.inventory = c.inventory || [];
+          c.inventory.push({ id: uid(), qty: it.qty || 1, equipped: false, note: '', ...it });
+          toast(`Aggiunto: ${it.name}`);
+          app.save(false);
+        });
+        m.querySelectorAll('[data-pot-add]').forEach(b => b.onclick = () => {
+          const p = potions[+b.dataset.potAdd];
+          c.inventory = c.inventory || [];
+          c.inventory.push({ id: uid(), name: p.name, cat: 'Pozione', qty: 1, w: 0.5, equipped: false, note: (p.effects || '').slice(0, 140) });
+          toast(`Aggiunta pozione: ${p.name}`);
+          app.save(false);
+        });
+      },
+    });
+  }
+
+  function openTxModal(c, app) {
+    openModal({
+      title: 'Nuova Transazione',
+      body: `
+        <label class="f">Descrizione<input id="txDesc" placeholder="es. Burrobirra ai Tre Manici di Scopa"></label>
+        <div class="grid3">
+          <label class="f">Galeoni<input id="txG" type="number" min="0" value="0"></label>
+          <label class="f">Falci<input id="txS" type="number" min="0" value="0"></label>
+          <label class="f">Zellini<input id="txK" type="number" min="0" value="0"></label>
+        </div>
+      `,
+      foot: `
+        <button class="btn house grow" id="txAdd">+ Ricevi</button>
+        <button class="btn danger grow" id="txSub">− Spendi</button>
+      `,
+      onMount: (m) => {
+        const apply = (sign) => {
+          const g = Math.max(0, +m.querySelector('#txG').value || 0);
+          const s = Math.max(0, +m.querySelector('#txS').value || 0);
+          const k = Math.max(0, +m.querySelector('#txK').value || 0);
+          const delta = walletKnuts({ g, s, k, r: 0 });
+          if (!delta) { toast('Inserisci un importo.'); return; }
+          const rubies = c.wallet.r || 0;
+          const cur = walletKnuts({ g: c.wallet.g, s: c.wallet.s, k: c.wallet.k, r: 0 });
+          if (sign === '-' && cur < delta) { toast('Fondi insufficienti.'); return; }
+          const next = sign === '+' ? cur + delta : cur - delta;
+          c.wallet = { ...knutsToWallet(next, false), r: rubies };
+          c.walletLog = c.walletLog || [];
+          c.walletLog.unshift({
+            desc: m.querySelector('#txDesc').value.trim() || (sign === '+' ? 'Entrata' : 'Spesa'),
+            sign, amt: fmtMoney({ g, s, k }),
+            at: new Date().toLocaleDateString('it-IT') + ' ' + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }),
+          });
+          closeModal();
+          app.save();
+          toast(sign === '+' ? 'Monete ricevute.' : 'Pagamento effettuato.');
+        };
+        m.querySelector('#txAdd').onclick = () => apply('+');
+        m.querySelector('#txSub').onclick = () => apply('-');
+      },
+    });
+  }
+
+  window.ViewsPlayer = { renderSheet, renderActions, renderSpells, renderBag };
+})();

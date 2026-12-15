@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bg" cx="35%" cy="30%" r="75%">
+      <stop offset="0%" stop-color="#3b2663"/>
+      <stop offset="65%" stop-color="#1a122e"/>
+      <stop offset="100%" stop-color="#0b0714"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff0b3"/>
+      <stop offset="50%" stop-color="#d9b45a"/>
+      <stop offset="100%" stop-color="#8a6a24"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <circle cx="64" cy="64" r="52" fill="none" stroke="url(#gold)" stroke-width="3" opacity=".85"/>
+  <circle cx="64" cy="64" r="45" fill="none" stroke="url(#gold)" stroke-width="1" stroke-dasharray="4 4" opacity=".5"/>
+  <!-- Wand -->
+  <line x1="28" y1="98" x2="88" y2="38" stroke="url(#gold)" stroke-width="7" stroke-linecap="round"/>
+  <line x1="28" y1="98" x2="45" y2="81" stroke="#5b3a1a" stroke-width="8" stroke-linecap="round"/>
+  <!-- Sparkles -->
+  <path d="M92 22 L95 31 L104 34 L95 37 L92 46 L89 37 L80 34 L89 31 Z" fill="#fff4c4"/>
+  <circle cx="72" cy="26" r="2.5" fill="#f3d98b"/>
+  <circle cx="102" cy="52" r="2" fill="#f3d98b"/>
+  <circle cx="54" cy="40" r="1.8" fill="#fff0b3" opacity=".8"/>
+</svg>

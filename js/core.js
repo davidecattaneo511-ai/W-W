@@ -1,0 +1,371 @@
+/* =========================================================
+   core.js — dati di gioco, modello personaggio, salvataggio
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const ABILITIES = [
+    { id: 'str', it: 'Forza', sh: 'FOR' },
+    { id: 'dex', it: 'Destrezza', sh: 'DES' },
+    { id: 'con', it: 'Costituzione', sh: 'COS' },
+    { id: 'int', it: 'Intelligenza', sh: 'INT' },
+    { id: 'wis', it: 'Saggezza', sh: 'SAG' },
+    { id: 'cha', it: 'Carisma', sh: 'CAR' },
+  ];
+
+  // Abilità di W&W (Cap. 7)
+  const SKILLS = [
+    { id: 'acrobatics', it: 'Acrobazia', en: 'Acrobatics', ab: 'dex' },
+    { id: 'athletics', it: 'Atletica', en: 'Athletics', ab: 'str' },
+    { id: 'deception', it: 'Inganno', en: 'Deception', ab: 'cha' },
+    { id: 'herbology', it: 'Erbologia', en: 'Herbology', ab: 'int' },
+    { id: 'insight', it: 'Intuizione', en: 'Insight', ab: 'wis' },
+    { id: 'intimidation', it: 'Intimidire', en: 'Intimidation', ab: 'cha' },
+    { id: 'investigation', it: 'Indagare', en: 'Investigation', ab: 'int' },
+    { id: 'creatures', it: 'Creature Magiche', en: 'Magical Creatures', ab: 'wis' },
+    { id: 'theory', it: 'Teoria Magica', en: 'Magical Theory', ab: 'int' },
+    { id: 'medicine', it: 'Medicina', en: 'Medicine', ab: 'wis' },
+    { id: 'muggle', it: 'Studi Babbani', en: 'Muggle Studies', ab: 'int' },
+    { id: 'perception', it: 'Percezione', en: 'Perception', ab: 'wis' },
+    { id: 'performance', it: 'Intrattenere', en: 'Performance', ab: 'cha' },
+    { id: 'persuasion', it: 'Persuasione', en: 'Persuasion', ab: 'cha' },
+    { id: 'potions', it: 'Pozioni', en: 'Potion-Making', ab: 'wis' },
+    { id: 'sleight', it: 'Rapidità di Mano', en: 'Sleight of Hand', ab: 'dex' },
+    { id: 'stealth', it: 'Furtività', en: 'Stealth', ab: 'dex' },
+    { id: 'survival', it: 'Sopravvivenza', en: 'Survival', ab: 'wis' },
+  ];
+
+  // Slot incantesimo di W&W (Cap. 2)
+  const SLOTS = [
+    null,
+    [2], [3], [4, 2], [4, 3], [4, 3, 2], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 2], [4, 3, 3, 3, 1], [4, 3, 3, 3, 2],
+    [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1],
+    [4, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 2, 1, 1, 1, 1], [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
+  ];
+
+  const T = (rows) => rows.map(r => ({ sp: r[0], meta: r[1], cantrips: r[2], known: r[3], feat: r[4] }));
+  const STYLES = {
+    willpower: {
+      id: 'willpower', it: 'Forza di Volontà', en: 'Willpower', hd: 10, ab: 'cha', saves: ['con', 'cha'],
+      skills: ['athletics', 'deception', 'intimidation', 'theory', 'persuasion', 'sleight', 'survival'],
+      acNote: 'Resilienza Stregata: CA = 13 + mod. DES', baseAC: 13,
+      table: T([
+        [0, 0, 4, 3, 'Lanciare Incantesimi, Resilienza Stregata, Scuola di Magia'], [2, 0, 4, 4, 'Fonte della Magia'],
+        [3, 2, 4, 5, 'Metamagia, Incantesimo Feroce, Incantesimo Resistente'], [4, 2, 5, 6, 'Aumento Caratteristica'],
+        [5, 2, 5, 8, ''], [6, 2, 5, 8, 'Privilegio Scuola di Magia'], [7, 2, 6, 10, ''], [8, 2, 6, 11, 'Aumento Caratteristica'],
+        [9, 2, 6, 13, 'Lezioni di Materializzazione'], [10, 3, 7, 14, 'Privilegio Scuola di Magia, Metamagia'], [11, 3, 7, 15, ''],
+        [12, 3, 7, 15, 'Aumento Caratteristica'], [13, 3, 8, 17, ''], [14, 3, 8, 17, 'Privilegio Scuola di Magia'], [15, 3, 8, 18, ''],
+        [16, 3, 8, 18, 'Aumento Caratteristica'], [17, 4, 9, 20, 'Metamagia'], [18, 4, 9, 20, 'Privilegio Scuola di Magia'],
+        [19, 4, 9, 20, 'Aumento Caratteristica'], [20, 4, 9, 20, 'Incantesimi Firmati'],
+      ]),
+    },
+    technique: {
+      id: 'technique', it: 'Tecnica', en: 'Technique', hd: 6, ab: 'wis', saves: ['int', 'wis'],
+      skills: ['acrobatics', 'herbology', 'insight', 'perception', 'potions', 'sleight', 'stealth'],
+      acNote: 'Senza armatura: CA = 10 + mod. DES (o mantello)', baseAC: 10,
+      table: T([
+        [0, 0, 4, 4, 'Lanciare Incantesimi, Scuola di Magia'], [3, 0, 4, 5, 'Fonte della Magia'], [4, 2, 4, 6, 'Metamagia, Deviazione degli Incantesimi'],
+        [5, 2, 5, 7, 'Aumento Caratteristica'], [7, 3, 5, 10, 'Metamagia'], [8, 3, 5, 11, 'Privilegio Scuola di Magia'], [9, 4, 6, 12, 'Metamagia'],
+        [10, 4, 6, 13, 'Aumento Caratteristica'], [12, 5, 6, 16, 'Lezioni di Materializzazione, Metamagia'], [13, 5, 7, 17, 'Privilegio Scuola di Magia'],
+        [14, 5, 7, 18, ''], [15, 6, 7, 18, 'Aumento Caratteristica, Metamagia'], [17, 6, 8, 21, ''], [18, 6, 8, 21, 'Privilegio Scuola di Magia'],
+        [19, 7, 8, 22, 'Metamagia'], [20, 7, 8, 22, 'Aumento Caratteristica'], [22, 7, 9, 25, ''], [23, 8, 9, 25, 'Privilegio Scuola di Magia, Metamagia'],
+        [24, 8, 9, 25, 'Aumento Caratteristica'], [25, 8, 9, 25, 'Ripristino Stregato'],
+      ]),
+    },
+    intellect: {
+      id: 'intellect', it: 'Intelletto', en: 'Intellect', hd: 8, ab: 'int', saves: ['dex', 'int'],
+      skills: ['acrobatics', 'herbology', 'insight', 'investigation', 'creatures', 'theory', 'medicine', 'muggle', 'survival'],
+      acNote: 'Senza armatura: CA = 10 + mod. DES (o mantello)', baseAC: 10,
+      table: T([
+        [0, 0, 6, 6, 'Lanciare Incantesimi, Rituali, Scuola di Magia'], [2, 0, 6, 8, 'Fonte della Magia'], [3, 1, 7, 10, 'Metamagia, Studi Diversificati'],
+        [4, 1, 7, 12, 'Aumento Caratteristica'], [4, 1, 8, 16, ''], [5, 1, 8, 18, 'Privilegio Scuola di Magia'], [6, 2, 9, 20, 'Metamagia'],
+        [7, 2, 9, 22, 'Aumento Caratteristica'], [7, 2, 10, 26, 'Lezioni di Materializzazione'], [8, 2, 10, 28, 'Privilegio Scuola di Magia'],
+        [9, 2, 11, 30, ''], [10, 2, 11, 30, 'Aumento Caratteristica'], [10, 3, 12, 34, 'Metamagia'], [11, 3, 12, 34, 'Privilegio Scuola di Magia'],
+        [12, 3, 13, 36, ''], [13, 3, 13, 36, 'Aumento Caratteristica'], [13, 3, 14, 40, ''], [14, 3, 14, 40, 'Privilegio Scuola di Magia'],
+        [15, 3, 15, 40, 'Aumento Caratteristica'], [15, 3, 15, 40, 'Recupero Arcano'],
+      ]),
+    },
+  };
+
+  const SCHOOLS = [
+    { id: 'charms', it: 'Incantesimi', spellSchool: 'Charm', specs: [['Duelists', 'Duellanti'], ['Enchanters', 'Incantatori']] },
+    { id: 'jhc', it: 'Malefici, Fatture e Maledizioni', spellSchool: 'Curse', specs: [['Aurors', 'Auror'], ['Curse-Breakers', 'Spezzamaledizioni']] },
+    { id: 'transfig', it: 'Trasfigurazione', spellSchool: 'Transfiguration', specs: [['Animagi', 'Animagi'], ['Alchemists', 'Alchimisti']] },
+    { id: 'healing', it: 'Guarigione', spellSchool: 'Healing', specs: [['Healers', 'Guaritori'], ['Mediwizards', 'Medimaghi']] },
+    { id: 'divination', it: 'Divinazione', spellSchool: 'Divination', specs: [['Seers', 'Veggenti'], ['Legilimens', 'Legilimens']] },
+    { id: 'magizoo', it: 'Magizoologia', spellSchool: '', specs: [['Dragon-Keepers', 'Custodi di Draghi'], ['Monster Hunters', 'Cacciatori di Mostri']] },
+  ];
+
+  const HOUSE_STYLE = {
+    Gryffindor: { cls: 'h-gryffindor', abbr: 'G', it: 'Grifondoro' },
+    Hufflepuff: { cls: 'h-hufflepuff', abbr: 'T', it: 'Tassorosso' },
+    Ravenclaw: { cls: 'h-ravenclaw', abbr: 'C', it: 'Corvonero' },
+    Slytherin: { cls: 'h-slytherin', abbr: 'S', it: 'Serpeverde' },
+    'House-elf': { cls: 'h-elf', abbr: 'ED', it: 'Elfo domestico' },
+    Beauxbatons: { cls: 'h-beauxbatons', abbr: 'B', it: 'Beauxbatons' },
+    Durmstrang: { cls: 'h-durmstrang', abbr: 'D', it: 'Durmstrang' },
+    'Horned Serpent': { cls: 'h-ilvermorny', abbr: 'SC', it: 'Serpente Cornuto' },
+    Wampus: { cls: 'h-ilvermorny', abbr: 'W', it: 'Wampus' },
+    Thunderbird: { cls: 'h-ilvermorny', abbr: 'UT', it: 'Uccello del Tuono' },
+    Pukwudgie: { cls: 'h-ilvermorny', abbr: 'P', it: 'Pukwudgie' },
+  };
+  const HOUSE_COLORS = {
+    'h-gryffindor': 'linear-gradient(160deg,#6e1919,#2d0a0a)', 'h-slytherin': 'linear-gradient(160deg,#184c31,#091f14)',
+    'h-ravenclaw': 'linear-gradient(160deg,#1a3363,#0a162e)', 'h-hufflepuff': 'linear-gradient(160deg,#826614,#2e2306)',
+    'h-elf': 'linear-gradient(160deg,#5c462c,#261b0f)',
+    'h-beauxbatons': 'linear-gradient(160deg,#305d8c,#10263f)', 'h-durmstrang': 'linear-gradient(160deg,#5c2222,#210c0c)',
+    'h-ilvermorny': 'linear-gradient(160deg,#3f245c,#170c26)', '': 'linear-gradient(160deg,#32294a,#130e1e)',
+  };
+
+  const CONDITIONS = [
+    ['Accecato', 'Non vedi; fallisci prove basate sulla vista. Attacchi contro di te hanno vantaggio, i tuoi svantaggio.'],
+    ['Affascinato', 'Non puoi attaccare chi ti ha affascinato; questi ha vantaggio nelle prove sociali con te.'],
+    ['Assordato', 'Non senti; fallisci prove basate sull\'udito.'],
+    ['Spaventato', 'Svantaggio a prove e attacchi finché vedi la fonte; non puoi avvicinarti volontariamente.'],
+    ['Afferrato', 'Velocità 0.'],
+    ['Incapacitato', 'Nessuna azione né reazione.'],
+    ['Invisibile', 'Vantaggio ai tuoi attacchi; svantaggio a quelli contro di te.'],
+    ['Paralizzato', 'Incapacitato, non puoi muoverti né parlare; fallisci TS FOR e DES; colpi entro 1,5 m sono critici.'],
+    ['Pietrificato', 'Trasformato in sostanza inanimata; incapacitato, resistenza a tutti i danni.'],
+    ['Avvelenato', 'Svantaggio ai tiri per colpire e alle prove di caratteristica.'],
+    ['Prono', 'Puoi solo strisciare; svantaggio agli attacchi; attacchi in mischia contro di te con vantaggio.'],
+    ['Trattenuto', 'Velocità 0; svantaggio agli attacchi e TS DES; attacchi contro di te con vantaggio.'],
+    ['Stordito', 'Incapacitato, parli a fatica; fallisci TS FOR e DES; attacchi contro di te con vantaggio.'],
+    ['Privo di sensi', 'Incapacitato, prono, lasci cadere ciò che tieni; colpi entro 1,5 m sono critici.'],
+    ['Esausto', 'Livelli 1-6: svantaggio prove; velocità dimezzata; svantaggio attacchi/TS; PF max dimezzati; velocità 0; morte.'],
+    ['Dedizione', 'Mantieni un incantesimo a Dedizione: usa un\'azione all\'inizio di ogni turno; lanciare un altro incantesimo la interrompe.'],
+    ['Concentrazione', 'Mantieni un incantesimo a Concentrazione: TS COS (CD 10 o metà danni) quando subisci danni.'],
+  ];
+
+  const CORRUPTION = [
+    { min: 0, max: 0, it: 'Puro di Cuore', dc: 10 },
+    { min: 1, max: 4, it: 'Pragmatico', dc: 12 },
+    { min: 5, max: 7, it: 'Subdolo', dc: 16 },
+    { min: 8, max: 11, it: 'Crudele', dc: 22 },
+    { min: 12, max: 999, it: 'Vile', dc: null },
+  ];
+
+  const SCHOOL_IT = { Charm: 'Incantesimi', Curse: 'Maledizioni', Transfiguration: 'Trasfigurazione', Healing: 'Guarigione', Divination: 'Divinazione' };
+
+  const CATALOG = [
+    { name: 'Bacchetta', cat: 'Equipaggiamento', w: 0 },
+    { name: 'Zaino scolastico', cat: 'Equipaggiamento', w: 2 },
+    { name: 'Veste da lavoro (nera)', cat: 'Vestiario', w: 3, qty: 3 },
+    { name: 'Cappello a punta (nero)', cat: 'Vestiario', w: 1 },
+    { name: 'Rotolo di pergamena (3 m)', cat: 'Cancelleria', w: 0.5 },
+    { name: 'Piuma', cat: 'Cancelleria', w: 0 },
+    { name: 'Boccetta di inchiostro', cat: 'Cancelleria', w: 0.2 },
+    { name: 'Mantello invernale', cat: 'Mantello', w: 20, note: 'CA 11 + DES (max 2), svantaggio Furtività · 9 g' },
+    { name: 'Mantello di seta', cat: 'Mantello', w: 12, note: 'CA 11 + DES · 25 g' },
+    { name: 'Mantello scudo', cat: 'Mantello', w: 12, note: 'CA 12 + DES · 75 g' },
+    { name: 'Mantello di Demiguise', cat: 'Mantello', w: 18, note: 'CA 13 + DES (max 2), vantaggio Furtività · 400 g' },
+    { name: 'Mantello dell\'Illusione', cat: 'Mantello', w: 10, note: 'CA 14 + DES, vantaggio Furtività · 750 g' },
+    { name: 'Strumenti dell\'Astronomo', cat: 'Strumenti', w: 3 },
+    { name: 'Strumenti dello Spezzamaledizioni', cat: 'Strumenti', w: 3, note: '+competenza a prove con Finite Incantatem / rimuovere maledizioni' },
+    { name: 'Kit del Divinatore', cat: 'Strumenti', w: 4, note: 'Necessario per le Abilità di Divinazione' },
+    { name: 'Strumenti dell\'Erbologo', cat: 'Strumenti', w: 4 },
+    { name: 'Kit del Pozionista', cat: 'Strumenti', w: 6 },
+    { name: 'Calderone', cat: 'Strumenti', w: 8 },
+    { name: 'Gelatine Tuttigusti+1', cat: 'Dolciumi', w: 0.2 },
+    { name: 'Cioccorana', cat: 'Dolciumi', w: 0.1 },
+    { name: 'Manico di scopa', cat: 'Equipaggiamento', w: 5 },
+    { name: 'Animale magico', cat: 'Famiglio', w: 0 },
+  ];
+
+  const ACTIONS = {
+    action: [
+      ['Lanciare un incantesimo', 'Lancia un incantesimo con tempo di lancio di 1 azione. Serve la bacchetta come focus.'],
+      ['Scatto', 'Ottieni movimento extra pari alla tua velocità per questo turno.'],
+      ['Disimpegno', 'Il tuo movimento non provoca attacchi di opportunità per il resto del turno.'],
+      ['Schivata', 'Fino al tuo prossimo turno gli attacchi contro di te hanno svantaggio (se li vedi) e hai vantaggio ai TS di DES.'],
+      ['Aiuto', 'Un alleato ottiene vantaggio alla prossima prova o al prossimo attacco contro una creatura entro 1,5 m da te.'],
+      ['Nascondersi', 'Prova di DES (Furtività) per nasconderti.'],
+      ['Preparare', 'Scegli un innesco e una reazione (es. un incantesimo: richiede concentrazione fino all\'innesco).'],
+      ['Cercare', 'Prova di SAG (Percezione) o INT (Indagare) per trovare qualcosa.'],
+      ['Usare un oggetto', 'Bere una pozione, usare uno strumento, interagire con un secondo oggetto.'],
+      ['Mantenere Dedizione', 'All\'inizio del turno usa un\'azione per mantenere un incantesimo a Dedizione (lanciare altri incantesimi la interrompe).'],
+      ['Smaterializzarsi', 'Richiede bonus competenza +4. Spendi uno slot (1°=3 m ... 9°=800 km) e fai una prova con la caratteristica da incantatore: 15+ successo, 11-14 fuori bersaglio, 7-10 nulla, 5-6 spaccamento minore, <=4 spaccamento grave.'],
+      ['Lotta / Spinta', 'Prova di FOR (Atletica) contrapposta per afferrare o spingere una creatura.'],
+    ],
+    bonus: [
+      ['Incantesimo con azione bonus', 'Se lanci un incantesimo come azione bonus, nello stesso turno puoi lanciare solo un trucchetto con l\'azione.'],
+      ['Lancio Flessibile: creare slot', 'Converti punti stregoneria in uno slot: 1°=2, 2°=3, 3°=5, 4°=6, 5°=7 PS.'],
+      ['Lancio Flessibile: slot -> PS', 'Spendi uno slot e ottieni PS pari al suo livello.'],
+      ['Incantesimo Rapido (Metamagia)', '2 PS: un incantesimo da 1 azione diventa azione bonus.'],
+    ],
+    reaction: [
+      ['Attacco di opportunità', 'Quando un nemico esce dalla tua portata puoi reagire.'],
+      ['Incantesimo di reazione', 'Es. Protego, Arresto Momentum, Finite Incantatem: tempo di lancio "1 reazione".'],
+      ['Deviazione degli Incantesimi (Tecnica, 3°)', 'Quando sei bersaglio di un incantesimo che conosci, spendi PS = 2x livello: superi il TS e puoi deviarlo su una creatura entro 9 m.'],
+    ],
+    free: [
+      ['Movimento', 'Muoviti fino alla tua velocità, anche spezzando il movimento tra le azioni.'],
+      ['Interagire con un oggetto', 'Un\'interazione gratuita: estrarre la bacchetta, aprire una porta.'],
+      ['Parlare', 'Brevi frasi durante il turno.'],
+      ['Terminare concentrazione o dedizione', 'Puoi terminarle in qualsiasi momento (nessuna azione).'],
+    ],
+  };
+
+  const METAMAGIC = [
+    ['Incantesimo Accurato', '1 PS: fino a mod. caratteristica creature superano automaticamente il TS.'],
+    ['Incantesimo Distante', '1 PS: raddoppia la gittata (contatto -> 9 m).'],
+    ['Incantesimo Potenziato', '1 PS: ritira fino a mod. caratteristica dadi di danno. Cumulabile.'],
+    ['Incantesimo Esteso', '1 PS: raddoppia la durata (max 24 ore).'],
+    ['Incantesimo Intensificato', '3 PS: un bersaglio ha svantaggio al primo TS.'],
+    ['Incantesimo Rapido', '2 PS: da 1 azione a 1 azione bonus.'],
+    ['Incantesimo Sottile', '1 PS: niente componenti verbali o somatiche.'],
+    ['Incantesimo Gemello', 'PS = livello (1 per trucchetti): secondo bersaglio per incantesimi a bersaglio singolo.'],
+    ['Incantesimo Feroce (Volontà, 3°)', '2 PS: +1 livello di slot; 4 PS: +2 livelli. Non conta tra le metamagie.'],
+    ['Incantesimo Resistente (Volontà, 3°)', '1 PS per livello: conta come lanciato a livello superiore contro Finite Incantatem, ecc.'],
+  ];
+
+  // ---------------------------------------------------------- utilità
+  const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+  const mod = (score) => Math.floor(((+score || 10) - 10) / 2);
+  const fmt = (n) => (n >= 0 ? '+' : '') + n;
+  const profBonus = (lvl) => 2 + Math.floor((Math.max(1, Math.min(20, +lvl || 1)) - 1) / 4);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function newCharacter(name, playerName) {
+    return {
+      v: 2, id: uid(), name: name || '', player: playerName || '', house: '', style: 'willpower', school: '', spec: '',
+      background: '', level: 1, xp: 0, year: 1, age: 11, portrait: '',
+      abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+      saveExtra: {}, skills: {}, acOverride: '', speed: 9, initMisc: 0,
+      hp: { max: 10, cur: 10, temp: 0 }, hdUsed: 0, death: { s: 0, f: 0 },
+      inspiration: false, corruption: 0, conditions: [], exhaustion: 0,
+      slotsUsed: {}, spUsed: 0, sigUsed: {},
+      wand: { wood: '', core: '', length: '', flex: '' }, patronus: '', pet: '',
+      bio: { appearance: '', personality: '', ideals: '', bonds: '', flaws: '', backstory: '' },
+      features: '', notes: '', feats: '',
+      spells: { known: [], fav: [] },
+      inventory: [], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
+      updated: Date.now(),
+    };
+  }
+
+  function derive(c) {
+    const st = STYLES[c.style] || STYLES.willpower;
+    const lvl = clamp(+c.level || 1, 1, 20);
+    const pb = profBonus(lvl);
+    const m = {}; ABILITIES.forEach(a => m[a.id] = mod(c.abilities[a.id]));
+    const castMod = m[st.ab];
+    const row = st.table[lvl - 1];
+    const saves = {};
+    ABILITIES.forEach(a => { const prof = st.saves.includes(a.id) || !!c.saveExtra[a.id]; saves[a.id] = { prof, val: m[a.id] + (prof ? pb : 0) }; });
+    const skills = {};
+    SKILLS.forEach(s => { const p = +c.skills[s.id] || 0; skills[s.id] = { p, val: m[s.ab] + p * pb }; });
+    const cloak = (c.inventory || []).find(i => i.equipped && /mantell/i.test(i.name));
+    let ac = st.baseAC + m.dex;
+    if (cloak) {
+      const mm = /CA (\d+) \+ DES( \(max 2\))?/.exec(cloak.note || '');
+      if (mm) { const v = +mm[1] + (mm[2] ? Math.min(2, m.dex) : m.dex); ac = Math.max(ac, v); }
+    }
+    if (c.acOverride !== '' && c.acOverride != null) ac = +c.acOverride;
+    const slots = SLOTS[lvl] || [];
+    const weight = (c.inventory || []).reduce((t, i) => t + (+i.w || 0) * (+i.qty || 1), 0);
+    const corr = CORRUPTION.find(t => c.corruption >= t.min && c.corruption <= t.max) || CORRUPTION[0];
+    return {
+      st, lvl, pb, m, castMod, saves, skills, ac, slots, row,
+      dc: 8 + pb + castMod, atk: pb + castMod,
+      init: m.dex + (+c.initMisc || 0), passive: 10 + skills.perception.val,
+      spMax: row.sp, weight, carry: (c.abilities.str || 10) * 7.5, corr,
+    };
+  }
+
+  // ---------------------------------------------------------- moneta
+  const KNUT = { k: 1, s: 29, g: 493, r: 9860 };
+  const walletKnuts = (w) => (w.k || 0) + (w.s || 0) * 29 + (w.g || 0) * 493 + (w.r || 0) * 9860;
+  function knutsToWallet(n, useRubies) {
+    const neg = n < 0; n = Math.abs(n);
+    const w = { r: 0, g: 0, s: 0, k: 0 };
+    if (useRubies) { w.r = Math.floor(n / 9860); n %= 9860; }
+    w.g = Math.floor(n / 493); n %= 493; w.s = Math.floor(n / 29); w.k = n % 29;
+    if (neg) Object.keys(w).forEach(k => w[k] = -w[k]);
+    return w;
+  }
+  const fmtMoney = (w) => {
+    const p = [];
+    if (w.r) p.push(w.r + ' rubini'); if (w.g) p.push(w.g + ' g'); if (w.s) p.push(w.s + ' f'); if (w.k || !p.length) p.push((w.k || 0) + ' z');
+    return p.join(' · ');
+  };
+
+  const POTION_IMG_MAP = [
+    ['baruffio', 'assets/potions/p_2086.png'],
+    ['bellezza|estetizz', 'assets/potions/p_2087.png'],
+    ['sconcertant', 'assets/potions/p_2088.png'],
+    ['pace', 'assets/potions/p_2180.png'],
+    ['sonno senza sogni', 'assets/potions/p_2181.png'],
+    ['exstimulo', 'assets/potions/p_2288.png'],
+    ['ignifug|protezione dal fuoco', 'assets/potions/p_2289.png'],
+    ['resistenza|girding', 'assets/potions/p_2290.png'],
+    ['invisibilit', 'assets/potions/p_2398.png'],
+    ['erbicida', 'assets/potions/p_2399.png'],
+    ['memoria', 'assets/potions/p_2400.png'],
+    ['soporifer', 'assets/potions/p_2492.png'],
+    ['animali|pet tonic', 'assets/potions/p_2493.png'],
+    ['svegliatutto|occhiaperti', 'assets/potions/p_2549.png'],
+    ['sviluppant', 'assets/potions/p_2550.png'],
+    ['vitamix', 'assets/potions/p_2551.png'],
+  ];
+  function potionImage(name) {
+    const n = String(name || '').toLowerCase();
+    for (const [pat, path] of POTION_IMG_MAP) {
+      if (new RegExp(pat, 'i').test(n)) return path;
+    }
+    return 'assets/potions/generic.png';
+  }
+
+  // ---------------------------------------------------------- storage & roster ufficiale
+  const KEY = 'ww.v3';
+  const ROSTER = [
+    { id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram' },
+    { id: 'p2', name: 'Robert Flint', pin: 'Robert', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'robert' },
+    { id: 'p3', name: 'Ennon', pin: 'Ennon', house: 'House-elf', color: 'h-elf', slug: 'ennon' },
+    { id: 'p4', name: 'Livia Albano', pin: 'Livia', house: 'Ravenclaw', color: 'h-ravenclaw', slug: 'livia' },
+    { id: 'p5', name: 'Cyrus Gryllus Acheta', pin: 'Cyrus', house: 'Slytherin', color: 'h-slytherin', slug: 'cyrus' },
+    { id: 'p6', name: 'Alexander Stowok', pin: 'Alexander', house: 'Slytherin', color: 'h-slytherin', slug: 'alexander' },
+  ];
+
+  const Store = {
+    load() {
+      try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; }
+    },
+    save(state) {
+      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.error(e); alert('Impossibile salvare: spazio esaurito.'); }
+    },
+  };
+
+  function defaultState() {
+    const players = ROSTER.map(r => {
+      const ch = newCharacter(r.name, r.name);
+      ch.house = r.house;
+      ch.year = 2;
+      ch.portrait = `assets/portraits/anno_2/${r.slug}.png`;
+      ch.history = {
+        1: `assets/portraits/anno_1_bust/${r.slug}.png`,
+        2: `assets/portraits/anno_2_bust/${r.slug}.png`,
+      };
+      return {
+        id: r.id,
+        label: r.name,
+        pin: r.pin,
+        color: r.color,
+        char: ch,
+      };
+    });
+    return {
+      v: 3,
+      current: null,
+      players,
+      gm: { pin: 'ruiu69', notes: '', session: '', party: {}, init: [], round: 1, turn: 0, npcs: [] },
+      rollLog: [],
+    };
+  }
+
+  window.WW = {
+    ABILITIES, SKILLS, SLOTS, STYLES, SCHOOLS, HOUSE_STYLE, HOUSE_COLORS, CONDITIONS, CORRUPTION, SCHOOL_IT, CATALOG, ACTIONS, METAMAGIC,
+    ROSTER, potionImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
+  };
+})();
