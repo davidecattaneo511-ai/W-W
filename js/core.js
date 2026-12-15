@@ -358,7 +358,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v8';
+  const KEY = 'ww.v9';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -449,12 +449,14 @@
           { id: uid(), name: 'Essenza di Purvincolo', cat: 'Pozione', qty: 4, w: 0.5, equipped: false, note: 'Cura 4d4+4 PF' },
           { id: uid(), name: 'Pozione Fungiface', cat: 'Pozione', qty: 3, w: 0.5, equipped: false, note: 'Pozione' },
           { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 3, w: 0, equipped: false, note: 'Numeri: 51, 88, 90' },
-          { id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0, equipped: true, note: '' },
+          { id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0, equipped: true, img: r.wand?.img || '', note: r.wand ? [r.wand.wood, r.wand.core].join(' · ') : '' },
           { id: uid(), name: 'Zaino scolastico', cat: 'Equipaggiamento', qty: 1, w: 2, equipped: false, note: '' },
         ];
         ch.wallet = { g: 14, s: 16, k: 7, r: 0 };
       } else {
-        ch.inventory.push({ id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0, equipped: true, note: '' });
+        if (r.wand) {
+          ch.inventory.push({ id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0, equipped: true, img: r.wand.img, note: [r.wand.wood, r.wand.core].join(' · ') });
+        }
       }
       if (r.id === 'p2') {
         ch.inventory.push({
@@ -514,8 +516,8 @@
         ch.inventory.push({
           id: uid(), name: 'Anello Misterioso', cat: 'Anello', qty: 1, w: 0, equipped: true,
           img: 'assets/gear/anello_misterioso.png',
-          note: 'Trovato nel tunnel del Warlock · Proprietà ignote',
-          desc: 'Antico anello recuperato nel tunnel dello Stregone (Warlock). Le sue proprietà magiche e la sua origine sono ancora sconosciute.',
+          note: 'Trovato nel Tunnel del Warlock · Proprietà ignote',
+          desc: 'Antico anello recuperato nel Tunnel del Warlock. Le sue proprietà magiche e la sua origine sono ancora sconosciute.',
         });
       }
       return {

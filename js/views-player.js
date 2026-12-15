@@ -114,7 +114,7 @@
           <button class="btn sm ghost act" id="manageGearBtn">Gestisci</button>
         </h2>
         ${d.equipped.length ? d.equipped.map(it => {
-          const imgSrc = it.img || (/mantell.*invernal/i.test(it.name) ? 'assets/gear/mantello_invernale_tassorosso.png' : '');
+          const imgSrc = it.img || (/^bacchetta$/i.test(it.name) && c.wand?.img ? c.wand.img : '') || (/mantell.*invernal/i.test(it.name) ? 'assets/gear/mantello_invernale_tassorosso.png' : '');
           return `
             <div class="item">
               <div class="gear-thumb" data-view-it="${esc(it.id)}" style="cursor:pointer">
@@ -422,7 +422,7 @@
   }
 
   function openItemDetailModal(it, c, app) {
-    const imgSrc = it.img || '';
+    const imgSrc = it.img || (/^bacchetta$/i.test(it.name) && c.wand?.img ? c.wand.img : '');
     const isDelum = it.isDeluminator || /deluminatore|spegnino/i.test(it.name);
     if (isDelum && !Array.isArray(it.flames)) {
       it.flames = [null, null, null];
@@ -460,7 +460,7 @@
         ${it.container ? `<dt>Contenitore</dt><dd>${esc(it.container)}</dd>` : ''}
         <dt>Stato</dt><dd>${it.equipped ? 'Equipaggiato' : 'Nello zaino'}</dd>
       </dl>
-      ${it.note ? `<p class="small"><b>Effetto rapido:</b> ${esc(it.note)}</p>` : ''}
+      ${it.note ? `<p class="small" id="itemQuickNote"><b>Effetto rapido:</b> ${esc(it.note)}</p>` : ''}
       ${it.desc ? it.desc.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('') : ''}
       <div id="delumBox">${renderDelumSlots()}</div>
     `;
@@ -474,25 +474,28 @@
         <button class="btn ghost" id="dtEditIt">Modifica</button>
       `,
       onMount: (m) => {
+        const updateDelumUI = () => {
+          const occ = it.flames.filter(Boolean).length;
+          it.note = `Dono Prof.ssa McGranitt · ${occ}/3 fiamme occupate`;
+          const qn = m.querySelector('#itemQuickNote');
+          if (qn) qn.innerHTML = `<b>Effetto rapido:</b> ${esc(it.note)}`;
+          m.querySelector('#delumBox').innerHTML = renderDelumSlots();
+          bindDelum();
+          app.save(true);
+        };
         const bindDelum = () => {
           m.querySelectorAll('[data-fl-tog]').forEach(b => b.onclick = () => {
             const fl = it.flames[+b.dataset.flTog];
             if (fl) {
               fl.active = !fl.active;
-              app.save(false);
-              m.querySelector('#delumBox').innerHTML = renderDelumSlots();
-              bindDelum();
+              updateDelumUI();
               toast(fl.active ? `Rilasciata: ${fl.name}` : `Assorbita: ${fl.name}`);
             }
           });
           m.querySelectorAll('[data-fl-del]').forEach(b => b.onclick = () => {
             if (!confirm('Svuotare questa camera di luce?')) return;
             it.flames[+b.dataset.flDel] = null;
-            const occ = it.flames.filter(Boolean).length;
-            it.note = `Dono Prof.ssa McGranitt · ${occ}/3 fiamme occupate`;
-            app.save(false);
-            m.querySelector('#delumBox').innerHTML = renderDelumSlots();
-            bindDelum();
+            updateDelumUI();
           });
           m.querySelectorAll('[data-fl-add]').forEach(b => b.onclick = () => {
             const idx = +b.dataset.flAdd;
@@ -500,11 +503,7 @@
             if (!nm || !nm.trim()) return;
             const ds = prompt('Effetto o descrizione (opzionale):', '') || '';
             it.flames[idx] = { name: nm.trim(), desc: ds.trim(), active: false };
-            const occ = it.flames.filter(Boolean).length;
-            it.note = `Dono Prof.ssa McGranitt · ${occ}/3 fiamme occupate`;
-            app.save(false);
-            m.querySelector('#delumBox').innerHTML = renderDelumSlots();
-            bindDelum();
+            updateDelumUI();
           });
         };
         if (isDelum) bindDelum();
