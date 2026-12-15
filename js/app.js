@@ -36,6 +36,12 @@
         while (this.state.players.length < 6) this.state.players.push(def.players[this.state.players.length]);
       }
       if (!this.state.gm) this.state.gm = defaultState().gm;
+      // Assicura incantesimi gratuiti (es. Politio) per tutti i giocatori
+      const free = window.WW.FREE_SPELLS || [];
+      this.state.players.forEach(p => {
+        p.char.spells = p.char.spells || { known: [], fav: [] };
+        free.forEach(sp => { if (!p.char.spells.known.includes(sp)) p.char.spells.known.push(sp); });
+      });
 
       const fab = document.getElementById('diceFab');
       fab.innerHTML = I.dice();

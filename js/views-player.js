@@ -7,7 +7,7 @@
 
   const {
     ABILITIES, SKILLS, STYLES, SCHOOLS, HOUSE_STYLE, CONDITIONS, SCHOOL_IT,
-    CATALOG, ACTIONS, METAMAGIC, esc, fmt, clamp, derive, uid,
+    CATALOG, ACTIONS, METAMAGIC, FREE_SPELLS, esc, fmt, clamp, derive, uid,
     walletKnuts, knutsToWallet, fmtMoney,
   } = window.WW;
   const { toast, openModal, closeModal, rollCheck, openDiceModal, spellDetailModal } = window.UI;
@@ -95,6 +95,32 @@
         </div>
       </section>
 
+      <!-- VESTIARIO & EQUIPAGGIAMENTO -->
+      <section class="card">
+        <h2>Vestiario &amp; Equipaggiamento
+          <button class="btn sm ghost act" id="manageGearBtn">Gestisci</button>
+        </h2>
+        ${d.equipped.length ? d.equipped.map(it => {
+          const imgSrc = it.img || (/mantell.*invernal/i.test(it.name) ? 'assets/gear/mantello_invernale.png' : '');
+          return `
+            <div class="item">
+              <div class="gear-thumb">
+                ${imgSrc
+                  ? `<img src="${esc(imgSrc)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline-block'"><span style="display:none">${I.shield()}</span>`
+                  : I.wand()}
+              </div>
+              <div class="main">
+                <b>${esc(it.name)}</b>
+                <div class="sub">${esc(it.note || it.cat || 'Equipaggiato')}</div>
+              </div>
+            </div>`;
+        }).join('') : '<div class="small muted">Nessun oggetto equipaggiato.</div>'}
+        ${d.equipMods.length ? `
+          <div class="chips wrap" style="margin-top:8px;padding-top:8px;border-top:1px dashed rgba(90,60,20,.25)">
+            ${d.equipMods.map(m => `<span class="chip ${m.kind === 'malus' ? 'malus-tag' : 'bonus-tag'}">${esc(m.label)}</span>`).join('')}
+          </div>` : ''}
+      </section>
+
       <!-- PUNTI FERITA & RIPOSO -->
       <section class="card">
         <h2>Punti Ferita
@@ -152,10 +178,13 @@
             const sk = d.skills[s.id];
             const dotCls = sk.p === 2 ? 'p2' : sk.p === 1 ? 'p1' : '';
             const abSh = ABILITIES.find(a => a.id === s.ab).sh;
+            const modBadge = s.id === 'stealth' && d.stealthMode
+              ? `<span class="chip ${d.stealthMode === 'dis' ? 'malus-tag' : 'bonus-tag'}" style="font-size:.66rem;padding:1px 6px">${d.stealthMode === 'dis' ? 'Svantaggio' : 'Vantaggio'}</span>`
+              : '';
             return `
               <div class="skill">
                 <span class="dot ${dotCls}" data-sk-prof="${s.id}" title="Cicla competenza / maestria"></span>
-                <span class="nm" data-sk-roll="${s.id}">${esc(s.it)}</span>
+                <span class="nm" data-sk-roll="${s.id}">${esc(s.it)} ${modBadge}</span>
                 <span class="ab">${abSh}</span>
                 <span class="bn" data-sk-roll="${s.id}">${fmt(sk.val)}</span>
               </div>`;
@@ -226,6 +255,7 @@
         body: `<div class="center"><img src="${esc(fullImg)}" alt="${esc(c.name)}" style="max-width:100%;max-height:68vh;border-radius:6px;border:2px solid var(--gold)"></div>`,
       });
     };
+    root.querySelector('#manageGearBtn').onclick = () => openGearModal(c, app);
     root.querySelector('#editCharBtn').onclick = () => openEditCharModal(c, app);
     root.querySelectorAll('[data-hist-yr]').forEach(el => el.onclick = () => {
       const yr = el.dataset.histYr;
@@ -346,11 +376,37 @@
     root.querySelectorAll('[data-sk-roll]').forEach(el => el.onclick = () => {
       const id = el.dataset.skRoll;
       const sk = SKILLS.find(s => s.id === id);
-      rollCheck({ label: sk.it, bonus: d.skills[id].val });
+      const mode = id === 'stealth' && d.stealthMode ? d.stealthMode : 'norm';
+      rollCheck({ label: sk.it, bonus: d.skills[id].val, mode });
     });
 
     root.querySelector('#charFeats').onchange = (e) => { c.feats = e.target.value; app.save(false); };
     root.querySelector('#charNotes').onchange = (e) => { c.notes = e.target.value; app.save(false); };
+  }
+
+  function openGearModal(c, app) {
+    const items = c.inventory || [];
+    openModal({
+      title: 'Vestiario & Equipaggiamento',
+      body: items.length ? items.map(it => `
+        <label class="item" style="cursor:pointer">
+          <input type="checkbox" data-gear-id="${esc(it.id)}" ${it.equipped ? 'checked' : ''}>
+          <div class="main">
+            <b>${esc(it.name)}</b>
+            <div class="sub">${esc(it.cat || 'Oggetto')}${it.note ? ' · ' + esc(it.note) : ''}</div>
+          </div>
+        </label>`).join('') : '<div class="empty">Lo zaino è vuoto.</div>',
+      foot: '<button class="btn house block" id="saveGearBtn">Applica Equipaggiamento</button>',
+      onMount: (m) => {
+        m.querySelector('#saveGearBtn').onclick = () => {
+          const checked = new Set(Array.from(m.querySelectorAll('[data-gear-id]:checked')).map(x => x.dataset.gearId));
+          items.forEach(it => { it.equipped = checked.has(it.id); });
+          closeModal();
+          app.save();
+          toast('Equipaggiamento aggiornato.');
+        };
+      },
+    });
   }
 
   function openConditionsModal(c, app) {
@@ -635,7 +691,8 @@
       return true;
     }).sort((a, b) => (fav.has(b.name) - fav.has(a.name)) || (a.level - b.level) || a.name.localeCompare(b.name));
 
-    const knownCantrips = allSpells.filter(s => s.level === 0 && known.has(s.name)).length;
+    const freeSet = new Set(FREE_SPELLS || []);
+    const knownCantrips = allSpells.filter(s => s.level === 0 && known.has(s.name) && !freeSet.has(s.name)).length;
     const knownLeveled = allSpells.filter(s => s.level > 0 && known.has(s.name)).length;
 
     root.innerHTML = `
@@ -681,12 +738,13 @@
       <section class="card">
         ${list.length ? list.map(sp => {
           const isFav = fav.has(sp.name);
+          const isFree = freeSet.has(sp.name);
           const tagNote = /Dark|Oscur|Senza Perdono/i.test(sp.tags || '') ? ' · Oscuro' : /Defens|Difens/i.test(sp.tags || '') ? ' · Difensivo' : '';
           return `
             <div class="item">
               <div class="lvlbadge">${sp.level === 0 ? 'T' : sp.level}</div>
               <div class="main" data-sp-open="${esc(sp.name)}">
-                <b>${esc(sp.name)}</b>
+                <b>${esc(sp.name)}${isFree ? ' <span class="chip sch-tag" style="font-size:.66rem;padding:1px 6px">Gratuito</span>' : ''}</b>
                 <div class="sub">${esc(SCHOOL_IT[sp.school] || sp.school)} · ${esc(sp.time)}${tagNote}${sp.damage ? ' · ' + esc(sp.damage) : ''}</div>
               </div>
               <button class="star ${isFav ? 'on' : ''}" data-sp-fav="${esc(sp.name)}" aria-label="Preferito">${I.star('ico', isFav)}</button>

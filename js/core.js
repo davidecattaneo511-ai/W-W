@@ -227,9 +227,22 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  const FREE_SPELLS = ['Politio'];
+
+  const DEFAULT_CLOAK = () => ({
+    id: uid(),
+    name: 'Mantello invernale',
+    cat: 'Mantello',
+    qty: 1,
+    w: 20,
+    equipped: true,
+    img: 'assets/gear/mantello_invernale.png',
+    note: 'CA 11 + DES (max 2) · Svantaggio a Furtività',
+  });
+
   function newCharacter(name, playerName) {
     return {
-      v: 2, id: uid(), name: name || '', player: playerName || '', house: '', style: 'willpower', school: '', spec: '',
+      v: 6, id: uid(), name: name || '', player: playerName || '', house: '', style: 'willpower', school: '', spec: '',
       background: '', level: 1, xp: 0, year: 1, age: 11, portrait: '',
       abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
       saveExtra: {}, skills: {}, acOverride: '', speed: 9, initMisc: 0,
@@ -239,8 +252,8 @@
       wand: { wood: '', core: '', length: '', flex: '' }, patronus: '', pet: '',
       bio: { appearance: '', personality: '', ideals: '', bonds: '', flaws: '', backstory: '' },
       features: '', notes: '', feats: '',
-      spells: { known: [], fav: [] },
-      inventory: [], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
+      spells: { known: [...FREE_SPELLS], fav: [] },
+      inventory: [DEFAULT_CLOAK()], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
       updated: Date.now(),
     };
   }
@@ -256,18 +269,32 @@
     ABILITIES.forEach(a => { const prof = st.saves.includes(a.id) || !!c.saveExtra[a.id]; saves[a.id] = { prof, val: m[a.id] + (prof ? pb : 0) }; });
     const skills = {};
     SKILLS.forEach(s => { const p = +c.skills[s.id] || 0; skills[s.id] = { p, val: m[s.ab] + p * pb }; });
-    const cloak = (c.inventory || []).find(i => i.equipped && /mantell/i.test(i.name));
+    const equipped = (c.inventory || []).filter(i => i.equipped);
+    const cloak = equipped.find(i => /mantell/i.test(i.name) || /mantell/i.test(i.cat || ''));
     let ac = st.baseAC + m.dex;
+    const equipMods = [];
+    let stealthMode = '';
     if (cloak) {
       const mm = /CA (\d+) \+ DES( \(max 2\))?/.exec(cloak.note || '');
-      if (mm) { const v = +mm[1] + (mm[2] ? Math.min(2, m.dex) : m.dex); ac = Math.max(ac, v); }
+      if (mm) {
+        const v = +mm[1] + (mm[2] ? Math.min(2, m.dex) : m.dex);
+        ac = Math.max(ac, v);
+        equipMods.push({ kind: 'bonus', label: `${cloak.name}: CA ${v}` });
+      }
+      if (/svantaggio.*furtivit/i.test(cloak.note || '')) {
+        stealthMode = 'dis';
+        equipMods.push({ kind: 'malus', label: `${cloak.name}: Svantaggio a Furtività` });
+      } else if (/vantaggio.*furtivit/i.test(cloak.note || '')) {
+        stealthMode = 'adv';
+        equipMods.push({ kind: 'bonus', label: `${cloak.name}: Vantaggio a Furtività` });
+      }
     }
     if (c.acOverride !== '' && c.acOverride != null) ac = +c.acOverride;
     const slots = SLOTS[lvl] || [];
     const weight = (c.inventory || []).reduce((t, i) => t + (+i.w || 0) * (+i.qty || 1), 0);
     const corr = CORRUPTION.find(t => c.corruption >= t.min && c.corruption <= t.max) || CORRUPTION[0];
     return {
-      st, lvl, pb, m, castMod, saves, skills, ac, slots, row,
+      st, lvl, pb, m, castMod, saves, skills, ac, slots, row, equipped, equipMods, stealthMode,
       dc: 8 + pb + castMod, atk: pb + castMod,
       init: m.dex + (+c.initMisc || 0), passive: 10 + skills.perception.val,
       spMax: row.sp, weight, carry: (c.abilities.str || 10) * 7.5, corr,
@@ -318,7 +345,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v4';
+  const KEY = 'ww.v6';
   const ROSTER = [
     { id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram' },
     { id: 'p2', name: 'Robert Flint', pin: 'Robert', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'robert' },
@@ -355,20 +382,21 @@
         ch.level = 3;
         ch.abilities = { str: 8, dex: 14, con: 14, int: 16, wis: 14, cha: 9 };
         ch.hp = { max: 22, cur: 22, temp: 0 };
-        ch.acOverride = 13;
+        ch.acOverride = '';
         ch.speed = 9;
-        ch.skills = { sleight: 1, stealth: 1, investigation: 1, medicine: 1, potions: 1 };
-        ch.feats = 'Lanciare Incantesimi Rituali (Intelletto Lv.1)\nSo preparare Star Grass Salve\nVantaggio ai Tiri Salvezza contro Paura (annotato su scheda)';
+        ch.skills = { sleight: 1, investigation: 1, medicine: 1, potions: 1 };
+        ch.feats = 'Lanciare Incantesimi Rituali (Intelletto Lv.1)\nLealtà Incrollabile (Tassorosso): Vantaggio ai TS contro qualsiasi effetto che ti costringerebbe ad attaccare o agire contro un alleato.\nSo preparare Star Grass Salve';
         ch.notes = 'Figurine delle Cioccorane (Carte Maghi): #51, #88, #90';
         ch.spells = {
           known: [
-            'Anapneo', 'Accio', 'Alohomora', 'Lumos/Nox', 'Furnunculus', 'Genu Recurvatum', 'Infirma Cerebra', 'Gratta e Netta',
-            'Reparifors', 'Protego', 'Inanimatus Conjurus', 'Petrificus Totalus', 'Obscuro', 'Episkey',
+            'Anapneo', 'Accio', 'Alohomora', 'Lumos/Nox', 'Furnunculus', 'Genu Recurvatum', 'Infirma Cerebra', 'Politio',
+            'Reparifors', 'Protego', 'Inanimatus Conjurus', 'Petrificus Totalus', 'Obscuro', 'Epismendo',
             'Expelliarmus', 'Geminio', 'Sputalumache', 'Stupeficium',
           ],
           fav: [],
         };
         ch.inventory = [
+          DEFAULT_CLOAK(),
           { id: uid(), name: 'Essenza di Purvincolo', cat: 'Pozione', qty: 4, w: 0.5, equipped: false, note: 'Cura 4d4+4 PF' },
           { id: uid(), name: 'Pozione Fungiface', cat: 'Pozione', qty: 3, w: 0.5, equipped: false, note: 'Pozione' },
           { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 3, w: 0, equipped: false, note: 'Numeri: 51, 88, 90' },
@@ -376,6 +404,8 @@
           { id: uid(), name: 'Zaino scolastico', cat: 'Equipaggiamento', qty: 1, w: 2, equipped: false, note: '' },
         ];
         ch.wallet = { g: 14, s: 16, k: 7, r: 0 };
+      } else {
+        ch.inventory.push({ id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0, equipped: true, note: '' });
       }
       return {
         id: r.id,
@@ -397,6 +427,6 @@
 
   window.WW = {
     ABILITIES, SKILLS, SLOTS, STYLES, SCHOOLS, HOUSE_STYLE, HOUSE_COLORS, CONDITIONS, CORRUPTION, SCHOOL_IT, CATALOG, ACTIONS, METAMAGIC,
-    ROSTER, potionImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
+    FREE_SPELLS, ROSTER, potionImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
   };
 })();

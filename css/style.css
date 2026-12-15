@@ -210,6 +210,7 @@ input[type=checkbox] { width: 19px; height: 19px; margin: 0; accent-color: var(-
 .chip.sch-tag { background: #2b2210; color: #f0d999; border-color: #7b6224; }
 .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
 .chips.wrap { flex-wrap: wrap; overflow: visible; }
+.chips.wrap .chip { white-space: normal; line-height: 1.25; }
 .chips::-webkit-scrollbar { display: none; }
 
 .seg { display: flex; overflow-x: auto; scrollbar-width: none; border: 1px solid rgba(201,162,75,.5); border-radius: 4px; margin-bottom: 12px; background: rgba(12,8,20,.5); }
@@ -469,6 +470,15 @@ body.no-tabs #diceFab { display: none; }
 }
 .storico-circle .ico { width: 22px; height: 22px; color: var(--gold-2); opacity: .75; }
 .storico-lbl { font-family: var(--font-title); font-size: .68rem; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); text-align: center; }
+
+/* Vestiario & Bonus/Malus Equipaggiamento */
+.gear-thumb {
+  width: 44px; height: 44px; flex: 0 0 44px; display: flex; align-items: center; justify-content: center;
+  color: var(--ink-soft);
+}
+.gear-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.3)); }
+.chip.bonus-tag { background: #163b25; color: #bfe8ce; border-color: #2f7a4d; }
+.chip.malus-tag { background: #4a1816; color: #f5c2be; border-color: #8f342f; }
 
 /* Miniature pozioni (sfondo trasparente libero, nessun riquadro) */
 .pot-thumb {
