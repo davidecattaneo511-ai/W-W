@@ -9,6 +9,7 @@
   const { toast, openModal, closeModal } = window.UI;
 
   const gmUi = {
+    partyQ: '',
     monQ: '',
     encArea: '',
     lastEnc: '',
@@ -16,11 +17,54 @@
 
   function renderParty(root, app) {
     const players = app.state.players || [];
+    const q = gmUi.partyQ.trim().toLowerCase();
+
+    // Raccolta di tutti gli oggetti, bacchette e figurine posseduti dal party
+    const allGear = [];
+    players.forEach(p => {
+      const c = p.char;
+      const owner = c.name || p.label;
+      if (c.wand && (c.wand.wood || c.wand.core)) {
+        allGear.push({
+          owner, pid: p.id, name: `Bacchetta (${c.wand.wood || ''})`,
+          cat: 'Bacchetta', qty: 1, img: c.wand.img || '',
+          note: `${c.wand.wood || ''} · ${c.wand.core || ''} · ${c.wand.length || ''} · ${c.wand.flex || ''}`,
+          desc: c.wand.notes || '', container: 'Equipaggiata',
+        });
+      }
+      (c.inventory || []).forEach(it => {
+        allGear.push({
+          owner, pid: p.id, name: it.name, cat: it.cat || 'Oggetto', qty: it.qty || 1,
+          img: it.img || '', note: it.note || '', desc: it.desc || '',
+          container: it.container || (it.equipped ? 'Equipaggiato' : 'Zaino'),
+        });
+      });
+    });
+    const gearHits = q ? allGear.filter(g =>
+      g.name.toLowerCase().includes(q) || g.owner.toLowerCase().includes(q) ||
+      g.cat.toLowerCase().includes(q) || g.note.toLowerCase().includes(q) ||
+      g.desc.toLowerCase().includes(q) || g.container.toLowerCase().includes(q)
+    ) : [];
+
     root.innerHTML = `
       <section class="card dark">
         <h2>Panoramica del Party (${players.length})</h2>
-        <p class="small muted" style="margin:0">Controlla PF, CA, CD Magie e Percezione Passiva di tutti gli studenti. Tocca "Apri" per ispezionare o modificare una scheda.</p>
+        <p class="small muted" style="margin:0 0 8px">Controlla PF, CA, CD Magie o cerca qualsiasi oggetto/equipaggiamento posseduto dai giocatori.</p>
+        <input id="gmGearSearch" type="search" placeholder="Cerca oggetto, bacchetta, pozione, giocatore..." value="${esc(gmUi.partyQ)}">
       </section>
+
+      ${q ? `
+        <section class="card">
+          <h2>Oggetti del Party (${gearHits.length})</h2>
+          ${gearHits.length ? gearHits.map((g, i) => `
+            <div class="item">
+              ${g.img ? `<div class="gear-thumb"><img src="${esc(g.img)}" alt=""></div>` : ''}
+              <div class="main" data-gm-gear="${i}">
+                <b>${esc(g.name)}${g.qty > 1 ? ` ×${g.qty}` : ''}</b>
+                <div class="sub">${esc(g.owner)} · ${esc(g.container)}${g.note ? ' · ' + esc(g.note) : ''}</div>
+              </div>
+            </div>`).join('') : '<div class="empty">Nessun oggetto trovato.</div>'}
+        </section>` : ''}
 
       ${players.map(p => {
         const c = p.char;
@@ -46,6 +90,33 @@
           </section>`;
       }).join('')}
     `;
+
+    const gInp = root.querySelector('#gmGearSearch');
+    gInp.oninput = () => {
+      gmUi.partyQ = gInp.value;
+      const pos = gInp.selectionStart;
+      app.render();
+      const inp2 = document.querySelector('#gmGearSearch');
+      if (inp2) { inp2.focus(); inp2.setSelectionRange(pos, pos); }
+    };
+    root.querySelectorAll('[data-gm-gear]').forEach(el => el.onclick = () => {
+      const g = gearHits[+el.dataset.gmGear];
+      if (!g) return;
+      openModal({
+        title: g.name,
+        body: `
+          ${g.img ? `<img class="pot-hero" src="${esc(g.img)}" alt="${esc(g.name)}">` : ''}
+          <dl class="kv">
+            <dt>Proprietario</dt><dd>${esc(g.owner)}</dd>
+            <dt>Categoria</dt><dd>${esc(g.cat)}</dd>
+            <dt>Quantità</dt><dd>${g.qty}</dd>
+            <dt>Posizione</dt><dd>${esc(g.container)}</dd>
+          </dl>
+          ${g.note ? `<p class="small"><b>Effetto:</b> ${esc(g.note)}</p>` : ''}
+          ${g.desc ? g.desc.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('') : ''}
+        `,
+      });
+    });
 
     root.querySelectorAll('[data-gm-open]').forEach(b => b.onclick = () => {
       app.openProfile(b.dataset.gmOpen, true);

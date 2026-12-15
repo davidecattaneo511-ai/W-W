@@ -482,6 +482,18 @@ body.no-tabs #diceFab { display: none; }
 .flame-orb.full { background: radial-gradient(circle at 35% 35%, #fff5c0, #e3a72f 55%, #8a4a12); box-shadow: 0 0 8px rgba(227,167,47,.75); }
 .flame-orb.lit { background: radial-gradient(circle at 35% 35%, #ffffff, #ffe066 45%, #d97706); box-shadow: 0 0 14px rgba(255,215,0,.95); }
 
+/* Figurine Cioccorane */
+.frog-card-draw {
+  text-align: center; padding: 14px; border-radius: 6px; margin-top: 10px;
+  background: radial-gradient(circle at 50% 25%, rgba(235,208,137,.28), rgba(45,25,65,.12));
+  border: 2px solid var(--gold);
+}
+.frog-card-draw img { width: 112px; height: 112px; object-fit: contain; border-radius: 6px; margin-bottom: 6px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.35)); }
+.rarity-comune { background: #4a3520; color: #ebd089; border-color: #8a6a24; }
+.rarity-non-comune { background: #2c3e50; color: #d6e4f0; border-color: #6c8aa6; }
+.rarity-rara { background: #6b4c10; color: #fff0b3; border-color: #e3a72f; }
+.rarity-leggendaria { background: #4a154b; color: #ffd9ff; border-color: #d4af53; }
+
 /* Vestiario & Bonus/Malus Equipaggiamento */
 .gear-thumb {
   width: 44px; height: 44px; flex: 0 0 44px; display: flex; align-items: center; justify-content: center;

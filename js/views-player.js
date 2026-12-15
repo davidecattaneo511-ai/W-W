@@ -20,6 +20,7 @@
     spellSchool: 'all',
     actionTab: 'action',
     bagTab: 'bag',
+    lastFrog: null,
   };
 
   function getChar(app) {
@@ -1018,6 +1019,7 @@
       <div class="seg">
         <button class="${uiState.bagTab === 'bag' ? 'on' : ''}" data-bt="bag">Zaino (${(c.inventory || []).length})</button>
         <button class="${uiState.bagTab === 'wallet' ? 'on' : ''}" data-bt="wallet">Portafoglio</button>
+        <button class="${uiState.bagTab === 'tools' ? 'on' : ''}" data-bt="tools">Strumenti</button>
       </div>
 
       ${uiState.bagTab === 'bag' ? `
@@ -1050,7 +1052,7 @@
             </div>`).join('')
             : `<div class="empty">Lo zaino è vuoto.<br>Aggiungi oggetti o il Pacchetto Studente dal Catalogo.</div>`}
         </section>
-      ` : `
+      ` : uiState.bagTab === 'wallet' ? `
         <section class="card house">
           <div class="row" style="justify-content:space-between">
             <div>
@@ -1096,7 +1098,43 @@
                 <b style="color:${l.sign === '+' ? 'var(--ok)' : 'var(--bad)'}">${l.sign}${esc(l.amt)}</b>
               </div>`).join('')}
           </section>` : ''}
-      `}
+      ` : (() => {
+        const allFrogs = window.WW_FROGS || [];
+        const ownedNums = c.frogCards || [];
+        const counts = {};
+        ownedNums.forEach(n => { counts[n] = (counts[n] || 0) + 1; });
+        const uniqueCards = Object.keys(counts).map(n => allFrogs.find(f => f.num === +n)).filter(Boolean).sort((a, b) => a.num - b.num);
+        const rarityCls = (r) => 'rarity-' + String(r || 'Comune').toLowerCase().replace(/\s+/g, '-');
+        const drawn = uiState.lastFrog;
+        return `
+          <section class="card house">
+            <h2>Estrazione Cioccorane</h2>
+            <p class="small muted" style="margin-top:0">Probabilità: Comune 55% · Non Comune 30% · Rara 11% · Leggendaria 4%.</p>
+            <button class="btn house block" id="drawFrogBtn">Scarta una Cioccorana (Estrai Figurina)</button>
+            ${drawn ? `
+              <div class="frog-card-draw">
+                <img src="${esc(drawn.img)}" alt="${esc(drawn.name)}">
+                <div><span class="chip ${rarityCls(drawn.rarity)}">${esc(drawn.rarity)}</span></div>
+                <h3 style="margin:6px 0 2px">#${drawn.num} · ${esc(drawn.name)}</h3>
+                <p class="small" style="margin:4px 0 10px">${esc(drawn.bio)}</p>
+                <button class="btn sm" id="addFrogBtn">+ Aggiungi all'Album nello Zaino</button>
+              </div>` : ''}
+          </section>
+
+          <section class="card">
+            <h2>Album delle Cioccorane (${uniqueCards.length} / ${allFrogs.length} · tot. ${ownedNums.length})</h2>
+            ${uniqueCards.length ? uniqueCards.map(fc => `
+              <div class="item">
+                <div class="gear-thumb" data-frog-open="${fc.num}" style="cursor:pointer"><img src="${esc(fc.img)}" alt=""></div>
+                <div class="main" data-frog-open="${fc.num}">
+                  <b>#${fc.num} · ${esc(fc.name)}${counts[fc.num] > 1 ? ` ×${counts[fc.num]}` : ''}</b>
+                  <div class="sub"><span class="chip ${rarityCls(fc.rarity)}" style="font-size:.64rem;padding:1px 6px">${esc(fc.rarity)}</span> ${esc(fc.bio)}</div>
+                </div>
+              </div>`).join('')
+              : '<div class="empty">Nessuna figurina ancora raccolta.</div>'}
+          </section>
+        `;
+      })()}
     `;
 
     root.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { uiState.bagTab = b.dataset.bt; app.render(); });
@@ -1120,7 +1158,7 @@
         } else it.qty--;
         app.save();
       });
-    } else {
+    } else if (uiState.bagTab === 'wallet') {
       root.querySelectorAll('[data-c-inc]').forEach(b => b.onclick = () => {
         c.wallet[b.dataset.cInc] = (c.wallet[b.dataset.cInc] || 0) + 1; app.save();
       });
@@ -1136,6 +1174,48 @@
         app.save();
       };
       root.querySelector('#txBtn').onclick = () => openTxModal(c, app);
+    } else if (uiState.bagTab === 'tools') {
+      const allFrogs = window.WW_FROGS || [];
+      root.querySelector('#drawFrogBtn').onclick = () => {
+        const r = Math.random();
+        const targetRarity = r < 0.55 ? 'Comune' : r < 0.85 ? 'Non Comune' : r < 0.96 ? 'Rara' : 'Leggendaria';
+        const pool = allFrogs.filter(f => f.rarity === targetRarity);
+        const pick = (pool.length ? pool : allFrogs)[Math.floor(Math.random() * (pool.length || allFrogs.length))];
+        uiState.lastFrog = pick;
+        app.render();
+      };
+      const addBtn = root.querySelector('#addFrogBtn');
+      if (addBtn && uiState.lastFrog) addBtn.onclick = () => {
+        const fc = uiState.lastFrog;
+        c.frogCards = c.frogCards || [];
+        c.frogCards.push(fc.num);
+        // Aggiorna o crea la voce riepilogativa nello zaino
+        c.inventory = c.inventory || [];
+        let entry = c.inventory.find(x => /carte dei maghi|cioccoran/i.test(x.name));
+        if (!entry) {
+          entry = { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 0, w: 0, equipped: false, note: '' };
+          c.inventory.push(entry);
+        }
+        entry.qty = c.frogCards.length;
+        entry.note = 'Numeri: ' + [...new Set(c.frogCards)].sort((a, b) => a - b).join(', ');
+        toast(`Aggiunta figurina #${fc.num} ${fc.name}!`);
+        uiState.lastFrog = null;
+        app.save();
+      };
+      root.querySelectorAll('[data-frog-open]').forEach(el => el.onclick = () => {
+        const fc = allFrogs.find(f => f.num === +el.dataset.frogOpen);
+        if (!fc) return;
+        openModal({
+          title: `#${fc.num} · ${fc.name}`,
+          body: `
+            <div class="center">
+              <img src="${esc(fc.img)}" alt="${esc(fc.name)}" style="width:140px;height:140px;object-fit:contain;margin-bottom:8px">
+              <div><span class="chip">${esc(fc.tier)} · ${esc(fc.rarity)}</span></div>
+            </div>
+            <p style="margin-top:10px">${esc(fc.bio)}</p>
+          `,
+        });
+      });
     }
   }
 

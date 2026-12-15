@@ -261,7 +261,7 @@
       bio: { appearance: '', personality: '', ideals: '', bonds: '', flaws: '', backstory: '' },
       features: '', notes: '', feats: '',
       spells: { known: [...FREE_SPELLS], fav: [] },
-      inventory: [DEFAULT_CLOAK(house)], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
+      inventory: [DEFAULT_CLOAK(house)], frogCards: [], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
       updated: Date.now(),
     };
   }
@@ -358,7 +358,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v9';
+  const KEY = 'ww.v10';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -418,11 +418,11 @@
       ch.house = r.house;
       ch.year = 2;
       if (r.wand) ch.wand = { ...r.wand };
-      ch.portrait = `assets/portraits/anno_2_face/${r.slug}.png`;
-      ch.portraitFull = `assets/portraits/anno_2/${r.slug}.png`;
+      ch.portrait = `assets/portraits/anno_2_face/${r.slug}.png?v=10`;
+      ch.portraitFull = `assets/portraits/anno_2/${r.slug}.png?v=10`;
       ch.history = {
-        1: `assets/portraits/anno_1_bust/${r.slug}.png`,
-        2: `assets/portraits/anno_2_bust/${r.slug}.png`,
+        1: `assets/portraits/anno_1_bust/${r.slug}.png?v=10`,
+        2: `assets/portraits/anno_2_bust/${r.slug}.png?v=10`,
       };
       if (r.id === 'p1') {
         ch.style = 'intellect';
@@ -434,8 +434,9 @@
         ch.acOverride = '';
         ch.speed = 9;
         ch.skills = { sleight: 1, investigation: 1, medicine: 1, potions: 1 };
-        ch.feats = 'Lanciare Incantesimi Rituali (Intelletto Lv.1)\nLealtà Incrollabile (Tassorosso): Vantaggio ai TS contro qualsiasi effetto che ti costringerebbe ad attaccare o agire contro un alleato.\nSo preparare Star Grass Salve';
+        ch.feats = 'Lanciare Incantesimi Rituali (Intelletto Lv.1)\nLealtà Incrollabile (Tassorosso): Vantaggio ai TS contro qualsiasi effetto che ti costringerebbe ad attaccare o agire contro un alleato.\nSo preparare l\'Unguento di Erba Stella (Star Grass Salve)';
         ch.notes = 'Figurine delle Cioccorane (Carte Maghi): #51, #88, #90';
+        ch.frogCards = [51, 88, 90];
         ch.spells = {
           known: [
             'Anapneo', 'Accio', 'Alohomora', 'Lumos/Nox', 'Furnunculus', 'Genu Recurvatum', 'Infirma Cerebra', 'Politio',
