@@ -314,7 +314,7 @@
     for (const [pat, path] of POTION_IMG_MAP) {
       if (new RegExp(pat, 'i').test(n)) return path;
     }
-    return 'assets/potions/generic.png';
+    return 'assets/potions/generic.svg';
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale

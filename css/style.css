@@ -214,7 +214,7 @@ input[type=checkbox] { width: 19px; height: 19px; margin: 0; accent-color: var(-
 
 .seg { display: flex; overflow-x: auto; scrollbar-width: none; border: 1px solid rgba(201,162,75,.5); border-radius: 4px; margin-bottom: 12px; background: rgba(12,8,20,.5); }
 .seg::-webkit-scrollbar { display: none; }
-.seg button { flex: 1 0 auto; background: transparent; border: none; border-right: 1px solid rgba(201,162,75,.2); color: var(--parch); padding: 9px 7px; font-family: var(--font-title); font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
+.seg button { flex: 1 0 auto; background: transparent; border: none; border-right: 1px solid rgba(201,162,75,.2); color: var(--parch); padding: 9px 4px; font-family: var(--font-title); font-size: .62rem; letter-spacing: .02em; text-transform: uppercase; white-space: nowrap; cursor: pointer; }
 .seg button:last-child { border-right: none; }
 .seg button.on { background: linear-gradient(180deg, rgba(201,162,75,.35), rgba(201,162,75,.15)); color: var(--gold-2); }
 
@@ -264,8 +264,8 @@ input[type=checkbox] { width: 19px; height: 19px; margin: 0; accent-color: var(-
 
 .dnd-banner { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; width: 100%; }
 .dnd-name {
-  font-family: var(--font-deco); font-size: 1.45rem; color: #2f1a06; margin: 0 0 6px;
-  border-bottom: 2px solid #7a5c1d; padding-bottom: 4px;
+  font-family: var(--font-deco); font-size: 1.22rem; line-height: 1.18; color: #2f1a06; margin: 0 0 6px;
+  border-bottom: 2px solid #7a5c1d; padding-bottom: 4px; overflow-wrap: anywhere;
 }
 .dnd-meta-grid {
   display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px;
@@ -439,9 +439,9 @@ body.no-tabs #diceFab { display: none; }
   border: 2px solid var(--gold); color: var(--gold-2);
 }
 .pcard .av img { width: 100%; height: 100%; object-fit: cover; object-position: center 18%; }
-.pcard .crest-badge { position: absolute; top: 8px; left: 9px; width: 22px; height: 22px; }
-.crest-svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
-.sheet-crest { width: 32px; height: 32px; flex: 0 0 32px; }
+.pcard .crest-badge { position: absolute; top: 7px; left: 8px; width: 28px; height: 32px; }
+.crest-svg { width: 100%; height: 100%; display: block; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+.sheet-crest { width: 38px; height: 42px; flex: 0 0 38px; }
 
 /* Storico Anno 1-7: cerchio da cui esce il busto con sfondo trasparente */
 .storico-grid {
@@ -463,21 +463,20 @@ body.no-tabs #diceFab { display: none; }
 }
 .storico-circle img.bust {
   position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
-  width: 82px; height: 92px; object-fit: contain; object-position: bottom center;
-  border-radius: 0 0 36px 36px; pointer-events: none; z-index: 2;
+  width: 78px; height: 86px; object-fit: cover; object-position: top center;
+  border-radius: 0 0 38px 38px; pointer-events: none; z-index: 2;
   filter: drop-shadow(0 3px 6px rgba(0,0,0,.45));
 }
 .storico-circle .ico { width: 22px; height: 22px; color: var(--gold-2); opacity: .75; }
 .storico-lbl { font-family: var(--font-title); font-size: .68rem; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); text-align: center; }
 
-/* Miniature pozioni */
+/* Miniature pozioni (sfondo trasparente libero, nessun riquadro) */
 .pot-thumb {
-  width: 40px; height: 48px; flex: 0 0 40px; border-radius: 4px;
-  background: rgba(255,255,255,.55); border: 1px solid #a98744;
-  padding: 2px; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  width: 44px; height: 52px; flex: 0 0 44px;
+  display: flex; align-items: center; justify-content: center;
 }
-.pot-thumb img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }
-.pot-hero { width: 76px; height: 96px; float: right; margin: 0 0 8px 12px; background: rgba(255,255,255,.5); border: 1.5px solid #a98744; border-radius: 6px; padding: 4px; object-fit: contain; }
+.pot-thumb img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,.28)); }
+.pot-hero { width: 78px; height: 110px; float: right; margin: 0 0 8px 12px; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(0,0,0,.35)); }
 .pcard .av .ico { width: 26px; height: 26px; }
 .pcard b { font-family: var(--font-title); font-size: .95rem; color: var(--gold-2); letter-spacing: .04em; display: block; }
 .pcard span { font-size: .8rem; opacity: .85; }

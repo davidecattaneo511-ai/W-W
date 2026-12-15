@@ -13,6 +13,10 @@
     q: '',
   };
 
+  function fmtRich(s) {
+    return esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+  }
+
   function highlight(text, q) {
     const safe = esc(text);
     if (!q) return safe;
@@ -128,9 +132,9 @@
               ${p.year ? `<dt>Anno</dt><dd>${esc(p.year)}</dd>` : ''}
               ${p.price ? `<dt>Prezzo</dt><dd>${esc(p.price)} Galeoni</dd>` : ''}
             </dl>
-            <p>${esc(p.effects)}</p>
-            ${p.flawed ? `<p class="small"><b>Difettosa:</b> ${esc(p.flawed)}</p>` : ''}
-            ${p.exceptional ? `<p class="small"><b>Eccezionale:</b> ${esc(p.exceptional)}</p>` : ''}
+            <p>${fmtRich(p.effects)}</p>
+            ${p.flawed ? `<p class="small"><b>Difettosa:</b> ${fmtRich(p.flawed)}</p>` : ''}
+            ${p.exceptional ? `<p class="small"><b>Eccezionale:</b> ${fmtRich(p.exceptional)}</p>` : ''}
           `,
         });
       });

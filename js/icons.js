@@ -103,17 +103,25 @@
     ),
     // Ornamento angolare MinaLima per le cornici
     corner: () => `<svg class="ornament" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 26V8a6 6 0 0 1 6-6h18"/><path d="M6 22V10a4 4 0 0 1 4-4h12"/><circle cx="6" cy="6" r="1.5" fill="currentColor"/></svg>`,
-    // Stemmi araldici delle Casate
+    // Stemmi araldici delle Casate estratti dal manuale (sfondo trasparente)
     houseCrest: (house, cls = 'crest-svg') => {
-      const shields = {
-        Gryffindor: `<path d="M12 2l8 3v6c0 5.4-3.4 9.5-8 11-4.6-1.5-8-5.6-8-11V5l8-3z" fill="#741b1b" stroke="#dfa434" stroke-width="1.4"/><path d="M9 15c0-3 1.5-5 3-6.5 1.5 1.5 3 3.5 3 6.5M10 10l2-2 2 2M8.5 17h7" stroke="#f2d680" stroke-width="1.3" fill="none"/>`,
-        Slytherin: `<path d="M12 2l8 3v6c0 5.4-3.4 9.5-8 11-4.6-1.5-8-5.6-8-11V5l8-3z" fill="#194d32" stroke="#c5ccd3" stroke-width="1.4"/><path d="M14.5 7.5c-2.5 0-4 1.2-4 2.5s3 1.5 3 3-2.5 1.8-4 2.8c1.5 1.2 4.5 1 5.5-.5" stroke="#e2e8ed" stroke-width="1.4" fill="none"/>`,
-        Ravenclaw: `<path d="M12 2l8 3v6c0 5.4-3.4 9.5-8 11-4.6-1.5-8-5.6-8-11V5l8-3z" fill="#1b3466" stroke="#c58845" stroke-width="1.4"/><path d="M7.5 11.5C9 9.5 10.5 9 12 10.5c1.5-1.5 3-1 4.5 1-1.5 1.5-3 2.5-4.5 5-1.5-2.5-3-3.5-4.5-5z" stroke="#e5b97d" stroke-width="1.3" fill="none"/>`,
-        Hufflepuff: `<path d="M12 2l8 3v6c0 5.4-3.4 9.5-8 11-4.6-1.5-8-5.6-8-11V5l8-3z" fill="#c79b22" stroke="#24211c" stroke-width="1.4"/><path d="M8.5 12c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5c0 2.5-1.5 4-3.5 4.5-2-.5-3.5-2-3.5-4.5zM10.5 11.5h.5M13 11.5h.5M12 13v2" stroke="#1e1a14" stroke-width="1.4" fill="none"/>`,
-        'House-elf': `<path d="M12 2l8 3v6c0 5.4-3.4 9.5-8 11-4.6-1.5-8-5.6-8-11V5l8-3z" fill="#5c462c" stroke="#d4af53" stroke-width="1.4"/><path d="M8 10l-2-1.5L8.5 12M16 10l2-1.5L15.5 12M9 11.5a3 3 0 0 0 6 0 3 3 0 0 0-6 0zM12 15.5v2" stroke="#f2d680" stroke-width="1.2" fill="none"/>`,
+      const pdfCrests = {
+        Gryffindor: 'assets/crests/gryffindor.png',
+        Hufflepuff: 'assets/crests/hufflepuff.png',
+        Ravenclaw: 'assets/crests/ravenclaw.png',
+        Slytherin: 'assets/crests/slytherin.png',
+        Beauxbatons: 'assets/crests/beauxbatons.png',
+        Durmstrang: 'assets/crests/durmstrang.png',
+        'Horned Serpent': 'assets/crests/horned_serpent.png',
+        Wampus: 'assets/crests/wampus.png',
+        Thunderbird: 'assets/crests/thunderbird.png',
+        Pukwudgie: 'assets/crests/pukwudgie.png',
       };
-      const inner = shields[house] || `<path d="M12 2l8 3v6c0 5.4-3.4 9.5-8 11-4.6-1.5-8-5.6-8-11V5l8-3z" fill="#2b2142" stroke="#d4af53" stroke-width="1.4"/><circle cx="12" cy="11" r="3" stroke="#f2d680" stroke-width="1.3" fill="none"/>`;
-      return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${inner}</svg>`;
+      if (pdfCrests[house]) {
+        return `<img class="${cls} crest-img" src="${pdfCrests[house]}" alt="${house}">`;
+      }
+      const elf = `<path d="M12 2l8 3v6c0 5.4-3.4 9.5-8 11-4.6-1.5-8-5.6-8-11V5l8-3z" fill="#5c462c" stroke="#d4af53" stroke-width="1.4"/><path d="M8 10l-2-1.5L8.5 12M16 10l2-1.5L15.5 12M9 11.5a3 3 0 0 0 6 0 3 3 0 0 0-6 0zM12 15.5v2" stroke="#f2d680" stroke-width="1.2" fill="none"/>`;
+      return `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${elf}</svg>`;
     },
   };
 
