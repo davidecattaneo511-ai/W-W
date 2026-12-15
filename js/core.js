@@ -402,7 +402,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v12';
+  const KEY = 'ww.v13';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -616,7 +616,7 @@
       current: null,
       players,
       gm: { pin: 'ruiu69', levelUpActive: false, notes: '', session: '', party: {}, init: [], round: 1, turn: 0, npcs: [] },
-      cloud: { binId: '', apiKey: '' },
+      cloud: { mode: 'drive', driveUrl: '', token: '', autoSync: true, binId: '', apiKey: '' },
       rollLog: [],
     };
   }

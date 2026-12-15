@@ -48,10 +48,32 @@
       fab.onclick = () => openDiceModal();
       this.checkImportHash();
       this.render();
+      if (this.hasCloudConfig() && this.state.cloud?.autoSync !== false) {
+        this.cloudPull(true);
+      }
+    },
+
+    hasCloudConfig() {
+      const c = this.state.cloud || {};
+      return !!((c.driveUrl && c.token) || (c.binId && c.apiKey));
     },
 
     checkImportHash() {
       const h = window.location.hash || '';
+      if (h.startsWith('#cloud=')) {
+        try {
+          const b64 = decodeURIComponent(h.slice(7));
+          const json = decodeURIComponent(escape(atob(b64)));
+          const cfg = JSON.parse(json);
+          if (cfg && (cfg.driveUrl || cfg.binId)) {
+            this.state.cloud = { ...(this.state.cloud || {}), ...cfg, autoSync: true };
+            Store.save(this.state);
+            toast('Cloud collegato! Sincronizzazione automatica attiva.');
+          }
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        } catch (e) { console.error(e); }
+        return;
+      }
       if (!h.startsWith('#import=')) return;
       try {
         const b64 = decodeURIComponent(h.slice(8));
@@ -70,9 +92,110 @@
       } catch (e) { console.error(e); }
     },
 
-    save(rerender = true) {
+    save(rerender = true, syncCloud = true) {
+      const p = this.currentPlayer();
+      if (p && p.char) p.char.updated = Date.now();
       Store.save(this.state);
       if (rerender) this.render();
+      if (syncCloud && this.hasCloudConfig() && this.state.cloud?.autoSync !== false) {
+        this.scheduleCloudSync();
+      }
+    },
+
+    _syncTimer: null,
+    scheduleCloudSync() {
+      clearTimeout(this._syncTimer);
+      this._syncTimer = setTimeout(() => {
+        this.cloudPush(true);
+      }, 1200);
+    },
+
+    async cloudPush(silent = false, force = false) {
+      const cfg = this.state.cloud || {};
+      if (!this.hasCloudConfig()) {
+        if (!silent) toast('Configura prima Google Drive o JSONBin.');
+        return;
+      }
+      try {
+        if (cfg.driveUrl && cfg.token) {
+          const p = this.currentPlayer();
+          const isPlayerOnly = !force && p && this.state.current !== 'gm';
+          const payload = isPlayerOnly
+            ? { token: cfg.token, mode: 'player', pid: p.id, char: p.char }
+            : { token: cfg.token, mode: 'full', force: !!force, state: { ...this.state, current: null, cloud: undefined } };
+          const res = await fetch(cfg.driveUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!data.ok) {
+            if (!silent) toast('Errore Drive: ' + (data.error || res.status));
+            return;
+          }
+          if (data.state?.players) {
+            this.state = { ...data.state, cloud: this.state.cloud, current: this.state.current };
+            Store.save(this.state);
+          }
+          if (!silent) toast('Salvato su Google Drive (con backup storico).');
+          return;
+        }
+        if (cfg.binId && cfg.apiKey) {
+          const res = await fetch(`https://api.jsonbin.io/v3/b/${cfg.binId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'X-Master-Key': cfg.apiKey },
+            body: JSON.stringify({ ...this.state, current: null }),
+          });
+          if (!silent) toast(res.ok ? 'Campagna salvata su JSONBin.' : 'Errore Cloud: ' + res.status);
+        }
+      } catch (e) {
+        console.error(e);
+        if (!silent) toast('Errore di rete durante il salvataggio Cloud.');
+      }
+    },
+
+    async cloudPull(silent = false) {
+      const cfg = this.state.cloud || {};
+      if (!this.hasCloudConfig()) {
+        if (!silent) toast('Configura prima Google Drive o JSONBin.');
+        return;
+      }
+      try {
+        if (cfg.driveUrl && cfg.token) {
+          const sep = cfg.driveUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${cfg.driveUrl}${sep}token=${encodeURIComponent(cfg.token)}`);
+          const data = await res.json();
+          if (!data.ok) {
+            if (!silent) toast('Errore Drive: ' + (data.error || res.status));
+            return;
+          }
+          if (data.state?.players) {
+            this.state = { ...data.state, cloud: this.state.cloud, current: this.state.current };
+            Store.save(this.state);
+            this.render();
+            if (!silent) toast('Schede aggiornate da Google Drive.');
+          } else if (!silent) {
+            toast('Nessun salvataggio ancora presente su Drive. Premi "Invia ora" dal Preside.');
+          }
+          return;
+        }
+        if (cfg.binId && cfg.apiKey) {
+          const res = await fetch(`https://api.jsonbin.io/v3/b/${cfg.binId}/latest`, {
+            headers: { 'X-Master-Key': cfg.apiKey },
+          });
+          if (!res.ok) { if (!silent) toast('Errore Cloud: ' + res.status); return; }
+          const data = await res.json();
+          if (data.record?.players) {
+            this.state = { ...data.record, cloud: this.state.cloud, current: this.state.current };
+            Store.save(this.state);
+            this.render();
+            if (!silent) toast('Campagna aggiornata da JSONBin.');
+          }
+        }
+      } catch (e) {
+        console.error(e);
+        if (!silent) toast('Errore di rete durante la lettura Cloud.');
+      }
     },
 
     currentPlayer() {
@@ -283,16 +406,30 @@
           <label class="f">Importa Backup JSON (campagna o singola scheda)
             <input id="impFile" type="file" accept=".json,application/json">
           </label>
-          <div class="divider">Sincronizzazione Cloud (JSONBin.io)</div>
-          <p class="small muted">Opzionale: il Preside può creare un Bin gratuito su jsonbin.io e condividere Bin ID e Master Key con il party per sincronizzare le schede online.</p>
+          <div class="divider">Sincronizzazione Automatica · Google Drive</div>
+          <p class="small muted">Collega il tuo Google Drive tramite <code>drive_cloud_script.gs</code>: ogni modifica fatta dai giocatori (incantesimi, livello, zaino) si salva da sola sul tuo Drive, mantenendo le ultime 30 versioni di backup.</p>
+          <label class="f">URL Web App Google Apps Script
+            <input id="cDriveUrl" value="${esc(cloud.driveUrl || '')}" placeholder="https://script.google.com/macros/s/.../exec">
+          </label>
           <div class="grid2">
-            <label class="f">Bin ID<input id="cBin" value="${esc(cloud.binId || '')}" placeholder="es. 65f..."></label>
-            <label class="f">API Key<input id="cKey" type="password" value="${esc(cloud.apiKey || '')}" placeholder="$2a$10$..."></label>
+            <label class="f">Token Segreto<input id="cToken" type="password" value="${esc(cloud.token || '')}" placeholder="Token dello script"></label>
+            <label class="row" style="gap:6px;align-self:end;padding-bottom:8px;cursor:pointer">
+              <input id="cAuto" type="checkbox" ${cloud.autoSync !== false ? 'checked' : ''}> Auto-sync attivo
+            </label>
           </div>
-          <div class="grid2">
-            <button class="btn sm house" id="cloudPushBtn">Invia al Cloud</button>
-            <button class="btn sm" id="cloudPullBtn">Scarica dal Cloud</button>
+          <div class="grid2" style="margin-bottom:8px">
+            <button class="btn sm house" id="cloudPushBtn">Invia ora</button>
+            <button class="btn sm" id="cloudPullBtn">Scarica ora</button>
           </div>
+          <button class="btn sm ghost block" id="copyCloudLinkBtn" style="margin-bottom:10px">Copia Link Invito Cloud (per i giocatori)</button>
+
+          <details style="margin-top:6px">
+            <summary class="small muted" style="cursor:pointer">Alternativa: JSONBin.io</summary>
+            <div class="grid2" style="margin-top:8px">
+              <label class="f">Bin ID<input id="cBin" value="${esc(cloud.binId || '')}" placeholder="es. 65f..."></label>
+              <label class="f">API Key<input id="cKey" type="password" value="${esc(cloud.apiKey || '')}" placeholder="$2a$10$..."></label>
+            </div>
+          </details>
         `,
         onMount: (m) => {
           const sp = m.querySelector('#savePinBtn');
@@ -326,38 +463,40 @@
             toast('Backup completo esportato.');
           };
           const saveCloudCfg = () => {
-            this.state.cloud = { binId: m.querySelector('#cBin').value.trim(), apiKey: m.querySelector('#cKey').value.trim() };
-            this.save(false);
+            this.state.cloud = {
+              mode: 'drive',
+              driveUrl: m.querySelector('#cDriveUrl').value.trim(),
+              token: m.querySelector('#cToken').value.trim(),
+              autoSync: m.querySelector('#cAuto').checked,
+              binId: m.querySelector('#cBin').value.trim(),
+              apiKey: m.querySelector('#cKey').value.trim(),
+            };
+            Store.save(this.state);
             return this.state.cloud;
           };
           m.querySelector('#cloudPushBtn').onclick = async () => {
-            const cfg = saveCloudCfg();
-            if (!cfg.binId || !cfg.apiKey) { toast('Inserisci Bin ID e API Key.'); return; }
-            try {
-              const res = await fetch(`https://api.jsonbin.io/v3/b/${cfg.binId}`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'X-Master-Key': cfg.apiKey },
-                body: JSON.stringify(this.state),
-              });
-              toast(res.ok ? 'Campagna salvata sul Cloud.' : 'Errore Cloud: ' + res.status);
-            } catch { toast('Errore di rete.'); }
+            saveCloudCfg();
+            await this.cloudPush(false, this.state.current === 'gm');
           };
           m.querySelector('#cloudPullBtn').onclick = async () => {
+            saveCloudCfg();
+            await this.cloudPull(false);
+            closeModal();
+          };
+          m.querySelector('#copyCloudLinkBtn').onclick = async () => {
             const cfg = saveCloudCfg();
-            if (!cfg.binId || !cfg.apiKey) { toast('Inserisci Bin ID e API Key.'); return; }
+            if (!cfg.driveUrl && !cfg.binId) { toast('Inserisci prima URL e Token di Drive.'); return; }
+            const shareCfg = cfg.driveUrl
+              ? { mode: 'drive', driveUrl: cfg.driveUrl, token: cfg.token, autoSync: true }
+              : { mode: 'jsonbin', binId: cfg.binId, apiKey: cfg.apiKey, autoSync: true };
+            const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(shareCfg))));
+            const url = `${window.location.origin}${window.location.pathname}#cloud=${encodeURIComponent(b64)}`;
             try {
-              const res = await fetch(`https://api.jsonbin.io/v3/b/${cfg.binId}/latest`, {
-                headers: { 'X-Master-Key': cfg.apiKey },
-              });
-              if (!res.ok) { toast('Errore Cloud: ' + res.status); return; }
-              const data = await res.json();
-              if (data.record?.players) {
-                this.state = { ...data.record, cloud: cfg, current: this.state.current };
-                closeModal();
-                this.save();
-                toast('Campagna aggiornata dal Cloud.');
-              }
-            } catch { toast('Errore di rete.'); }
+              await navigator.clipboard.writeText(url);
+              toast('Link Invito Cloud copiato! Invialo ai giocatori.');
+            } catch {
+              prompt('Copia questo link invito:', url);
+            }
           };
           m.querySelector('#impFile').onchange = (e) => {
             const file = e.target.files[0];
