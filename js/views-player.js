@@ -7,7 +7,7 @@
 
   const {
     ABILITIES, SKILLS, STYLES, SCHOOLS, HOUSE_STYLE, CONDITIONS, SCHOOL_IT,
-    CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS, FREE_SPELLS, esc, fmt, clamp, derive, spellEligibility,
+    CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS, FREE_SPELLS, itemImage, esc, fmt, clamp, derive, spellEligibility,
     cesuraThreshold, getManualFeatures, availableMetamagic, uid, walletKnuts, knutsToWallet, fmtMoney,
   } = window.WW;
   const { toast, openModal, closeModal, rollCheck, openDiceModal, spellDetailModal } = window.UI;
@@ -684,7 +684,7 @@
   }
 
   function openItemDetailModal(it, c, app) {
-    const imgSrc = it.img || (/^bacchetta$/i.test(it.name) && c.wand?.img ? c.wand.img : '');
+    const imgSrc = itemImage(it, c);
     const isDelum = it.isDeluminator || /deluminatore|spegnino/i.test(it.name);
     if (isDelum && !Array.isArray(it.flames)) {
       it.flames = [null, null, null];
@@ -1499,9 +1499,11 @@
 
         <section class="card">
           <h2>Oggetti nello Zaino</h2>
-          ${(c.inventory || []).length ? c.inventory.map(it => `
+          ${(c.inventory || []).length ? c.inventory.map(it => {
+            const thumb = itemImage(it, c);
+            return `
             <div class="item">
-              ${it.img ? `<div class="gear-thumb" data-view-bag="${esc(it.id)}" style="cursor:pointer"><img src="${esc(it.img)}" alt=""></div>` : ''}
+              ${thumb ? `<div class="gear-thumb" data-view-bag="${esc(it.id)}" style="cursor:pointer"><img src="${esc(thumb)}" alt=""></div>` : ''}
               <div class="main" data-view-bag="${esc(it.id)}">
                 <b>${it.equipped ? '[Equipaggiato] ' : ''}${esc(it.name)} ${it.qty > 1 ? `×${it.qty}` : ''}${it.container ? ` <span class="chip sch-tag" style="font-size:.64rem;padding:1px 6px">${esc(it.container)}</span>` : ''}</b>
                 <div class="sub">${esc(it.cat || 'Oggetto')}${it.w ? ` · ${(+it.qty || 1) > 1 ? `${it.w} lb ×${it.qty} (${((+it.w || 0) * (+it.qty || 1)).toFixed(1).replace(/\.0$/, '')} lb)` : `${it.w} lb`}` : ''}${it.note ? ` · ${esc(it.note)}` : ''}</div>
@@ -1510,7 +1512,8 @@
                 <button class="btn sm ghost" data-it-dec="${it.id}">−</button>
                 <button class="btn sm ghost" data-it-inc="${it.id}">+</button>
               </div>
-            </div>`).join('')
+            </div>`;
+          }).join('')
             : `<div class="empty">Lo zaino è vuoto.<br>Aggiungi oggetti o il Pacchetto Studente dal Catalogo.</div>`}
         </section>
       ` : uiState.bagTab === 'wallet' ? `

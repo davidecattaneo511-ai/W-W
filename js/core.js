@@ -535,11 +535,21 @@
     for (const [pat, path] of POTION_IMG_MAP) {
       if (new RegExp(pat, 'i').test(n)) return path;
     }
-    return 'assets/potions/generic.svg';
+    return 'assets/potions/generic.png';
+  }
+
+  function itemImage(it, c) {
+    if (!it) return '';
+    if (it.img) return it.img;
+    if (/^bacchetta$/i.test(it.name || '') && c?.wand?.img) return c.wand.img;
+    if (/pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico|fiala|boccett/i.test(`${it.cat || ''} ${it.name || ''}`)) {
+      return potionImage(it.name);
+    }
+    return '';
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v21';
+  const KEY = 'ww.v22';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -590,7 +600,7 @@
       try {
         const raw = localStorage.getItem(CLOUD_KEY);
         if (raw) return JSON.parse(raw);
-        for (const oldK of ['ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+        for (const oldK of ['ww.v21', 'ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
           const old = JSON.parse(localStorage.getItem(oldK) || 'null');
           if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
             localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
@@ -828,6 +838,6 @@
 
   window.WW = {
     ABILITIES, SKILLS, SLOTS, STYLES, SCHOOLS, HOUSE_STYLE, HOUSE_COLORS, CONDITIONS, CORRUPTION, SCHOOL_IT, CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS,
-    FREE_SPELLS, ROSTER, potionImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, cesuraThreshold, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
+    FREE_SPELLS, ROSTER, potionImage, itemImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, cesuraThreshold, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
   };
 })();

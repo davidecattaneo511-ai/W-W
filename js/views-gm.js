@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const { esc, derive, HOUSE_STYLE, uid } = window.WW;
+  const { esc, derive, HOUSE_STYLE, uid, itemImage } = window.WW;
   const { toast, openModal, closeModal } = window.UI;
 
   const gmUi = {
@@ -35,7 +35,7 @@
       (c.inventory || []).forEach(it => {
         allGear.push({
           owner, pid: p.id, name: it.name, cat: it.cat || 'Oggetto', qty: it.qty || 1,
-          img: it.img || '', note: it.note || '', desc: it.desc || '',
+          img: itemImage(it, c), note: it.note || '', desc: it.desc || '',
           container: it.container || (it.equipped ? 'Equipaggiato' : 'Zaino'),
         });
       });
