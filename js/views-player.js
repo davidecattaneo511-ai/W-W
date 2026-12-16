@@ -8,7 +8,7 @@
   const {
     ABILITIES, SKILLS, STYLES, SCHOOLS, HOUSE_STYLE, CONDITIONS, SCHOOL_IT,
     CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS, FREE_SPELLS, esc, fmt, clamp, derive, spellEligibility,
-    getManualFeatures, availableMetamagic, uid, walletKnuts, knutsToWallet, fmtMoney,
+    cesuraThreshold, getManualFeatures, availableMetamagic, uid, walletKnuts, knutsToWallet, fmtMoney,
   } = window.WW;
   const { toast, openModal, closeModal, rollCheck, openDiceModal, spellDetailModal } = window.UI;
   const I = window.ICONS;
@@ -185,6 +185,31 @@
             ${d.equipMods.map(m => `<span class="chip ${m.kind === 'malus' ? 'malus-tag' : 'bonus-tag'}">${esc(m.label)}</span>`).join('')}
           </div>` : ''}
       </section>
+
+      <!-- STATO CESURA ANIMA-CORPO (SOLO ROBERT FLINT) -->
+      ${(c.hasCesura || /robert flint/i.test(c.name || '')) ? (() => {
+        const thr = cesuraThreshold(d.lvl);
+        const active = !!c.cesuraActive;
+        return `
+          <section class="card cesura-card ${active ? 'active' : ''}">
+            <div class="cesura-top">
+              <div>
+                <div class="cesura-eyebrow">Cesura Anima-Corpo · Soglia ${thr}+ danni</div>
+                <div class="cesura-status">${active ? 'CESURA ATTIVA · FORMA SPETTRALE' : 'Anima Unita al Corpo'}</div>
+              </div>
+              <button class="btn sm ${active ? 'cesura-btn-on' : 'ghost'}" id="cesuraToggleBtn">${active ? 'Ricongiungi' : 'Attiva Cesura'}</button>
+            </div>
+            <div class="cesura-meta small">
+              ${active
+                ? '<b>Corpo fisico:</b> Prono e inerte. · <b>Anima:</b> stesse statistiche e movimento, può <b>volare</b> e <b>attraversare oggetti</b>, ma è totalmente <b>incorporea</b> (niente magie né presa oggetti). Si ricongiunge col <b>Liuto di Beda il Bardo</b>.'
+                : `Subendo almeno <b>${thr} danni</b> in un colpo, effettua un <b>TS su Costituzione</b> (CD 10 o metà danno, il più alto) per evitare la separazione.`
+              }
+            </div>
+            <div class="row" style="margin-top:8px;gap:6px">
+              <button class="btn sm ghost" id="cesuraSaveBtn">Tira TS Costituzione (${fmt(d.saves.con.val)})</button>
+            </div>
+          </section>`;
+      })() : ''}
 
       <!-- PUNTI FERITA & RIPOSO -->
       <section class="card">
@@ -398,9 +423,26 @@
       });
     });
 
+    const cesTog = root.querySelector('#cesuraToggleBtn');
+    if (cesTog) {
+      cesTog.onclick = () => {
+        c.cesuraActive = !c.cesuraActive;
+        app.save();
+        toast(c.cesuraActive ? 'Cesura attiva: anima separata in forma spettrale.' : 'Anima ricongiunta al corpo.');
+      };
+    }
+    const cesSave = root.querySelector('#cesuraSaveBtn');
+    if (cesSave) {
+      cesSave.onclick = () => {
+        const thr = cesuraThreshold(d.lvl);
+        rollCheck(`TS Costituzione · Cesura (soglia ${thr}+ danni)`, d.saves.con.val, 'normal', app);
+      };
+    }
+
     const deltaVal = () => Math.max(1, +root.querySelector('#hpDelta').value || 1);
     root.querySelector('#hpMinus').onclick = () => {
-      let dmg = deltaVal();
+      const rawDmg = deltaVal();
+      let dmg = rawDmg;
       if (c.hp.temp > 0) {
         const absorb = Math.min(c.hp.temp, dmg);
         c.hp.temp -= absorb;
@@ -408,6 +450,13 @@
       }
       c.hp.cur = Math.max(0, (c.hp.cur || 0) - dmg);
       app.save();
+      if ((c.hasCesura || /robert flint/i.test(c.name || '')) && !c.cesuraActive) {
+        const thr = cesuraThreshold(d.lvl);
+        if (rawDmg >= thr) {
+          const dc = Math.max(10, Math.floor(rawDmg / 2));
+          toast(`Soglia Cesura raggiunta (${rawDmg} danni): tira TS Costituzione CD ${dc}!`);
+        }
+      }
     };
     root.querySelector('#hpPlus').onclick = () => {
       c.hp.cur = Math.min(c.hp.max || 1, (c.hp.cur || 0) + deltaVal());

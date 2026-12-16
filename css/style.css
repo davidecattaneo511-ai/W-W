@@ -657,3 +657,56 @@ body.no-tabs #diceFab { display: none; }
   border: 1px solid rgba(110,80,30,.28);
   color: var(--ink);
 }
+
+
+/* =========================================================
+   Stato Cesura Anima-Corpo (Robert Flint)
+   ========================================================= */
+.cesura-card {
+  border-left: 4px solid #5c6f8c;
+  transition: background .25s ease, box-shadow .25s ease, border-color .25s ease;
+}
+.cesura-card.active {
+  background: linear-gradient(155deg, #162338 0%, #1d324d 55%, #132033 100%);
+  color: #e6f1ff;
+  border-color: #7cc4ff;
+  box-shadow: 0 0 0 1px rgba(124,196,255,.45), 0 8px 24px rgba(24,84,148,.38);
+}
+.cesura-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cesura-eyebrow {
+  font-family: var(--font-title);
+  font-size: .68rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--gold-dark);
+}
+.cesura-card.active .cesura-eyebrow { color: #9ad4ff; }
+.cesura-status {
+  font-family: var(--font-title);
+  font-size: .96rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 2px;
+}
+.cesura-card.active .cesura-status { color: #ffffff; letter-spacing: .04em; }
+.cesura-meta {
+  margin-top: 7px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.cesura-card.active .cesura-meta { color: #cfe6ff; }
+.cesura-card.active .btn.ghost {
+  color: #dff0ff;
+  border-color: rgba(154,212,255,.5);
+}
+.btn.cesura-btn-on {
+  background: #7cc4ff;
+  color: #0b192c;
+  border-color: #b8e1ff;
+  font-weight: 700;
+}

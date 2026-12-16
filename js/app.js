@@ -81,6 +81,32 @@
         if (!Array.isArray(c.metamagic) && dpl?.char?.metamagic) {
           c.metamagic = [...dpl.char.metamagic];
         }
+        // Assicura Cesura Anima-Corpo su Robert Flint (p2)
+        if (p.id === 'p2' || /robert flint/i.test(c.name || '')) {
+          c.hasCesura = true;
+          if (typeof c.cesuraActive !== 'boolean') c.cesuraActive = false;
+        }
+        // Sincronizza inversione Liuto <-> Violino su qualsiasi inventario (anche da Cloud)
+        c.inventory.forEach(i => {
+          if (/^liuto di beda/i.test(i.name || '')) {
+            i.note = 'Ricongiunge anime ai corpi o le imprigiona (1/riposo lungo)';
+            i.desc = 'Antico liuto probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione (1 volta per riposo lungo), scegli uno spirito o un\'anima separata dal corpo entro 9 metri:\n• Ricongiungimento: se consenziente o indebolita, l\'anima viene guidata di nuovo nel proprio corpo (ricongiunge la Cesura di Robert, stabilizza a 0 PF o termina possessioni/separazioni).\n• Prigionia: un\'entità spirituale ostile deve superare un TS su Carisma (CD 13 o tua CD Incantesimi) o restare sigillata nella cassa armonica per 1 ora.';
+          } else if (/^violino di beda/i.test(i.name || '')) {
+            i.note = 'Ammalia persone e creature (TS SAG CD 13, 1/riposo lungo)';
+            i.desc = 'Antico violino probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione puoi suonare una melodia incantata udibile entro 9 metri: fino a 3 creature o esseri a tua scelta devono superare un Tiro Salvezza su Saggezza (CD 13 o tua CD Incantesimi se superiore) o restare Affascinati per 1 minuto (ripetono il TS se subiscono danni o se attaccati dai tuoi alleati). Ricarica: riposo lungo.';
+          }
+        });
+        // Assicura Profezia di Fortloch nello zaino di Cyrus (p5)
+        if (p.id === 'p5') {
+          const existingProph = c.inventory.find(i => /profezia (del wulver|di fortloch)/i.test(i.name || ''));
+          if (existingProph) {
+            existingProph.name = 'Profezia di Fortloch';
+            existingProph.img = 'assets/gear/profezia_fortloch.png';
+          } else {
+            const defProph = dpl?.char?.inventory?.find(i => /profezia di fortloch/i.test(i.name || ''));
+            if (defProph) c.inventory.push({ ...defProph });
+          }
+        }
       });
     },
 

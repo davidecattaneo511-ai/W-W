@@ -231,6 +231,14 @@
     ['Osservatore', 'Talento (Manuale)', '+1 Intelligenza o Saggezza; +5 a Percezione Passiva e Indagare Passivo; sai leggere le labbra.'],
   ];
 
+  function cesuraThreshold(lvl) {
+    const l = Math.max(1, +lvl || 1);
+    if (l <= 4) return 8;
+    if (l <= 8) return 12;
+    if (l <= 12) return 16;
+    return 20;
+  }
+
   function getManualFeatures(c) {
     const d = derive(c);
     const list = [];
@@ -308,6 +316,15 @@
           desc: bg.featureDesc || (bg.skills ? `Abilità: ${bg.skills}` : ''),
         });
       }
+    }
+    // 5. Tratti Speciali di Campagna (es. Cesura di Robert)
+    if (c.hasCesura || /robert flint/i.test(c.name || '')) {
+      const thr = cesuraThreshold(d.lvl);
+      list.push({
+        cat: 'Tratto di Campagna',
+        title: `Cesura Anima-Corpo (Soglia attuale: ${thr}+ danni)`,
+        desc: `Quando subisci almeno ${thr} danni in un singolo colpo, devi superare un Tiro Salvezza su Costituzione (CD 10 o metà del danno subito, quale che sia il più alto) per evitare la cesura tra anima e corpo. Se fallisci, il tuo corpo cade Prono e inerte, mentre la tua anima si separa mantenendo caratteristiche, statistiche e velocità di movimento: puoi volare e attraversare oggetti e creature, ma sei totalmente incorporeo (non puoi lanciare incantesimi né afferrare oggetti). Solo la musica del Liuto di Beda il Bardo (o un Riposo Lungo) ricongiunge le due metà. Progressione soglia: Lv.1–4 = 8 danni · Lv.5–8 = 12 danni · Lv.9–12 = 16 danni · Lv.13+ = 20 danni.`,
+      });
     }
     return list;
   }
@@ -519,7 +536,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v18';
+  const KEY = 'ww.v19';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -570,7 +587,7 @@
       try {
         const raw = localStorage.getItem(CLOUD_KEY);
         if (raw) return JSON.parse(raw);
-        for (const oldK of ['ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+        for (const oldK of ['ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
           const old = JSON.parse(localStorage.getItem(oldK) || 'null');
           if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
             localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
@@ -654,6 +671,8 @@
       }
       if (r.id === 'p2') {
         ch.updated = Date.parse('2026-12-16T00:35:00Z');
+        ch.hasCesura = true;
+        ch.cesuraActive = false;
         ch.style = 'technique';
         ch.school = 'charms';
         ch.spec = 'Duellanti';
@@ -705,14 +724,14 @@
           {
             id: uid(), name: 'Liuto di Beda il Bardo', cat: 'Vessillo dell\'Anima', qty: 1, w: 3, equipped: false,
             container: 'Valigia Espandibile', img: 'assets/gear/liuto.png',
-            note: 'Ammalia persone e creature (TS SAG CD 13, 1/riposo lungo)',
-            desc: 'Antico liuto probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione puoi suonare una melodia incantata udibile entro 9 metri: fino a 3 creature o esseri a tua scelta devono superare un Tiro Salvezza su Saggezza (CD 13 o tua CD Incantesimi se superiore) o restare Affascinati per 1 minuto (ripetono il TS se subiscono danni o se attaccati dai tuoi alleati). Ricarica: riposo lungo.',
+            note: 'Ricongiunge anime ai corpi o le imprigiona (1/riposo lungo)',
+            desc: 'Antico liuto probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione (1 volta per riposo lungo), scegli uno spirito o un\'anima separata dal corpo entro 9 metri:\n• Ricongiungimento: se consenziente o indebolita, l\'anima viene guidata di nuovo nel proprio corpo (ricongiunge la Cesura di Robert, stabilizza a 0 PF o termina possessioni/separazioni).\n• Prigionia: un\'entità spirituale ostile deve superare un TS su Carisma (CD 13 o tua CD Incantesimi) o restare sigillata nella cassa armonica per 1 ora.',
           },
           {
             id: uid(), name: 'Violino di Beda il Bardo', cat: 'Vessillo dell\'Anima', qty: 1, w: 2, equipped: false,
             container: 'Valigia Espandibile', img: 'assets/gear/violino.png',
-            note: 'Ricongiunge anime ai corpi o le imprigiona (1/riposo lungo)',
-            desc: 'Antico violino probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione (1 volta per riposo lungo), scegli uno spirito o un\'anima separata dal corpo entro 9 metri:\n• Ricongiungimento: se consenziente o indebolita, l\'anima viene guidata di nuovo nel proprio corpo (stabilizza a 0 PF o termina possessioni/separazioni).\n• Prigionia: un\'entità spirituale ostile deve superare un TS su Carisma (CD 13 o tua CD Incantesimi) o restare sigillata nella cassa armonica per 1 ora.',
+            note: 'Ammalia persone e creature (TS SAG CD 13, 1/riposo lungo)',
+            desc: 'Antico violino probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione puoi suonare una melodia incantata udibile entro 9 metri: fino a 3 creature o esseri a tua scelta devono superare un Tiro Salvezza su Saggezza (CD 13 o tua CD Incantesimi se superiore) o restare Affascinati per 1 minuto (ripetono il TS se subiscono danni o se attaccati dai tuoi alleati). Ricarica: riposo lungo.',
           },
           {
             id: uid(), name: 'Strofilampada', cat: 'Oggetto Magico', qty: 10, w: 1, equipped: false,
@@ -740,6 +759,14 @@
           img: 'assets/gear/anello_misterioso.png',
           note: 'Trovato nel Tunnel del Warlock · Proprietà ignote',
           desc: 'Antico anello recuperato nel Tunnel del Warlock. Le sue proprietà magiche e la sua origine sono ancora sconosciute.',
+        });
+      }
+      if (r.id === 'p5') {
+        ch.inventory.push({
+          id: uid(), name: 'Profezia di Fortloch', cat: 'Documento / Profezia', qty: 1, w: 0, equipped: false,
+          img: 'assets/gear/profezia_fortloch.png',
+          note: 'Decifrata nell\'ufficio di Newt Scamander',
+          desc: 'Antica profezia decifrata da Cyrus risolvendo un rompicapo nell\'ufficio del reggente Newt Scamander:\n\n"Sulla via dei fuochi fatui l\'antico incanto sarà rivelato, e quando il figlio del lupo darà morte allora sorgerà una luna nuova per il mondo."',
         });
       }
       if (r.id === 'p6') {
@@ -798,6 +825,6 @@
 
   window.WW = {
     ABILITIES, SKILLS, SLOTS, STYLES, SCHOOLS, HOUSE_STYLE, HOUSE_COLORS, CONDITIONS, CORRUPTION, SCHOOL_IT, CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS,
-    FREE_SPELLS, ROSTER, potionImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
+    FREE_SPELLS, ROSTER, potionImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, cesuraThreshold, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
   };
 })();
