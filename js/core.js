@@ -148,6 +148,7 @@
   const SCHOOL_IT = { Charm: 'Incantesimi', Curse: 'Maledizioni', Transfiguration: 'Trasfigurazione', Healing: 'Guarigione', Divination: 'Divinazione' };
 
   const CATALOG = [
+    { name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', w: 13.4, img: 'assets/gear/pacchetto_studente_standard.png', note: '13,4 lb · Borsa, 3 abiti, cappello, 2 pergamene, 3 piume, 2 inchiostri' },
     { name: 'Bacchetta', cat: 'Equipaggiamento', w: 0 },
     { name: 'Zaino scolastico', cat: 'Equipaggiamento', w: 2 },
     { name: 'Veste da lavoro (nera)', cat: 'Vestiario', w: 3, qty: 3 },
@@ -215,9 +216,113 @@
     ['Incantesimo Rapido', '2 PS: da 1 azione a 1 azione bonus.'],
     ['Incantesimo Sottile', '1 PS: niente componenti verbali o somatiche.'],
     ['Incantesimo Gemello', 'PS = livello (1 per trucchetti): secondo bersaglio per incantesimi a bersaglio singolo.'],
-    ['Incantesimo Feroce (Volontà, 3°)', '2 PS: +1 livello di slot; 4 PS: +2 livelli. Non conta tra le metamagie.'],
-    ['Incantesimo Resistente (Volontà, 3°)', '1 PS per livello: conta come lanciato a livello superiore contro Finite Incantatem, ecc.'],
+    ['Incantesimo Feroce (Volontà, 3°)', '2 PS: +1 livello di slot; 4 PS: +2 livelli. Non conta tra le metamagie.', 'willpower', 3],
+    ['Incantesimo Resistente (Volontà, 3°)', '1 PS per livello: conta come lanciato a livello superiore contro Finite Incantatem, ecc.', 'willpower', 3],
   ];
+
+  const MANUAL_TALENTS = [
+    ['Magia Senza Bacchetta', 'Talento Innato (Manuale)', 'Puoi lanciare senza bacchetta né componente somatica: Accio, Alohomora, Colovaria, Illegibilus, Incendio Glacia, Pereo, Wingardium Leviosa (senza alzare lo slot).'],
+    ['Astuzia del Goblin', 'Talento Innato (Manuale)', 'Taglia Piccola; vantaggio ai tiri salvezza su Intelligenza, Saggezza e Carisma contro la magia; parli, leggi e scrivi il Goblinese.'],
+    ['Allerta', 'Talento (Manuale)', '+5 all\'Iniziativa; non puoi essere sorpreso finché sei cosciente; le creature nascoste non hanno vantaggio ai tiri per colpire contro di te.'],
+    ['Incantatore da Guerra', 'Talento (Manuale)', 'Vantaggio ai TS su Costituzione per mantenere la concentrazione quando subisci danni; puoi lanciare incantesimi con componenti somatiche anche con le mani occupate; puoi usare un incantesimo come attacco di opportunità.'],
+    ['Mente Acuta', 'Talento (Manuale)', '+1 Intelligenza; sai sempre dove si trova il nord e quante ore mancano all\'alba/tramonto; ricordi con precisione tutto ciò che hai visto o sentito nell\'ultimo mese.'],
+    ['Resiliente', 'Talento (Manuale)', '+1 a una caratteristica a scelta e ottieni competenza nei Tiri Salvezza di quella caratteristica.'],
+    ['Fortunato', 'Talento (Manuale)', 'Hai 3 punti fortuna per riposo lungo: puoi tirare un d20 aggiuntivo e scegliere quale risultato usare su prove, attacchi, TS o attacchi nemici contro di te.'],
+    ['Osservatore', 'Talento (Manuale)', '+1 Intelligenza o Saggezza; +5 a Percezione Passiva e Indagare Passivo; sai leggere le labbra.'],
+  ];
+
+  function getManualFeatures(c) {
+    const d = derive(c);
+    const list = [];
+    // 1. Casata
+    const houseMap = {
+      Hufflepuff: [
+        ['Lealtà Incrollabile', 'Vantaggio ai tiri salvezza contro qualsiasi effetto che ti costringerebbe ad attaccare o agire contro una creatura che consideri un alleato.'],
+        ['Visite alle Cucine', 'La tua esperienza con gli elfi domestici di Hogwarts ti permette di interagire educatamente con gli esseri magici e procurarti facilmente spuntini.'],
+      ],
+      Ravenclaw: [
+        ['Saggezza Oltre Misura', 'Quando effettui una prova di Intelligenza in cui sei competente, puoi trattare un tiro di 7 o inferiore sul d20 come un 8.'],
+        ['Mente Analitica', 'Competenza aggiuntiva in un\'abilità basata su Intelligenza e predisposizione per la ricerca magica.'],
+      ],
+      Slytherin: [
+        ['Ambizione e Astuzia', 'Ottieni maestria (doppio bonus di competenza) in Persuasione o Inganno.'],
+        ['Sangue Freddo', 'Vantaggio ai tiri salvezza contro effetti che causano la condizione Spaventato.'],
+      ],
+      Gryffindor: [
+        ['Cuore di Leone', 'Vantaggio ai tiri salvezza contro la condizione Spaventato.'],
+        ['Slancio Audace', 'Iniziativa e prontezza eroica nei momenti critici.'],
+      ],
+      'House-elf': [
+        ['Magia degli Elfi Domestici', 'Taglia Piccola; puoi lanciare incantesimi senza bacchetta e Smaterializzarti anche in aree interdette alla magia dei maghi.'],
+      ],
+    };
+    (houseMap[c.house] || []).forEach(([t, desc]) => list.push({ cat: 'Casata', title: t, desc }));
+
+    // 2. Stile di Lancio
+    const styleTraits = {
+      willpower: [
+        [1, 'Resilienza Stregata', 'Senza mantelli o armature, la tua Classe Armatura base è 13 + modificatore di Destrezza.'],
+        [2, 'Fonte della Magia', `Possiedi ${d.spMax} Punti Stregoneria (ricarica con Riposo Lungo) e puoi convertirli in slot incantesimo o viceversa.`],
+        [3, 'Metamagia, Incantesimo Feroce & Resistente', `Scegli ${d.row.meta} opzioni di Metamagia e ottieni gratuitamente Incantesimo Feroce e Incantesimo Resistente.`],
+      ],
+      technique: [
+        [1, 'Lanciare Incantesimi (Tecnica)', 'Usi Saggezza come caratteristica da incantatore (TS: Intelligenza e Saggezza).'],
+        [2, 'Fonte della Magia', `Possiedi ${d.spMax} Punti Stregoneria (ricarica con Riposo Lungo) per alimentare Metamagia e Deviazione.`],
+        [3, 'Deviazione degli Incantesimi & Metamagia', `Scegli ${d.row.meta} opzioni di Metamagia. Reazione: spendi PS pari a 2 × livello dell'incantesimo per superare automaticamente il TS o annullarlo e reindirizzarlo entro 9 m.`],
+      ],
+      intellect: [
+        [1, 'Lancio Rituale', 'Puoi lanciare come rituale qualsiasi incantesimo conosciuto con il descrittore Rituale (+1 minuto, senza spendere slot).'],
+        [2, 'Fonte della Magia', `Possiedi ${d.spMax} Punti Stregoneria (ricarica con Riposo Lungo) per Lancio Flessibile e Metamagia.`],
+        [3, 'Studi Diversificati & Metamagia', `Scegli ${d.row.meta} opzione di Metamagia e ottieni entrambi i privilegi di 1° livello della tua Scuola di Magia.`],
+      ],
+    };
+    (styleTraits[c.style] || []).filter(([lv]) => d.lvl >= lv).forEach(([lv, t, desc]) => {
+      list.push({ cat: `${d.st.it} (Lv.${lv})`, title: t, desc });
+    });
+
+    // 3. Scuola di Magia
+    const sch = SCHOOLS.find(s => s.id === c.school);
+    if (sch) {
+      const schDesc = {
+        charms: 'Specializzazione negli Incantesimi: Duellanti (Colpo Mirato per mirare a oggetti o parti del corpo) o Incantatori (infondere magia negli oggetti).',
+        jhc: 'Specializzazione in Malefici, Fatture e Maledizioni: Auror (combattimento magico e difesa) o Spezzamaledizioni (analisi e rimozione di maledizioni).',
+        transfig: 'Specializzazione in Trasfigurazione: Animagi (trasformazione in forma animale) o Alchimisti (trasmutazione di materie e sostanze).',
+        healing: 'Specializzazione in Guarigione: Guaritori (cura potenziata e diagnosi) o Medimaghi (protezione, stabilizzazione e rimozione di condizioni).',
+        divination: 'Specializzazione in Divinazione: Veggenti (Indovino e Percepire il pericolo) o Legilimens (lettura della mente e Occlumanzia).',
+        magizoo: 'Specializzazione in Magizoologia: Custodi di Draghi o Cacciatori di Mostri (affinità, addestramento e studio delle creature magiche).',
+      };
+      list.push({
+        cat: 'Scuola di Magia',
+        title: `${sch.it}${c.spec ? ' · ' + c.spec : ''}`,
+        desc: schDesc[c.school] || '',
+      });
+    }
+
+    // 4. Origine (Background)
+    if (c.background && window.WW_REF?.backgrounds) {
+      const bg = window.WW_REF.backgrounds.find(b => b.name === c.background);
+      if (bg) {
+        list.push({
+          cat: `Origine · ${bg.name}`,
+          title: bg.feature || 'Privilegio di Origine',
+          desc: bg.featureDesc || (bg.skills ? `Abilità: ${bg.skills}` : ''),
+        });
+      }
+    }
+    return list;
+  }
+
+  function availableMetamagic(c) {
+    const d = derive(c);
+    const chosen = new Set(c.metamagic || []);
+    const autoBonus = METAMAGIC.filter(m => m[2] && m[2] === c.style && d.lvl >= (m[3] || 1));
+    const selectable = METAMAGIC.filter(m => !m[2]);
+    const active = [
+      ...selectable.filter(m => chosen.has(m[0])),
+      ...autoBonus,
+    ];
+    return { maxChoices: d.row.meta || 0, selectable, autoBonus, active };
+  }
 
   // ---------------------------------------------------------- utilità
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
@@ -248,6 +353,18 @@
     desc: 'Pesante mantello invernale richiesto per la frequenza ad Hogwarts. Protegge dal freddo e nasconde parzialmente i movimenti nei duelli (CA 11 + mod. DES, max 2), ma il peso e l\'ingombro impongono Svantaggio alle prove di Destrezza (Furtività).',
   });
 
+  const STUDENT_PACK = () => ({
+    id: uid(),
+    name: 'Pacchetto Studente Standard',
+    cat: 'Equipaggiamento',
+    qty: 1,
+    w: 13.4,
+    equipped: false,
+    img: 'assets/gear/pacchetto_studente_standard.png',
+    note: '13,4 lb · Borsa (2), 3 abiti (9), cappello (1), 2 pergamene (1), 3 piume (0), 2 inchiostri (0,4)',
+    desc: 'Dotazione standard richiesta per gli studenti di Hogwarts: borsa scolastica (2 lb), 3 completi da lavoro neri (9 lb), cappello a punta nero (1 lb), 2 rotoli di pergamena da 3 m (1 lb), 3 piume (0 lb) e 2 boccette d\'inchiostro nero (0,4 lb). Peso totale: 13,4 lb.',
+  });
+
   function newCharacter(name, playerName, house) {
     return {
       v: 7, id: uid(), name: name || '', player: playerName || '', house: house || '', style: 'willpower', school: '', spec: '',
@@ -256,12 +373,12 @@
       saveExtra: {}, skills: {}, acOverride: '', speed: 9, initMisc: 0,
       hp: { max: 10, cur: 10, temp: 0 }, hdUsed: 0, death: { s: 0, f: 0 },
       inspiration: false, corruption: 0, conditions: [], exhaustion: 0,
-      slotsUsed: {}, spUsed: 0, sigUsed: {},
+      slotsUsed: {}, spUsed: 0, sigUsed: {}, metamagic: [],
       wand: { wood: '', core: '', length: '', flex: '' }, patronus: '', pet: '',
       bio: { height: '', weight: '', eyes: '', skin: '', hair: '', appearance: '', personality: '', ideals: '', bonds: '', flaws: '', backstory: '' },
-      features: '', notes: '', feats: '',
+      features: '', notes: '', feats: '', talents: [],
       spells: { known: [...FREE_SPELLS], fav: [] },
-      inventory: [DEFAULT_CLOAK(house)], frogCards: [], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
+      inventory: [DEFAULT_CLOAK(house), STUDENT_PACK()], frogCards: [], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
       updated: 0,
     };
   }
@@ -402,7 +519,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v15';
+  const KEY = 'ww.v16';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -453,7 +570,7 @@
       try {
         const raw = localStorage.getItem(CLOUD_KEY);
         if (raw) return JSON.parse(raw);
-        for (const oldK of ['ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+        for (const oldK of ['ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
           const old = JSON.parse(localStorage.getItem(oldK) || 'null');
           if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
             localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
@@ -507,7 +624,10 @@
         ch.acOverride = '';
         ch.speed = 9;
         ch.skills = { sleight: 1, investigation: 1, medicine: 1, potions: 1 };
-        ch.feats = 'Lanciare Incantesimi Rituali (Intelletto Lv.1)\nLealtà Incrollabile (Tassorosso): Vantaggio ai TS contro qualsiasi effetto che ti costringerebbe ad attaccare o agire contro un alleato.\nSo preparare l\'Unguento di Erba Stella (Star Grass Salve)';
+        ch.talents = [
+          { name: 'Preparazione Unguento di Erba Stella', source: 'Campagna', desc: 'Sai preparare l\'Unguento di Erba Stella (Star Grass Salve) seguendo le regole di Pozioni.' },
+        ];
+        ch.feats = '';
         ch.notes = 'Figurine delle Cioccorane (Carte Maghi): #51, #88, #90';
         ch.frogCards = [51, 88, 90];
         ch.spells = {
@@ -520,11 +640,11 @@
         };
         ch.inventory = [
           DEFAULT_CLOAK(r.house),
+          STUDENT_PACK(),
           { id: uid(), name: 'Essenza di Purvincolo', cat: 'Pozione', qty: 4, w: 0.5, equipped: false, note: 'Cura 4d4+4 PF' },
           { id: uid(), name: 'Pozione Fungiface', cat: 'Pozione', qty: 3, w: 0.5, equipped: false, note: 'Pozione' },
           { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 3, w: 0, equipped: false, note: 'Numeri: 51, 88, 90' },
           { id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0, equipped: true, img: r.wand?.img || '', note: r.wand ? [r.wand.wood, r.wand.core].join(' · ') : '' },
-          { id: uid(), name: 'Zaino scolastico', cat: 'Equipaggiamento', qty: 1, w: 2, equipped: false, note: '' },
         ];
         ch.wallet = { g: 14, s: 16, k: 7, r: 0 };
       } else {
@@ -533,7 +653,7 @@
         }
       }
       if (r.id === 'p2') {
-        ch.updated = Date.parse('2026-12-16T00:30:00Z');
+        ch.updated = Date.parse('2026-12-16T00:35:00Z');
         ch.style = 'technique';
         ch.school = 'charms';
         ch.spec = 'Duellanti';
@@ -544,13 +664,11 @@
         ch.hp = { max: 20, cur: 20, temp: 0 };
         ch.speed = 9;
         ch.skills = { sleight: 1, stealth: 1, insight: 1, perception: 1 };
-        ch.feats = [
-          'Magia Senza Bacchetta (Talento Innato): puoi lanciare senza bacchetta né componente somatica Accio, Alohomora, Colovaria, Illegibilus, Incendio Glacia, Pereo e Wingardium Leviosa (senza poter alzare il livello dello slot).',
-          'Tratti di Tassorosso: Lealtà Incrollabile (vantaggio ai TS contro effetti che ti costringano ad attaccare/agire contro un alleato); Visite alle Cucine (educato con elfi domestici ed esseri magici, accesso facile a spuntini).',
-          'Combinaguai: Pensatore Creativo (alibi inventati semi-plausibili, trovi scorciatoie e condividi segreti tra ribelli).',
-          'Incantesimi · Duellante (Lv.1): Colpo Mirato (puoi mirare a oggetti specifici o parti del corpo e limitare lì gli effetti dell\'incantesimo).',
-          'Tecnica (Lv.2–3): Fonte della Magia (4 Punti Stregoneria); Deviazione degli Incantesimi (Reazione: spendi PS pari a 2 × liv. incantesimo per superare automaticamente il TS o annullare l\'effetto e reindirizzarlo a una creatura entro 3 m); Metamagia: Incantesimo Gemello, Incantesimo Rapido.',
-        ].join('\n');
+        ch.metamagic = ['Incantesimo Gemello', 'Incantesimo Rapido'];
+        ch.talents = [
+          { name: 'Magia Senza Bacchetta', source: 'Talento Innato (Manuale)', desc: 'Puoi lanciare senza bacchetta né componente somatica: Accio, Alohomora, Colovaria, Illegibilus, Incendio Glacia, Pereo e Wingardium Leviosa (senza alzare lo slot).' },
+        ];
+        ch.feats = '';
         ch.spells = {
           known: [
             'Politio',
@@ -562,10 +680,6 @@
         };
         ch.wallet = { g: 0, s: 15, k: 0, r: 0 };
         ch.inventory.push(
-          {
-            id: uid(), name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', qty: 1, w: 2, equipped: false,
-            note: 'Borsa scolastica, 3 abiti da lavoro neri, cappello a punta, 2 pergamene da 3 m, 3 piume, 2 boccette d\'inchiostro nero.',
-          },
           {
             id: uid(), name: 'Deluminatore (Spegnino)', cat: 'Oggetto Magico', qty: 1, w: 0.5, equipped: true,
             img: 'assets/gear/deluminatore.png',
@@ -638,12 +752,10 @@
         ch.hp = { max: 21, cur: 21, temp: 0 };
         ch.speed = 9;
         ch.skills = { investigation: 1, creatures: 1, perception: 1, persuasion: 2 };
-        ch.feats = [
-          'Astuzia del Goblin (Talento Innato): taglia Piccola; vantaggio ai TS su Intelligenza, Saggezza e Carisma contro la magia; parli anche il Goblinese.',
-          'Tratti di Serpeverde: maestria in Persuasione (doppio bonus di competenza).',
-          'Divinazione · Veggente: Indovino / Percepire il pericolo.',
-          'Lanciare Incantesimi Rituali (Intelletto Lv.1).',
-        ].join('\n');
+        ch.talents = [
+          { name: 'Astuzia del Goblin', source: 'Talento Innato (Manuale)', desc: 'Taglia Piccola; hai vantaggio ai tiri salvezza su Intelligenza, Saggezza e Carisma contro la magia; parli, leggi e scrivi il Goblinese.' },
+        ];
+        ch.feats = '';
         ch.bio = {
           height: '1,20 m',
           weight: '35 kg',
@@ -685,7 +797,7 @@
   }
 
   window.WW = {
-    ABILITIES, SKILLS, SLOTS, STYLES, SCHOOLS, HOUSE_STYLE, HOUSE_COLORS, CONDITIONS, CORRUPTION, SCHOOL_IT, CATALOG, ACTIONS, METAMAGIC,
-    FREE_SPELLS, ROSTER, potionImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
+    ABILITIES, SKILLS, SLOTS, STYLES, SCHOOLS, HOUSE_STYLE, HOUSE_COLORS, CONDITIONS, CORRUPTION, SCHOOL_IT, CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS,
+    FREE_SPELLS, ROSTER, potionImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
   };
 })();

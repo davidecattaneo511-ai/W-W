@@ -7,8 +7,8 @@
 
   const {
     ABILITIES, SKILLS, STYLES, SCHOOLS, HOUSE_STYLE, CONDITIONS, SCHOOL_IT,
-    CATALOG, ACTIONS, METAMAGIC, FREE_SPELLS, esc, fmt, clamp, derive, spellEligibility, uid,
-    walletKnuts, knutsToWallet, fmtMoney,
+    CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS, FREE_SPELLS, esc, fmt, clamp, derive, spellEligibility,
+    getManualFeatures, availableMetamagic, uid, walletKnuts, knutsToWallet, fmtMoney,
   } = window.WW;
   const { toast, openModal, closeModal, rollCheck, openDiceModal, spellDetailModal } = window.UI;
   const I = window.ICONS;
@@ -37,6 +37,9 @@
     const hs = HOUSE_STYLE[c.house];
     const sch = SCHOOLS.find(s => s.id === c.school);
     const hpPct = d.lvl ? clamp(Math.round(((c.hp.cur || 0) / Math.max(1, c.hp.max || 1)) * 100), 0, 100) : 0;
+    const manualFeats = getManualFeatures(c);
+    const talents = c.talents || [];
+    const metaInfo = availableMetamagic(c);
     const showLevelUp = !!(app.state.gm?.levelUpActive && !c.levelUpDone);
     const avgHpGain = Math.max(1, (d.st.hd / 2 + 1) + d.m.con);
     const isAsiLvl = /Aumento Caratteristica/i.test(d.row.feat || '');
@@ -326,15 +329,41 @@
         </label>
       </section>
 
-      <!-- PRIVILEGI & NOTE -->
+      <!-- PRIVILEGI, TALENTI & NOTE -->
       <section class="card">
         <h2>Privilegi, Talenti &amp; Note</h2>
-        <div class="small muted" style="margin-bottom:6px">
+        <div class="small muted" style="margin-bottom:8px">
           <b>${esc(d.st.it)} Lv.${d.lvl}:</b> ${esc(d.st.acNote)} · Conosciuti: ${d.row.cantrips} trucchetti, ${d.row.known} incantesimi${d.spMax ? ` · ${d.spMax} Punti Stregoneria` : ''}.
         </div>
-        <label class="f">Privilegi &amp; Talenti
-          <textarea id="charFeats" placeholder="Tratti di Casata, Scuola di Magia, Talenti...">${esc(c.feats || '')}</textarea>
-        </label>
+
+        <div class="divider">Privilegi dal Manuale</div>
+        ${manualFeats.length ? manualFeats.map(f => `
+          <div class="item">
+            <div class="main">
+              <b>${esc(f.title)} <span class="chip sch-tag" style="font-size:.64rem;padding:1px 6px">${esc(f.cat)}</span></b>
+              <div class="small muted">${esc(f.desc)}</div>
+            </div>
+          </div>`).join('')
+          : '<div class="small muted" style="margin-bottom:8px">Imposta Casata, Stile o Scuola per vedere i privilegi.</div>'}
+
+        <div class="divider">Talenti
+          <button class="btn sm ghost" id="addTalentBtn" style="float:right;margin-top:-4px">+ Talento</button>
+        </div>
+        ${talents.length ? talents.map((t, idx) => `
+          <div class="item">
+            <div class="main">
+              <b>${esc(t.name)}${t.source ? ` <span class="chip sch-tag" style="font-size:.64rem;padding:1px 6px">${esc(t.source)}</span>` : ''}</b>
+              <div class="small muted">${esc(t.desc)}</div>
+            </div>
+            <button class="btn sm ghost" data-rm-talent="${idx}" aria-label="Rimuovi talento">×</button>
+          </div>`).join('')
+          : '<div class="small muted" style="margin-bottom:8px">Nessun talento registrato.</div>'}
+        ${c.feats ? `
+          <label class="f" style="margin-top:8px">Altri Talenti / Note extra
+            <textarea id="charFeats" placeholder="Eventuali note extra su privilegi...">${esc(c.feats || '')}</textarea>
+          </label>` : ''}
+
+        <div class="divider">Appunti di Campagna</div>
         <label class="f">Appunti di campagna
           <textarea id="charNotes" placeholder="Indizi, PNG, obiettivi della sessione...">${esc(c.notes || '')}</textarea>
         </label>
@@ -503,8 +532,52 @@
     bindBio('#bioFlaws', 'flaws');
     bindBio('#bioBackstory', 'backstory');
 
-    root.querySelector('#charFeats').onchange = (e) => { c.feats = e.target.value; app.save(false); };
+    const cfEl = root.querySelector('#charFeats');
+    if (cfEl) cfEl.onchange = (e) => { c.feats = e.target.value; app.save(false); };
     root.querySelector('#charNotes').onchange = (e) => { c.notes = e.target.value; app.save(false); };
+    root.querySelectorAll('[data-rm-talent]').forEach(b => b.onclick = () => {
+      c.talents = (c.talents || []).filter((_, i) => i !== +b.dataset.rmTalent);
+      app.save();
+    });
+    const atBtn = root.querySelector('#addTalentBtn');
+    if (atBtn) atBtn.onclick = () => {
+      openModal({
+        title: 'Aggiungi Talento',
+        body: `
+          <div class="small muted" style="margin-bottom:6px">Dal Manuale W&amp;W:</div>
+          <div style="max-height:210px;overflow:auto;margin-bottom:10px">
+            ${MANUAL_TALENTS.map(([nm, src, desc], i) => `
+              <div class="item">
+                <div class="main"><b>${esc(nm)}</b><div class="small muted">${esc(desc)}</div></div>
+                <button class="btn sm house" data-pick-tal="${i}">+</button>
+              </div>`).join('')}
+          </div>
+          <div class="divider">Oppure Talento Personalizzato</div>
+          <label class="f">Nome<input id="talNm" placeholder="es. Talento speciale"></label>
+          <label class="f">Descrizione<textarea id="talDesc" placeholder="Effetto..."></textarea></label>
+        `,
+        foot: '<button class="btn house block" id="talAddCustom">Aggiungi Personalizzato</button>',
+        onMount: (m) => {
+          m.querySelectorAll('[data-pick-tal]').forEach(b => b.onclick = () => {
+            const [nm, src, desc] = MANUAL_TALENTS[+b.dataset.pickTal];
+            c.talents = c.talents || [];
+            if (!c.talents.some(t => t.name === nm)) c.talents.push({ name: nm, source: src, desc });
+            closeModal();
+            toast(`Aggiunto talento ${nm}`);
+            app.save();
+          });
+          m.querySelector('#talAddCustom').onclick = () => {
+            const nm = m.querySelector('#talNm').value.trim();
+            const desc = m.querySelector('#talDesc').value.trim();
+            if (!nm) { toast('Inserisci il nome del talento.'); return; }
+            c.talents = c.talents || [];
+            c.talents.push({ name: nm, source: 'Campagna', desc });
+            closeModal();
+            app.save();
+          };
+        },
+      });
+    };
 
     if (showLevelUp) {
       root.querySelector('#lvlMinus').onclick = () => { c.level = clamp((+c.level || 1) - 1, 1, 20); app.save(); };
@@ -918,7 +991,7 @@
             <div class="row" style="gap:6px">
               <button class="btn sm ghost" id="spMinus">−1</button>
               <button class="btn sm ghost" id="spPlus">+1</button>
-              <button class="btn sm" id="metaBtn">Metamagia</button>
+              <button class="btn sm" id="metaBtn">${(() => { const mi = availableMetamagic(c); return mi.maxChoices > 0 ? `Metamagia (${(c.metamagic || []).length}/${mi.maxChoices})` : 'Metamagia (Lv.3)'; })()}</button>
             </div>
           </div>
         </section>` : ''}
@@ -965,10 +1038,61 @@
     if (spP) spP.onclick = () => { c.spUsed = Math.max(0, (c.spUsed || 0) - 1); app.save(); };
     const mb = root.querySelector('#metaBtn');
     if (mb) mb.onclick = () => {
+      const mi = availableMetamagic(c);
+      if (mi.maxChoices === 0 && !mi.autoBonus.length) {
+        toast(`La Metamagia si sblocca al 3° livello (${d.st.it}).`);
+        return;
+      }
+      const chosen = new Set(c.metamagic || []);
+      const renderMetaBody = (m) => {
+        const curChosen = new Set(c.metamagic || []);
+        const curMi = availableMetamagic(c);
+        m.querySelector('.modal-body').innerHTML = `
+          <div class="small muted" style="margin-bottom:8px">
+            <b>${esc(d.st.it)} Lv.${d.lvl}:</b> puoi conoscere fino a <b>${curMi.maxChoices}</b> opzioni di Metamagia${curMi.autoBonus.length ? ` (+ ${curMi.autoBonus.length} gratuite di Stile)` : ''}.
+          </div>
+          ${curMi.active.length ? `
+            <div class="divider">Le tue Metamagie attive</div>
+            ${curMi.active.map(([n, desc]) => `
+              <div class="item">
+                <div class="main"><b>${esc(n)}</b><div class="small muted">${esc(desc)}</div></div>
+              </div>`).join('')}
+          ` : '<div class="small muted" style="margin-bottom:8px">Non hai ancora scelto nessuna Metamagia.</div>'}
+          <div class="divider">Scegli le tue Metamagie (${curChosen.size}/${curMi.maxChoices})</div>
+          ${curMi.selectable.map(([n, desc], idx) => {
+            const on = curChosen.has(n);
+            return `
+              <label class="item" style="cursor:pointer">
+                <input type="checkbox" data-meta-pick="${idx}" ${on ? 'checked' : ''} style="margin-right:8px">
+                <div class="main"><b>${esc(n)}</b><div class="small muted">${esc(desc)}</div></div>
+              </label>`;
+          }).join('')}
+        `;
+        m.querySelectorAll('[data-meta-pick]').forEach(chk => chk.onchange = () => {
+          const [nm] = mi.selectable[+chk.dataset.metaPick];
+          c.metamagic = c.metamagic || [];
+          if (chk.checked) {
+            if (c.metamagic.length >= mi.maxChoices) {
+              chk.checked = false;
+              toast(`Puoi scegliere al massimo ${mi.maxChoices} Metamagie a questo livello.`);
+              return;
+            }
+            if (!c.metamagic.includes(nm)) c.metamagic.push(nm);
+          } else {
+            c.metamagic = c.metamagic.filter(x => x !== nm);
+          }
+          app.save(false);
+          renderMetaBody(m);
+        });
+      };
       openModal({
-        title: 'Metamagia & Lancio Flessibile',
-        body: METAMAGIC.map(([n, desc]) => `<div class="item"><div class="main"><b>${esc(n)}</b><div class="small muted">${esc(desc)}</div></div></div>`).join(''),
+        title: 'Metamagia Disponibile',
+        body: '',
+        onMount: renderMetaBody,
+        foot: '<button class="btn house block" id="metaDoneBtn">Chiudi</button>',
       });
+      const md = document.querySelector('#metaDoneBtn');
+      if (md) md.onclick = () => { closeModal(); app.render(); };
     };
 
     root.querySelectorAll('[data-open-sp]').forEach(el => el.onclick = () => {
