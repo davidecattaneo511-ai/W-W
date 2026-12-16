@@ -525,3 +525,135 @@ body.no-tabs #diceFab { display: none; }
 .divider::before, .divider::after { content: '—'; margin: 0 8px; opacity: .6; }
 .init-row.active { outline: 2px solid var(--gold); border-radius: 4px; background: rgba(201,162,75,.15); }
 .tag-cond { background: #4a1f3a; color: #f5c9e4; border-color: #7b2b5e; }
+
+
+/* =========================================================
+   Sezione Riassunti / Cronache della Campagna
+   ========================================================= */
+.seg.seg-wrap { flex-wrap: wrap; }
+.seg.seg-wrap button { flex: 1 1 30%; }
+.pcard.chron-hall-card {
+  min-height: 78px;
+  --pc: linear-gradient(120deg, #1b2838, #2d3e2f);
+}
+.chron-banner { text-align: center; padding: 16px 14px; }
+.chron-eyebrow {
+  font-family: var(--font-title);
+  font-size: .7rem;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+.chron-main-title {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  justify-content: center;
+  font-family: var(--font-deco);
+  font-size: 1.25rem;
+  color: var(--gold-2);
+}
+.chron-vol { margin-top: 14px; border-left: 3px solid var(--gold); }
+.chron-vol-title {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  font-size: 1.05rem;
+  color: var(--gold-2);
+}
+.chron-tools { display: flex; flex-direction: column; }
+.chron-card { padding: 0; overflow: hidden; }
+.chron-head {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 13px 14px 10px;
+  cursor: pointer;
+  position: relative;
+  color: var(--ink);
+}
+.chron-date {
+  font-family: var(--font-title);
+  font-size: .72rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--gold-dark);
+  padding-right: 54px;
+}
+.chron-title {
+  font-family: var(--font-title);
+  font-size: 1.02rem;
+  color: var(--ink);
+  margin: 3px 0 2px;
+  line-height: 1.25;
+}
+.chron-place {
+  font-size: .82rem;
+  font-style: italic;
+  color: var(--ink-soft);
+}
+.chron-chev {
+  position: absolute;
+  top: 13px;
+  right: 12px;
+  font-family: var(--font-title);
+  font-size: .68rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border: 1px solid rgba(110,80,30,.45);
+  border-radius: 3px;
+  color: var(--gold-dark);
+  background: rgba(201,162,75,.12);
+}
+.chron-preview {
+  padding: 0 14px 12px;
+  font-size: .88rem;
+  color: var(--ink-soft);
+  line-height: 1.45;
+}
+.chron-body {
+  padding: 4px 15px 15px;
+  border-top: 1px solid rgba(110,80,30,.24);
+  font-family: var(--font-body);
+  font-size: .98rem;
+  line-height: 1.62;
+  color: var(--ink);
+}
+.chron-body p { margin: 10px 0; text-align: justify; }
+.chron-body p.chron-lead::first-letter {
+  font-family: var(--font-deco);
+  float: left;
+  font-size: 2.35rem;
+  line-height: .88;
+  padding: 4px 11px 2px 0;
+  color: var(--gold-dark);
+}
+.chron-chars {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(110,80,30,.3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.chron-chars-lbl {
+  font-family: var(--font-title);
+  font-size: .7rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--gold-dark);
+  margin-right: 4px;
+}
+.chron-tag {
+  font-size: .76rem;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(110,80,30,.12);
+  border: 1px solid rgba(110,80,30,.28);
+  color: var(--ink);
+}

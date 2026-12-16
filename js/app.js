@@ -314,6 +314,20 @@
       const bar = document.getElementById('tabbar');
 
       if (!this.state.current) {
+        if (this.hallView === 'summaries') {
+          top.innerHTML = `
+            <div class="crest">${I.rules()}</div>
+            <div class="title">
+              <b>Riassunti della Campagna</b>
+              <span>Cronache · Anno I &amp; Anno II</span>
+            </div>
+            <button class="iconbtn" id="backHallBtn" title="Torna alla Sala Grande">${I.users()}</button>
+          `;
+          top.querySelector('#backHallBtn').onclick = () => { this.hallView = null; this.render(); };
+          bar.innerHTML = '';
+          window.ViewsRef.renderSummaries(view, this);
+          return;
+        }
         top.innerHTML = `
           <div class="crest">${I.wand()}</div>
           <div class="title">
@@ -393,6 +407,14 @@
             ${this.state.gm.pin ? `<span class="lock">${I.lock()}</span>` : ''}
           </div>
 
+          <div class="pcard gm chron-hall-card" id="openSummariesHall">
+            <div class="av">${I.rules()}</div>
+            <div>
+              <b>Riassunti della Campagna</b>
+              <span>Cronache complete in formato racconto · Anno I e Anno II</span>
+            </div>
+          </div>
+
           ${players.map(p => {
             const c = p.char;
             const hs = HOUSE_STYLE[c.house];
@@ -421,6 +443,8 @@
       `;
 
       root.querySelectorAll('[data-open]').forEach(el => el.onclick = () => this.openProfile(el.dataset.open));
+      const sumCard = root.querySelector('#openSummariesHall');
+      if (sumCard) sumCard.onclick = () => { this.hallView = 'summaries'; window.scrollTo({ top: 0, behavior: 'instant' }); this.render(); };
     },
 
     openSettingsModal() {

@@ -11,6 +11,9 @@
     tab: 'rules',
     chapterId: 'intro',
     q: '',
+    sumYear: 'all',
+    sumQ: '',
+    sumOpen: { 'y2-c12': true },
   };
 
   function fmtRich(s) {
@@ -30,23 +33,28 @@
     const q = refState.q.trim().toLowerCase();
 
     root.innerHTML = `
-      <div class="seg">
+      <div class="seg seg-wrap">
         <button class="${refState.tab === 'rules' ? 'on' : ''}" data-rt="rules">Manuale</button>
+        <button class="${refState.tab === 'summaries' ? 'on' : ''}" data-rt="summaries">Riassunti</button>
         <button class="${refState.tab === 'spells' ? 'on' : ''}" data-rt="spells">Incantesimi</button>
         <button class="${refState.tab === 'potions' ? 'on' : ''}" data-rt="potions">Pozioni</button>
         <button class="${refState.tab === 'houses' ? 'on' : ''}" data-rt="houses">Casate</button>
         <button class="${refState.tab === 'bg' ? 'on' : ''}" data-rt="bg">Origini</button>
       </div>
 
-      <div class="searchbar">
-        <input id="refSearch" type="search" placeholder="Cerca nelle regole, pozioni, casate..." value="${esc(refState.q)}">
-      </div>
+      ${refState.tab === 'summaries' ? '' : `
+        <div class="searchbar">
+          <input id="refSearch" type="search" placeholder="Cerca nelle regole, pozioni, casate..." value="${esc(refState.q)}">
+        </div>
+      `}
       <div id="refBody"></div>
     `;
 
     const body = root.querySelector('#refBody');
 
-    if (refState.tab === 'rules') {
+    if (refState.tab === 'summaries') {
+      renderSummariesBody(body, app);
+    } else if (refState.tab === 'rules') {
       if (q.length >= 2) {
         const hits = [];
         chapters.forEach(ch => {
@@ -161,14 +169,124 @@
 
     root.querySelectorAll('[data-rt]').forEach(b => b.onclick = () => { refState.tab = b.dataset.rt; app.render(); });
     const inp = root.querySelector('#refSearch');
-    inp.oninput = () => {
-      refState.q = inp.value;
-      const pos = inp.selectionStart;
-      app.render();
-      const inp2 = document.querySelector('#refSearch');
-      if (inp2) { inp2.focus(); inp2.setSelectionRange(pos, pos); }
-    };
+    if (inp) {
+      inp.oninput = () => {
+        refState.q = inp.value;
+        const pos = inp.selectionStart;
+        app.render();
+        const inp2 = document.querySelector('#refSearch');
+        if (inp2) { inp2.focus(); inp2.setSelectionRange(pos, pos); }
+      };
+    }
   }
 
-  window.ViewsRef = { renderRules };
+  function renderSummariesBody(container, app) {
+    const books = window.WW_SUMMARIES || [];
+    const q = refState.sumQ.trim().toLowerCase();
+    const yr = refState.sumYear;
+
+    const filteredBooks = books
+      .filter(b => yr === 'all' || String(b.year) === String(yr))
+      .map(b => {
+        const chs = b.chapters.filter(c => {
+          if (!q) return true;
+          const hay = [c.date, c.title, c.place, ...(c.characters || []), ...(c.paragraphs || [])].join(' ').toLowerCase();
+          return hay.includes(q);
+        });
+        return { ...b, chapters: chs };
+      })
+      .filter(b => b.chapters.length > 0);
+
+    const totalCh = filteredBooks.reduce((s, b) => s + b.chapters.length, 0);
+    const allOpen = totalCh > 0 && filteredBooks.every(b => b.chapters.every(c => refState.sumOpen[c.id]));
+
+    container.innerHTML = `
+      <section class="card dark chron-banner">
+        <div class="chron-eyebrow">Archivio della Campagna</div>
+        <h2 class="chron-main-title">Cronache del Party</h2>
+        <p class="small muted" style="margin:4px 0 0">Racconto cronologico degli eventi dal primo giorno ad Hogwarts fino alle nebbie di Fortloch.</p>
+      </section>
+
+      <div class="seg" style="margin-bottom:8px">
+        <button class="${yr === 'all' ? 'on' : ''}" data-syr="all">Tutti</button>
+        <button class="${yr === '1' ? 'on' : ''}" data-syr="1">Anno I</button>
+        <button class="${yr === '2' ? 'on' : ''}" data-syr="2">Anno II</button>
+      </div>
+
+      <div class="searchbar chron-tools">
+        <input id="sumSearch" type="search" placeholder="Cerca data, luogo, personaggio o evento..." value="${esc(refState.sumQ)}">
+        <button class="btn ghost sm" id="sumToggleAll" style="margin-top:6px">${allOpen ? 'Comprimi tutti i capitoli' : 'Espandi tutti i capitoli'} (${totalCh})</button>
+      </div>
+
+      ${filteredBooks.map(book => `
+        <section class="card dark chron-vol">
+          <div class="chron-eyebrow">${esc(book.roman)} · ${esc(book.period)}</div>
+          <h2 class="chron-vol-title">${esc(book.title)}</h2>
+          <p class="small" style="margin:6px 0 0;opacity:.9">${esc(book.intro)}</p>
+        </section>
+
+        ${book.chapters.map((ch, idx) => {
+          const isOpen = !!q || !!refState.sumOpen[ch.id];
+          return `
+            <article class="card chron-card ${isOpen ? 'open' : ''}">
+              <button class="chron-head" data-sum-ch="${esc(ch.id)}" aria-expanded="${isOpen ? 'true' : 'false'}">
+                <div class="chron-date">${highlight(ch.date, refState.sumQ)}</div>
+                <h3 class="chron-title">${highlight(ch.title, refState.sumQ)}</h3>
+                <div class="chron-place">${highlight(ch.place, refState.sumQ)}</div>
+                <span class="chron-chev">${isOpen ? 'Chiudi' : 'Leggi'}</span>
+              </button>
+              ${isOpen ? `
+                <div class="chron-body">
+                  ${(ch.paragraphs || []).map((p, pi) => `<p class="${pi === 0 ? 'chron-lead' : ''}">${highlight(p, refState.sumQ)}</p>`).join('')}
+                  ${ch.characters && ch.characters.length ? `
+                    <div class="chron-chars">
+                      <span class="chron-chars-lbl">Protagonisti e PNG:</span>
+                      ${ch.characters.map(n => `<span class="chron-tag">${highlight(n, refState.sumQ)}</span>`).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : `
+                <div class="chron-preview">${esc((ch.paragraphs[0] || '').slice(0, 155))}...</div>
+              `}
+            </article>
+          `;
+        }).join('')}
+      `).join('') || '<section class="card empty">Nessun capitolo trovato per la ricerca inserita.</section>'}
+    `;
+
+    container.querySelectorAll('[data-syr]').forEach(b => b.onclick = () => {
+      refState.sumYear = b.dataset.syr;
+      app.render();
+    });
+    container.querySelectorAll('[data-sum-ch]').forEach(b => b.onclick = () => {
+      const id = b.dataset.sumCh;
+      refState.sumOpen[id] = !refState.sumOpen[id];
+      app.render();
+    });
+    const tog = container.querySelector('#sumToggleAll');
+    if (tog) {
+      tog.onclick = () => {
+        const next = !allOpen;
+        filteredBooks.forEach(b => b.chapters.forEach(c => { refState.sumOpen[c.id] = next; }));
+        app.render();
+      };
+    }
+    const sinp = container.querySelector('#sumSearch');
+    if (sinp) {
+      sinp.oninput = () => {
+        refState.sumQ = sinp.value;
+        const pos = sinp.selectionStart;
+        app.render();
+        const sinp2 = document.querySelector('#sumSearch');
+        if (sinp2) { sinp2.focus(); sinp2.setSelectionRange(pos, pos); }
+      };
+    }
+  }
+
+  function renderSummaries(root, app) {
+    root.innerHTML = `<div id="sumRoot"></div>`;
+    renderSummariesBody(root.querySelector('#sumRoot'), app);
+  }
+
+  window.ViewsRef = { renderRules, renderSummaries };
 })();
