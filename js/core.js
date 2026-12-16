@@ -149,12 +149,12 @@
 
   const CATALOG = [
     { name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', w: 13.4, img: 'assets/gear/pacchetto_studente_standard.png', note: '13,4 lb · Borsa, 3 abiti, cappello, 2 pergamene, 3 piume, 2 inchiostri' },
-    { name: 'Bacchetta', cat: 'Equipaggiamento', w: 0 },
+    { name: 'Bacchetta', cat: 'Equipaggiamento', w: 0.2 },
     { name: 'Zaino scolastico', cat: 'Equipaggiamento', w: 2 },
     { name: 'Veste da lavoro (nera)', cat: 'Vestiario', w: 3, qty: 3 },
     { name: 'Cappello a punta (nero)', cat: 'Vestiario', w: 1 },
     { name: 'Rotolo di pergamena (3 m)', cat: 'Cancelleria', w: 0.5 },
-    { name: 'Piuma', cat: 'Cancelleria', w: 0 },
+    { name: 'Piuma', cat: 'Cancelleria', w: 0.05 },
     { name: 'Boccetta di inchiostro', cat: 'Cancelleria', w: 0.2 },
     { name: 'Mantello invernale', cat: 'Mantello', w: 20, note: 'CA 11 + DES (max 2), svantaggio Furtività · 9 g' },
     { name: 'Mantello di seta', cat: 'Mantello', w: 12, note: 'CA 11 + DES · 25 g' },
@@ -444,7 +444,7 @@
       st, lvl, pb, m, castMod, saves, skills, ac, slots, row, equipped, equipMods, stealthMode, hasBag, bagWeight,
       dc: 8 + pb + castMod, atk: pb + castMod,
       init: m.dex + (+c.initMisc || 0), passive: 10 + skills.perception.val,
-      spMax: row.sp, weight, carry: hasBag ? 500 : (c.abilities.str || 10) * 7.5, corr,
+      spMax: row.sp, weight, carry: (c.abilities.str || 10) * 15, corr,
     };
   }
 
@@ -536,7 +536,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v19';
+  const KEY = 'ww.v20';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -587,7 +587,7 @@
       try {
         const raw = localStorage.getItem(CLOUD_KEY);
         if (raw) return JSON.parse(raw);
-        for (const oldK of ['ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+        for (const oldK of ['ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
           const old = JSON.parse(localStorage.getItem(oldK) || 'null');
           if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
             localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
@@ -660,13 +660,13 @@
           STUDENT_PACK(),
           { id: uid(), name: 'Essenza di Purvincolo', cat: 'Pozione', qty: 4, w: 0.5, equipped: false, note: 'Cura 4d4+4 PF' },
           { id: uid(), name: 'Pozione Fungiface', cat: 'Pozione', qty: 3, w: 0.5, equipped: false, note: 'Pozione' },
-          { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 3, w: 0, equipped: false, note: 'Numeri: 51, 88, 90' },
-          { id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0, equipped: true, img: r.wand?.img || '', note: r.wand ? [r.wand.wood, r.wand.core].join(' · ') : '' },
+          { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 3, w: 0.05, equipped: false, note: 'Numeri: 51, 88, 90' },
+          { id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0.2, equipped: true, img: r.wand?.img || '', note: r.wand ? [r.wand.wood, r.wand.core].join(' · ') : '' },
         ];
         ch.wallet = { g: 14, s: 16, k: 7, r: 0 };
       } else {
         if (r.wand) {
-          ch.inventory.push({ id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0, equipped: true, img: r.wand.img, note: [r.wand.wood, r.wand.core].join(' · ') });
+          ch.inventory.push({ id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0.2, equipped: true, img: r.wand.img, note: [r.wand.wood, r.wand.core].join(' · ') });
         }
       }
       if (r.id === 'p2') {
@@ -700,7 +700,7 @@
         ch.wallet = { g: 0, s: 15, k: 0, r: 0 };
         ch.inventory.push(
           {
-            id: uid(), name: 'Deluminatore (Spegnino)', cat: 'Oggetto Magico', qty: 1, w: 0.5, equipped: true,
+            id: uid(), name: 'Deluminatore (Spegnino)', cat: 'Oggetto Magico', qty: 1, w: 0.3, equipped: true,
             img: 'assets/gear/deluminatore.png',
             isDeluminator: true,
             flames: [
@@ -722,31 +722,31 @@
             desc: 'Valigia incantata con Incantesimo Estensivo Indetectabile (equivalente alla Borsa Conservante 5e). Pesa sempre 15 lb (circa 7 kg) indipendentemente dal contenuto e può contenere fino a 500 lb (225 kg) di oggetti in uno spazio extradimensionale. Estrarre un oggetto richiede 1 azione; capovolgerla con 1 azione fa uscire tutto il contenuto. Una creatura vivente all\'interno ha aria per 10 minuti.',
           },
           {
-            id: uid(), name: 'Liuto di Beda il Bardo', cat: 'Vessillo dell\'Anima', qty: 1, w: 3, equipped: false,
+            id: uid(), name: 'Liuto di Beda il Bardo', cat: 'Vessillo dell\'Anima', qty: 1, w: 2, equipped: false,
             container: 'Valigia Espandibile', img: 'assets/gear/liuto.png',
             note: 'Ricongiunge anime ai corpi o le imprigiona (1/riposo lungo)',
             desc: 'Antico liuto probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione (1 volta per riposo lungo), scegli uno spirito o un\'anima separata dal corpo entro 9 metri:\n• Ricongiungimento: se consenziente o indebolita, l\'anima viene guidata di nuovo nel proprio corpo (ricongiunge la Cesura di Robert, stabilizza a 0 PF o termina possessioni/separazioni).\n• Prigionia: un\'entità spirituale ostile deve superare un TS su Carisma (CD 13 o tua CD Incantesimi) o restare sigillata nella cassa armonica per 1 ora.',
           },
           {
-            id: uid(), name: 'Violino di Beda il Bardo', cat: 'Vessillo dell\'Anima', qty: 1, w: 2, equipped: false,
+            id: uid(), name: 'Violino di Beda il Bardo', cat: 'Vessillo dell\'Anima', qty: 1, w: 1.5, equipped: false,
             container: 'Valigia Espandibile', img: 'assets/gear/violino.png',
             note: 'Ammalia persone e creature (TS SAG CD 13, 1/riposo lungo)',
             desc: 'Antico violino probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione puoi suonare una melodia incantata udibile entro 9 metri: fino a 3 creature o esseri a tua scelta devono superare un Tiro Salvezza su Saggezza (CD 13 o tua CD Incantesimi se superiore) o restare Affascinati per 1 minuto (ripetono il TS se subiscono danni o se attaccati dai tuoi alleati). Ricarica: riposo lungo.',
           },
           {
-            id: uid(), name: 'Strofilampada', cat: 'Oggetto Magico', qty: 10, w: 1, equipped: false,
+            id: uid(), name: 'Strofilampada', cat: 'Oggetto Magico', qty: 10, w: 1.5, equipped: false,
             container: 'Valigia Espandibile', img: 'assets/gear/strofilampada.png',
             note: 'Lampada orientale · Strofinata produce luce magica (6 m + 6 m)',
             desc: 'Vecchia lampada magica di provenienza orientale. Strofinandola con 1 azione si accende senza fuoco né olio, proiettando luce intensa per 6 metri e luce fioca per altri 6 metri per 1 ora (può essere spenta strofinandola di nuovo).',
           },
           {
-            id: uid(), name: 'Salinzucca', cat: 'Oggetto Magico', qty: 1, w: 3, equipped: false,
+            id: uid(), name: 'Salinzucca', cat: 'Oggetto Magico', qty: 1, w: 4, equipped: false,
             container: 'Valigia Espandibile', img: 'assets/gear/salinzucca.png',
             note: 'Dono di Brodie Peapag · Hinkypunk cosciente (richiede sale marino)',
             desc: 'Zucca di vetro donata da Brodie Peapag che racchiude un Hinkypunk dotato di coscienza. Versando una presa di sale marino al suo interno, l\'Hinkypunk si ridesta e può interagire, parlare e fare luce con la sua lanterna per 10 minuti prima di tornare a dormire.',
           },
           {
-            id: uid(), name: 'Folletto della Cornovaglia Impagliato', cat: 'Curiosità', qty: 1, w: 1, equipped: false,
+            id: uid(), name: 'Folletto della Cornovaglia Impagliato', cat: 'Curiosità', qty: 1, w: 1.5, equipped: false,
             container: 'Valigia Espandibile', img: 'assets/gear/folletto_cornovaglia_impagliato.png',
             note: 'Trofeo imbalsamato',
             desc: 'Un Folletto della Cornovaglia imbalsamato in posa minacciosa, conservato come curioso reperto o componente da studio.',
@@ -755,7 +755,7 @@
       }
       if (r.id === 'p4') {
         ch.inventory.push({
-          id: uid(), name: 'Anello Misterioso', cat: 'Anello', qty: 1, w: 0, equipped: true,
+          id: uid(), name: 'Anello Misterioso', cat: 'Anello', qty: 1, w: 0.05, equipped: true,
           img: 'assets/gear/anello_misterioso.png',
           note: 'Trovato nel Tunnel del Warlock · Proprietà ignote',
           desc: 'Antico anello recuperato nel Tunnel del Warlock. Le sue proprietà magiche e la sua origine sono ancora sconosciute.',
@@ -763,7 +763,7 @@
       }
       if (r.id === 'p5') {
         ch.inventory.push({
-          id: uid(), name: 'Profezia di Fortloch', cat: 'Documento / Profezia', qty: 1, w: 0, equipped: false,
+          id: uid(), name: 'Profezia di Fortloch', cat: 'Documento / Profezia', qty: 1, w: 0.1, equipped: false,
           img: 'assets/gear/profezia_fortloch.png',
           note: 'Decifrata nell\'ufficio di Newt Scamander',
           desc: 'Antica profezia decifrata da Cyrus risolvendo un rompicapo nell\'ufficio del reggente Newt Scamander:\n\n"Sulla via dei fuochi fatui l\'antico incanto sarà rivelato, e quando il figlio del lupo darà morte allora sorgerà una luna nuova per il mondo."',

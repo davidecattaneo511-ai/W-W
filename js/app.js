@@ -102,11 +102,31 @@
           if (existingProph) {
             existingProph.name = 'Profezia di Fortloch';
             existingProph.img = 'assets/gear/profezia_fortloch.png';
+            if (!existingProph.w) existingProph.w = 0.1;
           } else {
             const defProph = dpl?.char?.inventory?.find(i => /profezia di fortloch/i.test(i.name || ''));
             if (defProph) c.inventory.push({ ...defProph });
           }
         }
+        // Aggiorna pesi realistici per gli oggetti noti
+        const weightMap = [
+          [/^bacchetta$/i, 0.2],
+          [/carte dei maghi|cioccoran/i, 0.05],
+          [/deluminatore/i, 0.3],
+          [/^liuto di beda/i, 2],
+          [/^violino di beda/i, 1.5],
+          [/^strofilampada/i, 1.5],
+          [/^salinzucca/i, 4],
+          [/folletto della cornovaglia/i, 1.5],
+          [/anello misterioso/i, 0.05],
+          [/profezia di fortloch/i, 0.1],
+          [/^piuma$/i, 0.05],
+        ];
+        c.inventory.forEach(i => {
+          for (const [rx, w] of weightMap) {
+            if (rx.test(i.name || '')) { i.w = w; break; }
+          }
+        });
       });
     },
 

@@ -713,17 +713,30 @@
       `;
     };
 
+    const selfHasBag = (c.inventory || []).some(x => /valigia espandibile/i.test(x.name) && x.id !== it.id);
+    const isBagSelf = /valigia espandibile/i.test(it.name || '');
+    const qtyNum = +it.qty || 1;
+    const wNum = +it.w || 0;
+    const wTxt = wNum > 0
+      ? (qtyNum > 1 ? `${wNum} lb cad. (tot. ${(wNum * qtyNum).toFixed(2).replace(/\.?0+$/, '')} lb)` : `${wNum} lb`)
+      : 'Trascurabile';
+    const stateTxt = it.equipped ? 'Equipaggiato' : (it.container ? `Nella ${it.container}` : 'Nello zaino');
+
     const body = `
       ${imgSrc ? `<img class="pot-hero" src="${esc(imgSrc)}" alt="${esc(it.name)}">` : ''}
       <dl class="kv">
         <dt>Categoria</dt><dd>${esc(it.cat || 'Oggetto')}</dd>
-        <dt>Quantità</dt><dd>${it.qty || 1}</dd>
-        ${it.w ? `<dt>Peso</dt><dd>${it.w} lb</dd>` : ''}
+        <dt>Quantità</dt><dd>${qtyNum}</dd>
+        <dt>Peso</dt><dd>${esc(wTxt)}</dd>
         ${it.container ? `<dt>Contenitore</dt><dd>${esc(it.container)}</dd>` : ''}
-        <dt>Stato</dt><dd>${it.equipped ? 'Equipaggiato' : 'Nello zaino'}</dd>
+        <dt>Stato</dt><dd>${esc(stateTxt)}</dd>
       </dl>
       ${it.note ? `<p class="small" id="itemQuickNote"><b>Effetto rapido:</b> ${esc(it.note)}</p>` : ''}
       ${it.desc ? it.desc.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('') : ''}
+      ${selfHasBag && !isBagSelf ? `
+        <button class="btn ghost block sm" id="dtQuickBag" style="margin:8px 0">
+          ${it.container ? 'Estrai dalla Valigia Espandibile' : 'Riponi nella Valigia Espandibile'}
+        </button>` : ''}
       <div id="delumBox">${renderDelumSlots()}</div>
     `;
 
@@ -770,6 +783,30 @@
         };
         if (isDelum) bindDelum();
 
+        const quickBag = m.querySelector('#dtQuickBag');
+        if (quickBag) {
+          quickBag.onclick = () => {
+            if ((+it.qty || 1) > 1) {
+              closeModal();
+              openTradeModal(it, c, app, { preselectSelf: true });
+              return;
+            }
+            const nextCont = it.container ? '' : 'Valigia Espandibile';
+            if (nextCont) {
+              const curBagW = (c.inventory || []).reduce((t, x) => t + (x.container ? (+x.w || 0) * (+x.qty || 1) : 0), 0);
+              if (curBagW + (+it.w || 0) > 500) {
+                toast('La Valigia Espandibile supererebbe il limite di 500 lb!');
+                return;
+              }
+              it.equipped = false;
+            }
+            it.container = nextCont;
+            closeModal();
+            app.save();
+            toast(nextCont ? `${it.name} riposto nella Valigia Espandibile.` : `${it.name} estratto nello zaino.`);
+          };
+        }
+
         m.querySelector('#dtToggleEq').onclick = () => {
           it.equipped = !it.equipped;
           if (it.equipped) it.container = '';
@@ -788,39 +825,72 @@
     });
   }
 
-  function openTradeModal(it, c, app) {
+  function mergeOrPushItem(inv, itemCopy) {
+    const canStack = !itemCopy.isDeluminator && !/valigia espandibile|bacchetta/i.test(itemCopy.name || '');
+    if (canStack) {
+      const existing = inv.find(x =>
+        x.name === itemCopy.name &&
+        (x.container || '') === (itemCopy.container || '') &&
+        !x.equipped
+      );
+      if (existing) {
+        existing.qty = (+existing.qty || 1) + (+itemCopy.qty || 1);
+        return;
+      }
+    }
+    inv.push(itemCopy);
+  }
+
+  function openTradeModal(it, c, app, opts = {}) {
     const others = (app.state.players || []).filter(p => p.char.id !== c.id);
-    const selfHasBag = (c.inventory || []).some(x => /valigia espandibile/i.test(x.name) && x.id !== it.id);
+    const isBagItem = /valigia espandibile/i.test(it.name || '');
+    const selfHasBag = !isBagItem && (c.inventory || []).some(x => /valigia espandibile/i.test(x.name) && x.id !== it.id);
+    const defaultWho = (opts.preselectSelf && selfHasBag) ? 'self' : (selfHasBag ? 'self' : (others[0]?.id || ''));
+
     const renderForm = (m) => {
-      const targetId = m.querySelector('#trWho')?.value || others[0]?.id;
+      const targetId = m.querySelector('#trWho')?.value || defaultWho;
       const targetP = others.find(p => p.id === targetId);
-      const targetHasBag = targetP && (targetP.char.inventory || []).some(x => /valigia espandibile/i.test(x.name));
+      const targetHasBag = !isBagItem && targetP && (targetP.char.inventory || []).some(x => /valigia espandibile/i.test(x.name));
       const box = m.querySelector('#trDestWrap');
-      if (box) {
-        box.innerHTML = (targetHasBag || (targetId === 'self' && selfHasBag)) ? `
+      if (!box) return;
+      if (targetId === 'self' && selfHasBag) {
+        const curInBag = !!it.container;
+        box.innerHTML = `
+          <label class="f">Dove riporlo
+            <select id="trDest">
+              <option value="" ${curInBag ? 'selected' : ''}>Zaino normale</option>
+              <option value="Valigia Espandibile" ${!curInBag ? 'selected' : ''}>Valigia Espandibile</option>
+            </select>
+          </label>`;
+      } else if (targetHasBag) {
+        box.innerHTML = `
           <label class="f">Dove riporlo
             <select id="trDest">
               <option value="">Zaino normale</option>
               <option value="Valigia Espandibile" selected>Valigia Espandibile</option>
             </select>
-          </label>` : '<input type="hidden" id="trDest" value="">';
+          </label>`;
+      } else {
+        box.innerHTML = '<input type="hidden" id="trDest" value="">';
       }
     };
+
     openModal({
-      title: `Scambia / Dona: ${it.name}`,
+      title: `Scambia / Sposta: ${it.name}`,
       body: `
         <label class="f">Destinatario
           <select id="trWho">
-            ${selfHasBag ? `<option value="self">${esc(c.name)} (sposta tra zaino e valigia)</option>` : ''}
-            ${others.map(p => `<option value="${esc(p.id)}">${esc(p.char.name || p.label)}</option>`).join('')}
+            ${selfHasBag ? `<option value="self" ${defaultWho === 'self' ? 'selected' : ''}>${esc(c.name)} (sposta tra zaino e valigia)</option>` : ''}
+            ${others.map(p => `<option value="${esc(p.id)}" ${defaultWho === p.id ? 'selected' : ''}>${esc(p.char.name || p.label)}</option>`).join('')}
           </select>
         </label>
         <div class="grid2">
           <label class="f">Quantità (disp. ${it.qty || 1})
-            <input id="trQty" type="number" min="1" max="${it.qty || 1}" value="1">
+            <input id="trQty" type="number" min="1" max="${it.qty || 1}" value="${it.qty || 1}">
           </label>
           <div id="trDestWrap"></div>
         </div>
+        ${isBagItem ? '<p class="small muted" style="margin:4px 0 0">Trasferendo la Valigia Espandibile verranno trasferiti anche tutti gli oggetti contenuti al suo interno.</p>' : ''}
       `,
       foot: '<button class="btn house block" id="trSend">Conferma Trasferimento</button>',
       onMount: (m) => {
@@ -828,29 +898,68 @@
         m.querySelector('#trWho').onchange = () => renderForm(m);
         m.querySelector('#trSend').onclick = () => {
           const who = m.querySelector('#trWho').value;
-          const qty = clamp(+m.querySelector('#trQty').value || 1, 1, it.qty || 1);
+          const totalQty = +it.qty || 1;
+          const qty = clamp(+m.querySelector('#trQty').value || 1, 1, totalQty);
           const container = m.querySelector('#trDest')?.value || '';
+          const movedWeight = (+it.w || 0) * qty;
+
           if (who === 'self') {
-            it.container = container;
-            if (container) it.equipped = false;
+            if ((it.container || '') === container) {
+              toast(container ? `È già nella ${container}.` : 'È già nello zaino normale.');
+              return;
+            }
+            if (container) {
+              const curBagW = (c.inventory || []).reduce((t, x) => t + (x.container ? (+x.w || 0) * (+x.qty || 1) : 0), 0);
+              if (curBagW + movedWeight > 500) {
+                toast(`Capienza Valigia superata (${(curBagW + movedWeight).toFixed(1)} / 500 lb)!`);
+                return;
+              }
+            }
+            if (qty >= totalQty) {
+              // Rimuovi l'originale e unisci se esiste già uno stack nella destinazione
+              c.inventory = c.inventory.filter(x => x.id !== it.id);
+              const moved = { ...it, id: it.id, qty: totalQty, equipped: container ? false : it.equipped, container };
+              mergeOrPushItem(c.inventory, moved);
+            } else {
+              it.qty = totalQty - qty;
+              const split = { ...it, id: uid(), qty, equipped: false, container };
+              mergeOrPushItem(c.inventory, split);
+            }
             closeModal();
             app.save();
-            toast(container ? `Spostato in ${container}.` : 'Spostato nello zaino.');
+            toast(container ? `${qty > 1 ? qty + '× ' : ''}${it.name} spostato in ${container}.` : `${qty > 1 ? qty + '× ' : ''}${it.name} estratto nello zaino.`);
             return;
           }
+
           const destP = others.find(p => p.id === who);
           if (!destP) return;
-          const copy = { ...it, id: uid(), qty, equipped: false, container };
           destP.char.inventory = destP.char.inventory || [];
-          destP.char.inventory.push(copy);
-          if ((it.qty || 1) <= qty) {
-            c.inventory = c.inventory.filter(x => x.id !== it.id);
+          if (container) {
+            const destBagW = destP.char.inventory.reduce((t, x) => t + (x.container ? (+x.w || 0) * (+x.qty || 1) : 0), 0);
+            if (destBagW + movedWeight > 500) {
+              toast(`La Valigia di ${destP.char.name || destP.label} supererebbe i 500 lb!`);
+              return;
+            }
+          }
+
+          if (isBagItem) {
+            // Sposta la valigia E tutto ciò che contiene
+            const inside = (c.inventory || []).filter(x => x.container && /valigia espandibile/i.test(x.container));
+            c.inventory = (c.inventory || []).filter(x => x.id !== it.id && !(x.container && /valigia espandibile/i.test(x.container)));
+            destP.char.inventory.push({ ...it, id: uid(), equipped: false, container: '' });
+            inside.forEach(x => destP.char.inventory.push({ ...x, id: uid(), equipped: false }));
           } else {
-            it.qty -= qty;
+            const copy = { ...it, id: uid(), qty, equipped: false, container };
+            mergeOrPushItem(destP.char.inventory, copy);
+            if (totalQty <= qty) {
+              c.inventory = c.inventory.filter(x => x.id !== it.id);
+            } else {
+              it.qty = totalQty - qty;
+            }
           }
           closeModal();
           app.save();
-          toast(`${it.name} consegnato a ${destP.char.name || destP.label}.`);
+          toast(`${qty > 1 && !isBagItem ? qty + '× ' : ''}${it.name} consegnato a ${destP.char.name || destP.label}${container ? ` (${container})` : ''}.`);
         };
       },
     });
@@ -872,7 +981,10 @@
       onMount: (m) => {
         m.querySelector('#saveGearBtn').onclick = () => {
           const checked = new Set(Array.from(m.querySelectorAll('[data-gear-id]:checked')).map(x => x.dataset.gearId));
-          items.forEach(it => { it.equipped = checked.has(it.id); });
+          items.forEach(it => {
+            it.equipped = checked.has(it.id);
+            if (it.equipped) it.container = '';
+          });
           closeModal();
           app.save();
           toast('Equipaggiamento aggiornato.');
@@ -1391,7 +1503,7 @@
               ${it.img ? `<div class="gear-thumb" data-view-bag="${esc(it.id)}" style="cursor:pointer"><img src="${esc(it.img)}" alt=""></div>` : ''}
               <div class="main" data-view-bag="${esc(it.id)}">
                 <b>${it.equipped ? '[Equipaggiato] ' : ''}${esc(it.name)} ${it.qty > 1 ? `×${it.qty}` : ''}${it.container ? ` <span class="chip sch-tag" style="font-size:.64rem;padding:1px 6px">${esc(it.container)}</span>` : ''}</b>
-                <div class="sub">${esc(it.cat || 'Oggetto')}${it.w ? ` · ${it.w} lb` : ''}${it.note ? ` · ${esc(it.note)}` : ''}</div>
+                <div class="sub">${esc(it.cat || 'Oggetto')}${it.w ? ` · ${(+it.qty || 1) > 1 ? `${it.w} lb ×${it.qty} (${((+it.w || 0) * (+it.qty || 1)).toFixed(1).replace(/\.0$/, '')} lb)` : `${it.w} lb`}` : ''}${it.note ? ` · ${esc(it.note)}` : ''}</div>
               </div>
               <div class="row nowrap" style="gap:4px">
                 <button class="btn sm ghost" data-it-dec="${it.id}">−</button>
