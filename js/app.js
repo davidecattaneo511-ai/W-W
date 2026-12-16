@@ -36,12 +36,7 @@
         while (this.state.players.length < 6) this.state.players.push(def.players[this.state.players.length]);
       }
       if (!this.state.gm) this.state.gm = defaultState().gm;
-      // Assicura incantesimi gratuiti (es. Politio) per tutti i giocatori
-      const free = window.WW.FREE_SPELLS || [];
-      this.state.players.forEach(p => {
-        p.char.spells = p.char.spells || { known: [], fav: [] };
-        free.forEach(sp => { if (!p.char.spells.known.includes(sp)) p.char.spells.known.push(sp); });
-      });
+      this.ensurePartyMigrations();
 
       const fab = document.getElementById('diceFab');
       fab.innerHTML = I.dice();
@@ -51,6 +46,42 @@
       if (this.hasCloudConfig() && this.state.cloud?.autoSync !== false) {
         this.cloudPull(true);
       }
+    },
+
+    ensurePartyMigrations() {
+      const def = defaultState();
+      const free = window.WW.FREE_SPELLS || [];
+      this.state.players.forEach(p => {
+        const dpl = def.players.find(x => x.id === p.id);
+        const c = p.char;
+        c.spells = c.spells || { known: [], fav: [] };
+        free.forEach(sp => { if (!c.spells.known.includes(sp)) c.spells.known.push(sp); });
+        // Assicura Pacchetto Studente Standard nello zaino
+        c.inventory = c.inventory || [];
+        const hasPack = c.inventory.some(i => /pacchetto studente/i.test(i.name));
+        if (!hasPack && dpl) {
+          const defPack = dpl.char.inventory.find(i => /pacchetto studente/i.test(i.name));
+          if (defPack) {
+            c.inventory = c.inventory.filter(i => i.name !== 'Zaino scolastico');
+            c.inventory.push({ ...defPack });
+          }
+        } else {
+          c.inventory.forEach(i => {
+            if (/pacchetto studente/i.test(i.name)) {
+              i.img = 'assets/gear/pacchetto_studente_standard.png';
+              i.w = 13.4;
+            }
+          });
+        }
+        // Assicura Talenti strutturati se mancanti
+        if (!Array.isArray(c.talents) && dpl?.char?.talents) {
+          c.talents = dpl.char.talents.map(t => ({ ...t }));
+        }
+        // Assicura Metamagia di default se non ancora inizializzata
+        if (!Array.isArray(c.metamagic) && dpl?.char?.metamagic) {
+          c.metamagic = [...dpl.char.metamagic];
+        }
+      });
     },
 
     hasCloudConfig() {
@@ -179,6 +210,7 @@
               return rpl;
             });
             this.state = { ...data.state, players: mergedPlayers, cloud: this.state.cloud, current: this.state.current };
+            this.ensurePartyMigrations();
             Store.save(this.state);
             this.render();
             if (!silent) toast('Schede aggiornate da Google Drive.');
