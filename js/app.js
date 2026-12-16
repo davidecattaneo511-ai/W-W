@@ -170,7 +170,15 @@
             return;
           }
           if (data.state?.players) {
-            this.state = { ...data.state, cloud: this.state.cloud, current: this.state.current };
+            const localPlayers = this.state.players || [];
+            const mergedPlayers = data.state.players.map(rpl => {
+              const lpl = localPlayers.find(x => x.id === rpl.id);
+              if (lpl?.char && rpl?.char && (lpl.char.updated || 0) > (rpl.char.updated || 0)) {
+                return lpl;
+              }
+              return rpl;
+            });
+            this.state = { ...data.state, players: mergedPlayers, cloud: this.state.cloud, current: this.state.current };
             Store.save(this.state);
             this.render();
             if (!silent) toast('Schede aggiornate da Google Drive.');

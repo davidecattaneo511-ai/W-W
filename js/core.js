@@ -262,7 +262,7 @@
       features: '', notes: '', feats: '',
       spells: { known: [...FREE_SPELLS], fav: [] },
       inventory: [DEFAULT_CLOAK(house)], frogCards: [], wallet: { g: 0, s: 0, k: 0, r: 0 }, walletLog: [],
-      updated: Date.now(),
+      updated: 0,
     };
   }
 
@@ -447,12 +447,41 @@
     },
   ];
 
+  const CLOUD_KEY = 'ww.cloud.cfg';
   const Store = {
+    loadCloud() {
+      try {
+        const raw = localStorage.getItem(CLOUD_KEY);
+        if (raw) return JSON.parse(raw);
+        for (const oldK of ['ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+          const old = JSON.parse(localStorage.getItem(oldK) || 'null');
+          if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
+            localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
+            return old.cloud;
+          }
+        }
+      } catch (e) {}
+      return null;
+    },
     load() {
-      try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; }
+      let state = null;
+      try { state = JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { state = null; }
+      const savedCloud = this.loadCloud();
+      if (!state && savedCloud) {
+        state = defaultState();
+        state.cloud = { ...state.cloud, ...savedCloud };
+      } else if (state && savedCloud && !(state.cloud?.driveUrl || state.cloud?.binId)) {
+        state.cloud = { ...(state.cloud || {}), ...savedCloud };
+      }
+      return state;
     },
     save(state) {
-      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { console.error(e); alert('Impossibile salvare: spazio esaurito.'); }
+      try {
+        if (state?.cloud && (state.cloud.driveUrl || state.cloud.binId)) {
+          localStorage.setItem(CLOUD_KEY, JSON.stringify(state.cloud));
+        }
+        localStorage.setItem(KEY, JSON.stringify(state));
+      } catch (e) { console.error(e); alert('Impossibile salvare: spazio esaurito.'); }
     },
   };
 
@@ -504,6 +533,7 @@
         }
       }
       if (r.id === 'p2') {
+        ch.updated = Date.parse('2026-12-16T00:05:00Z');
         ch.style = 'technique';
         ch.school = 'charms';
         ch.spec = 'Duellanti';
