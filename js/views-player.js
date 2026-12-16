@@ -1486,8 +1486,9 @@
         <section class="card house">
           <div class="row" style="justify-content:space-between">
             <div>
-              <b>Peso trasportato</b>
-              <div class="small muted">${d.weight.toFixed(1)} / ${d.carry.toFixed(0)} lb${d.hasBag ? ` · Nella Valigia: ${d.bagWeight.toFixed(1)} / 500 lb` : ''}</div>
+              <b>Peso trasportato${d.encumbered ? ' <span class="chip malus-tag" style="font-size:.66rem;padding:1px 6px">Sovraccarico</span>' : ''}</b>
+              <div class="small muted">${d.weight.toFixed(1)} / ${d.carry.toFixed(0)} lb (${(d.weight * 0.4536).toFixed(1)} / ${(d.carry * 0.4536).toFixed(1)} kg)${d.hasBag ? ` · Nella Valigia: ${d.bagWeight.toFixed(1)} / 500 lb` : ''}</div>
+              ${d.encumbered ? '<div class="small" style="color:var(--bad);margin-top:3px">Carico eccessivo per la tua età/Forza: velocità ridotta e svantaggio alle prove fisiche.</div>' : ''}
             </div>
             <div class="row" style="gap:6px">
               <button class="btn sm ghost" id="catItemBtn">Catalogo</button>

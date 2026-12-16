@@ -440,11 +440,14 @@
     const weight = (c.inventory || []).reduce((t, i) => t + (i.container ? 0 : (+i.w || 0) * (+i.qty || 1)), 0);
     const bagWeight = (c.inventory || []).reduce((t, i) => t + (i.container ? (+i.w || 0) * (+i.qty || 1) : 0), 0);
     const corr = CORRUPTION.find(t => c.corruption >= t.min && c.corruption <= t.max) || CORRUPTION[0];
+    const yr = clamp(+c.year || 2, 1, 7);
+    const carryMult = yr <= 2 ? 6 : yr <= 4 ? 8 : yr <= 6 ? 10 : 12;
+    const carry = (c.abilities.str || 10) * carryMult;
     return {
       st, lvl, pb, m, castMod, saves, skills, ac, slots, row, equipped, equipMods, stealthMode, hasBag, bagWeight,
       dc: 8 + pb + castMod, atk: pb + castMod,
       init: m.dex + (+c.initMisc || 0), passive: 10 + skills.perception.val,
-      spMax: row.sp, weight, carry: (c.abilities.str || 10) * 15, corr,
+      spMax: row.sp, weight, carry, encumbered: weight > carry, corr,
     };
   }
 
@@ -536,7 +539,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v20';
+  const KEY = 'ww.v21';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -587,7 +590,7 @@
       try {
         const raw = localStorage.getItem(CLOUD_KEY);
         if (raw) return JSON.parse(raw);
-        for (const oldK of ['ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+        for (const oldK of ['ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
           const old = JSON.parse(localStorage.getItem(oldK) || 'null');
           if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
             localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
