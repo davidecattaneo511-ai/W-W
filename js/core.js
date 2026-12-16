@@ -402,7 +402,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v14';
+  const KEY = 'ww.v15';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -453,7 +453,7 @@
       try {
         const raw = localStorage.getItem(CLOUD_KEY);
         if (raw) return JSON.parse(raw);
-        for (const oldK of ['ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+        for (const oldK of ['ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
           const old = JSON.parse(localStorage.getItem(oldK) || 'null');
           if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
             localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
@@ -533,7 +533,7 @@
         }
       }
       if (r.id === 'p2') {
-        ch.updated = Date.parse('2026-12-16T00:05:00Z');
+        ch.updated = Date.parse('2026-12-16T00:30:00Z');
         ch.style = 'technique';
         ch.school = 'charms';
         ch.spec = 'Duellanti';
