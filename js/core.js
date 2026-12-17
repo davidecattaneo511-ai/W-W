@@ -538,6 +538,35 @@
     return 'assets/potions/generic.png';
   }
 
+  function findPotion(name) {
+    const list = window.WW_REF?.potions || [];
+    if (!name || !list.length) return null;
+    const norm = (s) => String(s || '')
+      .toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/['’\-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const aliases = {
+      'pozione fungiface': 'pozione fungifaccia',
+      'fungiface': 'pozione fungifaccia',
+      'star grass salve': 'unguento di erba stella',
+      'murtlap essence': 'essenza di purvincolo',
+      'wiggenweld': 'pozione rigeneratrice',
+    };
+    const raw = norm(name);
+    const q = aliases[raw] || raw;
+    let hit = list.find(p => norm(p.name) === q);
+    if (hit) return hit;
+    hit = list.find(p => norm(p.name).includes(q) || (q.length >= 6 && q.includes(norm(p.name))));
+    if (hit) return hit;
+    const stripped = q.replace(/^(pozione|essenza|elisir|distillato|soluzione|unguento|bevanda|decotto|antidoto|fiala)\s+(di|del|della|dello|dei|degli|delle|per|ai|al|alla)?\s*/i, '').trim();
+    if (stripped.length >= 5) {
+      return list.find(p => norm(p.name).includes(stripped)) || null;
+    }
+    return null;
+  }
+
   function itemImage(it, c) {
     if (!it) return '';
     if (it.img) return it.img;
@@ -549,7 +578,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v22';
+  const KEY = 'ww.v23';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -600,7 +629,7 @@
       try {
         const raw = localStorage.getItem(CLOUD_KEY);
         if (raw) return JSON.parse(raw);
-        for (const oldK of ['ww.v21', 'ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+        for (const oldK of ['ww.v22', 'ww.v21', 'ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
           const old = JSON.parse(localStorage.getItem(oldK) || 'null');
           if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
             localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
@@ -838,6 +867,6 @@
 
   window.WW = {
     ABILITIES, SKILLS, SLOTS, STYLES, SCHOOLS, HOUSE_STYLE, HOUSE_COLORS, CONDITIONS, CORRUPTION, SCHOOL_IT, CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS,
-    FREE_SPELLS, ROSTER, potionImage, itemImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, cesuraThreshold, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
+    FREE_SPELLS, ROSTER, potionImage, findPotion, itemImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, cesuraThreshold, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
   };
 })();

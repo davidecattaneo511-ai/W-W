@@ -710,3 +710,144 @@ body.no-tabs #diceFab { display: none; }
   border-color: #b8e1ff;
   font-weight: 700;
 }
+
+
+/* =========================================================
+   Tema Spettrale Globale (body.cesura-mode · Robert Flint)
+   ========================================================= */
+body.cesura-mode {
+  --ink: #e4f0ff;
+  --ink-soft: #b2cde8;
+  --gold: #7cc4ff;
+  --gold-2: #c9e8ff;
+  --gold-dark: #8ecaff;
+  --house: #1d3c63;
+  --house-2: #2f6096;
+  background: #08111f;
+}
+body.cesura-mode #sky {
+  background: radial-gradient(ellipse at 50% 0%, rgba(72,148,224,.32), rgba(8,17,31,.98) 68%);
+}
+body.cesura-mode #topbar {
+  background: linear-gradient(180deg, #0d1d33, #0a1628);
+  border-bottom-color: rgba(124,196,255,.45);
+}
+body.cesura-mode #topbar .crest {
+  background: linear-gradient(145deg, #1b385c, #0f233c);
+  border-color: #7cc4ff;
+  color: #dff0ff;
+}
+body.cesura-mode #tabbar {
+  background: linear-gradient(0deg, #0a1526, #0f2038);
+  border-top-color: rgba(124,196,255,.42);
+}
+body.cesura-mode #tabbar button.active {
+  color: #9ad4ff;
+}
+body.cesura-mode #tabbar button.active::before {
+  background: #7cc4ff;
+}
+body.cesura-mode .card {
+  background: linear-gradient(155deg, #121f33 0%, #192b44 55%, #101c2e 100%);
+  color: #e4f0ff;
+  border-color: rgba(124,196,255,.38);
+  box-shadow: 0 0 0 1px rgba(124,196,255,.15), 0 8px 22px rgba(6,24,48,.45);
+}
+body.cesura-mode .card.house {
+  border-color: rgba(124,196,255,.65);
+  box-shadow: 0 0 0 1px rgba(124,196,255,.32), 0 10px 26px rgba(24,84,148,.38);
+}
+body.cesura-mode .card h2 {
+  color: #c9e8ff;
+  border-bottom-color: rgba(124,196,255,.28);
+}
+body.cesura-mode .ability,
+body.cesura-mode .dnd-cell,
+body.cesura-mode .stat,
+body.cesura-mode .wand-bar,
+body.cesura-mode .item {
+  background: rgba(10, 22, 38, .55);
+  border-color: rgba(124,196,255,.26);
+  color: #e4f0ff;
+}
+body.cesura-mode .skill {
+  border-bottom-color: rgba(124,196,255,.18);
+}
+body.cesura-mode .portrait-wrap {
+  border-color: #7cc4ff;
+  box-shadow: 0 0 18px rgba(124,196,255,.35);
+}
+body.cesura-mode .portrait-cap {
+  background: linear-gradient(90deg, #132945, #1f4470, #132945);
+  color: #d9eeff;
+}
+body.cesura-mode .hpbar {
+  background: rgba(7,16,28,.8);
+  border-color: rgba(124,196,255,.35);
+}
+body.cesura-mode .hpbar > div {
+  background: linear-gradient(90deg, #3b82c4, #7cc4ff);
+}
+body.cesura-mode input,
+body.cesura-mode select,
+body.cesura-mode textarea {
+  background: rgba(8,18,32,.75);
+  color: #e4f0ff;
+  border-color: rgba(124,196,255,.35);
+}
+body.cesura-mode .btn.ghost {
+  color: #d9eeff;
+  border-color: rgba(124,196,255,.42);
+}
+body.cesura-mode .btn.house {
+  background: linear-gradient(145deg, #254f80, #193659);
+  border-color: #7cc4ff;
+  color: #eaf5ff;
+}
+body.cesura-mode .seg {
+  background: rgba(8,18,32,.7);
+  border-color: rgba(124,196,255,.35);
+}
+body.cesura-mode .seg button.on {
+  background: #244c7a;
+  color: #eaf5ff;
+}
+body.cesura-mode .sheet,
+body.cesura-mode .modal-card {
+  background: linear-gradient(155deg, #121f33, #192b44);
+  color: #e4f0ff;
+  border-color: rgba(124,196,255,.5);
+}
+.pcard.ghost-card {
+  --pc: linear-gradient(145deg, #13253d, #1f3d63) !important;
+  border-color: #7cc4ff !important;
+  box-shadow: 0 0 16px rgba(124,196,255,.35);
+}
+body.cesura-mode .dnd-name,
+body.cesura-mode .dnd-cell span,
+body.cesura-mode .stat .v,
+body.cesura-mode .ability .mod,
+body.cesura-mode .ability .score,
+body.cesura-mode .skill .nm,
+body.cesura-mode .skill .bn,
+body.cesura-mode .hpbig,
+body.cesura-mode .item b,
+body.cesura-mode .kv dd,
+body.cesura-mode .wand-bar b {
+  color: #eaf5ff !important;
+}
+body.cesura-mode .dnd-cell b,
+body.cesura-mode .stat .l,
+body.cesura-mode .ability .lab,
+body.cesura-mode .ability .save,
+body.cesura-mode .skill .ab,
+body.cesura-mode .muted,
+body.cesura-mode .sub,
+body.cesura-mode .kv dt,
+body.cesura-mode .divider,
+body.cesura-mode label.f {
+  color: #9ec8f0 !important;
+}
+body.cesura-mode .wand-bar {
+  background: rgba(10, 22, 38, .65);
+}

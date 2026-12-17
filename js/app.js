@@ -339,7 +339,7 @@
 
     applyTheme() {
       const cls = ['h-gryffindor', 'h-slytherin', 'h-ravenclaw', 'h-hufflepuff', 'h-elf', 'h-beauxbatons', 'h-durmstrang', 'h-ilvermorny', 'h-gm'];
-      document.body.classList.remove(...cls, 'no-tabs');
+      document.body.classList.remove(...cls, 'no-tabs', 'cesura-mode');
       if (!this.state.current) {
         document.body.classList.add('no-tabs');
         return;
@@ -351,6 +351,9 @@
       const p = this.currentPlayer();
       const hs = p && HOUSE_STYLE[p.char.house];
       document.body.classList.add(hs ? hs.cls : (p?.color || 'h-gryffindor'));
+      if (p?.char?.cesuraActive && (p.char.hasCesura || /robert flint/i.test(p.char.name || ''))) {
+        document.body.classList.add('cesura-mode');
+      }
     },
 
     render() {
@@ -465,11 +468,13 @@
             const c = p.char;
             const hs = HOUSE_STYLE[c.house];
             const bg = HOUSE_COLORS[hs ? hs.cls : p.color] || HOUSE_COLORS[''];
-            const av = c.portrait
-              ? `<img src="${esc(c.portrait)}" alt="${esc(c.name || p.label)}">`
+            const isGhost = !!c.cesuraActive && (c.hasCesura || /robert flint/i.test(c.name || ''));
+            const portraitSrc = isGhost ? 'assets/portraits/anno_2_face/robert_ghost.png?v=23' : c.portrait;
+            const av = portraitSrc
+              ? `<img src="${esc(portraitSrc)}" alt="${esc(c.name || p.label)}">`
               : (hs ? `<span style="font-family:var(--font-deco);font-weight:700">${esc(hs.abbr)}</span>` : I.wand());
             return `
-              <div class="pcard" style="--pc:${bg}" data-open="${p.id}">
+              <div class="pcard ${isGhost ? 'ghost-card' : ''}" style="--pc:${bg}" data-open="${p.id}">
                 ${c.house ? `<span class="crest-badge">${I.houseCrest(c.house)}</span>` : ''}
                 ${p.pin ? `<span class="lock">${I.lock()}</span>` : ''}
                 <div class="av">${av}</div>

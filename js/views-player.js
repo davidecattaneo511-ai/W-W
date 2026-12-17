@@ -7,7 +7,7 @@
 
   const {
     ABILITIES, SKILLS, STYLES, SCHOOLS, HOUSE_STYLE, CONDITIONS, SCHOOL_IT,
-    CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS, FREE_SPELLS, itemImage, esc, fmt, clamp, derive, spellEligibility,
+    CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS, FREE_SPELLS, findPotion, itemImage, esc, fmt, clamp, derive, spellEligibility,
     cesuraThreshold, getManualFeatures, availableMetamagic, uid, walletKnuts, knutsToWallet, fmtMoney,
   } = window.WW;
   const { toast, openModal, closeModal, rollCheck, openDiceModal, spellDetailModal } = window.UI;
@@ -99,11 +99,15 @@
             ${I.corner().replace('class="ornament"', 'class="ornament br"')}
             ${I.corner().replace('class="ornament"', 'class="ornament bl"')}
             <div class="portrait-box">
-              ${c.portrait
-                ? `<img src="${esc(c.portrait)}" alt="${esc(c.name)}">`
-                : `<div class="ph">${I.portrait()}<span>Ritratto</span></div>`}
+              ${(() => {
+                const isGhost = !!c.cesuraActive && (c.hasCesura || /robert flint/i.test(c.name || ''));
+                const pSrc = isGhost ? 'assets/portraits/anno_2_face/robert_ghost.png?v=23' : c.portrait;
+                return pSrc
+                  ? `<img src="${esc(pSrc)}" alt="${esc(c.name)}">`
+                  : `<div class="ph">${I.portrait()}<span>Ritratto</span></div>`;
+              })()}
             </div>
-            <div class="portrait-cap">${hs ? esc(hs.it) : 'Mago / Strega'} · ${c.year || 1}° Anno</div>
+            <div class="portrait-cap">${(c.cesuraActive && (c.hasCesura || /robert flint/i.test(c.name || ''))) ? 'Forma Spettrale · Cesura Attiva' : `${hs ? esc(hs.it) : 'Mago / Strega'} · ${c.year || 1}° Anno`}</div>
           </div>
 
           <div class="dnd-banner">
@@ -397,10 +401,13 @@
 
     // Handlers
     root.querySelector('#portraitTrigger').onclick = () => {
-      const fullImg = c.portraitFull || (c.portrait ? c.portrait.replace('anno_2_face/', 'anno_2/') : '');
+      const isGhost = !!c.cesuraActive && (c.hasCesura || /robert flint/i.test(c.name || ''));
+      const fullImg = isGhost
+        ? 'assets/portraits/anno_2/robert_ghost.png?v=23'
+        : (c.portraitFull || (c.portrait ? c.portrait.replace('anno_2_face/', 'anno_2/') : ''));
       if (!fullImg) return;
       openModal({
-        title: `${c.name || 'Personaggio'} · Anno ${c.year || 2}`,
+        title: `${c.name || 'Personaggio'} · ${isGhost ? 'Forma Spettrale (Cesura)' : `Anno ${c.year || 2}`}`,
         body: `<div class="center"><img src="${esc(fullImg)}" alt="${esc(c.name)}" style="max-width:100%;max-height:68vh;border-radius:6px;border:2px solid var(--gold)"></div>`,
       });
     };
@@ -722,17 +729,30 @@
       : 'Trascurabile';
     const stateTxt = it.equipped ? 'Equipaggiato' : (it.container ? `Nella ${it.container}` : 'Nello zaino');
 
+    const fmtPot = (s) => esc(s || '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+    const isPotCat = /pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico/i.test(`${it.cat || ''} ${it.name || ''}`);
+    const potRef = isPotCat ? findPotion(it.name) : null;
+
     const body = `
       ${imgSrc ? `<img class="pot-hero" src="${esc(imgSrc)}" alt="${esc(it.name)}">` : ''}
       <dl class="kv">
         <dt>Categoria</dt><dd>${esc(it.cat || 'Oggetto')}</dd>
         <dt>Quantità</dt><dd>${qtyNum}</dd>
         <dt>Peso</dt><dd>${esc(wTxt)}</dd>
+        ${potRef?.rarity ? `<dt>Rarità</dt><dd>${esc(potRef.rarity)}</dd>` : ''}
+        ${potRef?.year ? `<dt>Anno</dt><dd>${esc(potRef.year)}</dd>` : ''}
+        ${potRef?.price ? `<dt>Prezzo</dt><dd>${esc(potRef.price)} Galeoni</dd>` : ''}
         ${it.container ? `<dt>Contenitore</dt><dd>${esc(it.container)}</dd>` : ''}
         <dt>Stato</dt><dd>${esc(stateTxt)}</dd>
       </dl>
-      ${it.note ? `<p class="small" id="itemQuickNote"><b>Effetto rapido:</b> ${esc(it.note)}</p>` : ''}
+      ${it.note && !/^pozione$/i.test(it.note.trim()) ? `<p class="small" id="itemQuickNote"><b>Effetto rapido:</b> ${esc(it.note)}</p>` : ''}
       ${it.desc ? it.desc.split('\n\n').map(p => `<p>${esc(p)}</p>`).join('') : ''}
+      ${potRef ? `
+        <div class="divider">Scheda Pozione · ${esc(potRef.name)}</div>
+        <p>${fmtPot(potRef.effects)}</p>
+        ${potRef.flawed ? `<p class="small"><b>Difettosa:</b> ${fmtPot(potRef.flawed)}</p>` : ''}
+        ${potRef.exceptional ? `<p class="small"><b>Eccezionale:</b> ${fmtPot(potRef.exceptional)}</p>` : ''}
+      ` : ''}
       ${selfHasBag && !isBagSelf ? `
         <button class="btn ghost block sm" id="dtQuickBag" style="margin:8px 0">
           ${it.container ? 'Estrai dalla Valigia Espandibile' : 'Riponi nella Valigia Espandibile'}
@@ -1501,12 +1521,17 @@
           <h2>Oggetti nello Zaino</h2>
           ${(c.inventory || []).length ? c.inventory.map(it => {
             const thumb = itemImage(it, c);
+            const isPot = /pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico/i.test(`${it.cat || ''} ${it.name || ''}`);
+            const pot = isPot ? findPotion(it.name) : null;
+            const potShort = pot?.effects ? pot.effects.replace(/\*/g, '').slice(0, 95) + (pot.effects.length > 95 ? '...' : '') : '';
+            const noteTxt = (it.note && !/^pozione$/i.test(it.note.trim())) ? it.note : '';
             return `
             <div class="item">
               ${thumb ? `<div class="gear-thumb" data-view-bag="${esc(it.id)}" style="cursor:pointer"><img src="${esc(thumb)}" alt=""></div>` : ''}
               <div class="main" data-view-bag="${esc(it.id)}">
                 <b>${it.equipped ? '[Equipaggiato] ' : ''}${esc(it.name)} ${it.qty > 1 ? `×${it.qty}` : ''}${it.container ? ` <span class="chip sch-tag" style="font-size:.64rem;padding:1px 6px">${esc(it.container)}</span>` : ''}</b>
-                <div class="sub">${esc(it.cat || 'Oggetto')}${it.w ? ` · ${(+it.qty || 1) > 1 ? `${it.w} lb ×${it.qty} (${((+it.w || 0) * (+it.qty || 1)).toFixed(1).replace(/\.0$/, '')} lb)` : `${it.w} lb`}` : ''}${it.note ? ` · ${esc(it.note)}` : ''}</div>
+                <div class="sub">${esc(it.cat || 'Oggetto')}${it.w ? ` · ${(+it.qty || 1) > 1 ? `${it.w} lb ×${it.qty} (${((+it.w || 0) * (+it.qty || 1)).toFixed(1).replace(/\.0$/, '')} lb)` : `${it.w} lb`}` : ''}${noteTxt ? ` · ${esc(noteTxt)}` : ''}</div>
+                ${potShort ? `<div class="small muted" style="margin-top:2px;font-size:.76rem;line-height:1.3">${esc(potShort)}</div>` : ''}
               </div>
               <div class="row nowrap" style="gap:4px">
                 <button class="btn sm ghost" data-it-dec="${it.id}">−</button>
