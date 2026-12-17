@@ -980,8 +980,9 @@
               it.qty = totalQty - qty;
             }
           }
+          destP.char.updated = Date.now();
           closeModal();
-          app.save();
+          app.save(true, true, true);
           toast(`${qty > 1 && !isBagItem ? qty + '× ' : ''}${it.name} consegnato a ${destP.char.name || destP.label}${container ? ` (${container})` : ''}.`);
         };
       },
@@ -1821,19 +1822,20 @@
       const destContainer = () => (hasBag && m.querySelector('#catInBag')?.checked) ? 'Valigia Espandibile' : '';
 
       box.querySelectorAll('[data-cat-add]').forEach(b => b.onclick = () => {
+        const cur = app.currentPlayer()?.char || c;
         const it = CATALOG[+b.dataset.catAdd];
         if (!it) return;
         const container = destContainer();
         const qty = it.qty || 1;
-        c.inventory = c.inventory || [];
+        cur.inventory = cur.inventory || [];
         if (container) {
-          const curBagW = c.inventory.reduce((t, x) => t + (x.container ? (+x.w || 0) * (+x.qty || 1) : 0), 0);
+          const curBagW = cur.inventory.reduce((t, x) => t + (x.container ? (+x.w || 0) * (+x.qty || 1) : 0), 0);
           if (curBagW + (+it.w || 0) * qty > 500) {
             toast('La Valigia Espandibile supererebbe il limite di 500 lb!');
             return;
           }
         }
-        mergeOrPushItem(c.inventory, { id: uid(), qty, equipped: false, note: '', container, ...it });
+        mergeOrPushItem(cur.inventory, { id: uid(), qty, equipped: false, note: '', container, ...it });
         addedCounts[`c:${it.name}`] = (addedCounts[`c:${it.name}`] || 0) + qty;
         app.save(true);
         toast(`Aggiunto: ${it.name}${container ? ' (in Valigia)' : ''}`);
@@ -1841,19 +1843,20 @@
       });
 
       box.querySelectorAll('[data-pot-add]').forEach(b => b.onclick = () => {
+        const cur = app.currentPlayer()?.char || c;
         const p = allPotions[+b.dataset.potAdd];
         if (!p) return;
         const container = destContainer();
-        c.inventory = c.inventory || [];
+        cur.inventory = cur.inventory || [];
         const pw = +p.w || 0.5;
         if (container) {
-          const curBagW = c.inventory.reduce((t, x) => t + (x.container ? (+x.w || 0) * (+x.qty || 1) : 0), 0);
+          const curBagW = cur.inventory.reduce((t, x) => t + (x.container ? (+x.w || 0) * (+x.qty || 1) : 0), 0);
           if (curBagW + pw > 500) {
             toast('La Valigia Espandibile supererebbe il limite di 500 lb!');
             return;
           }
         }
-        mergeOrPushItem(c.inventory, {
+        mergeOrPushItem(cur.inventory, {
           id: uid(), name: p.name, cat: 'Pozione', qty: 1, w: pw,
           equipped: false, container, note: '',
         });
@@ -1895,16 +1898,17 @@
         });
 
         m.querySelector('#addStdPack').onclick = () => {
-          c.inventory = c.inventory || [];
+          const cur = app.currentPlayer()?.char || c;
+          cur.inventory = cur.inventory || [];
           const pack = CATALOG.find(x => /pacchetto studente/i.test(x.name)) || {
             name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', w: 13.4,
             img: 'assets/gear/pacchetto_studente_standard.png',
             note: '13,4 lb · Borsa, 3 abiti, cappello, 2 pergamene, 3 piume, 2 inchiostri',
           };
           const container = (hasBag && m.querySelector('#catInBag')?.checked) ? 'Valigia Espandibile' : '';
-          mergeOrPushItem(c.inventory, { id: uid(), qty: 1, equipped: false, container, ...pack });
-          c.wallet = c.wallet || { g: 0, s: 0, k: 0, r: 0 };
-          c.wallet.s = (c.wallet.s || 0) + 15;
+          mergeOrPushItem(cur.inventory, { id: uid(), qty: 1, equipped: false, container, ...pack });
+          cur.wallet = cur.wallet || { g: 0, s: 0, k: 0, r: 0 };
+          cur.wallet.s = (cur.wallet.s || 0) + 15;
           app.save(true);
           toast('Pacchetto Studente Standard e +15 Falci aggiunti!');
           closeModal();

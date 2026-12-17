@@ -172,7 +172,14 @@
       } catch (e) { console.error(e); }
     },
 
-    save(rerender = true, syncCloud = true) {
+    _syncTimer: null,
+    _syncRev: 0,
+    _fullSyncPending: false,
+    _inFlightPush: false,
+
+    save(rerender = true, syncCloud = true, fullSync = false) {
+      this._syncRev++;
+      if (fullSync) this._fullSyncPending = true;
       const p = this.currentPlayer();
       if (p && p.char) p.char.updated = Date.now();
       Store.save(this.state);
@@ -182,12 +189,29 @@
       }
     },
 
-    _syncTimer: null,
     scheduleCloudSync() {
       clearTimeout(this._syncTimer);
       this._syncTimer = setTimeout(() => {
         this.cloudPush(true);
       }, 1200);
+    },
+
+    _mergeRemoteState(remoteState, myRev) {
+      if (!remoteState?.players) return false;
+      // Se l'utente ha fatto nuove modifiche mentre la richiesta era in volo, non sovrascrivere!
+      if (myRev != null && this._syncRev !== myRev) return false;
+      const localPlayers = this.state.players || [];
+      const mergedPlayers = remoteState.players.map(rpl => {
+        const lpl = localPlayers.find(x => x.id === rpl.id);
+        if (lpl?.char && rpl?.char && (lpl.char.updated || 0) >= (rpl.char.updated || 0)) {
+          return lpl;
+        }
+        return rpl;
+      });
+      this.state = { ...remoteState, players: mergedPlayers, cloud: this.state.cloud, current: this.state.current };
+      this.ensurePartyMigrations();
+      Store.save(this.state);
+      return true;
     },
 
     async cloudPush(silent = false, force = false) {
@@ -196,10 +220,17 @@
         if (!silent) toast('Configura prima Google Drive o JSONBin.');
         return;
       }
+      if (this._inFlightPush && silent) {
+        this.scheduleCloudSync();
+        return;
+      }
+      this._inFlightPush = true;
+      const myRev = this._syncRev;
+      const needFull = force || this._fullSyncPending || this.state.current === 'gm';
       try {
         if (cfg.driveUrl && cfg.token) {
           const p = this.currentPlayer();
-          const isPlayerOnly = !force && p && this.state.current !== 'gm';
+          const isPlayerOnly = !needFull && p && this.state.current !== 'gm';
           const payload = isPlayerOnly
             ? { token: cfg.token, mode: 'player', pid: p.id, char: p.char }
             : { token: cfg.token, mode: 'full', force: !!force, state: { ...this.state, current: null, cloud: undefined } };
@@ -213,9 +244,12 @@
             if (!silent) toast('Errore Drive: ' + (data.error || res.status));
             return;
           }
-          if (data.state?.players) {
-            this.state = { ...data.state, cloud: this.state.cloud, current: this.state.current };
-            Store.save(this.state);
+          if (this._syncRev === myRev) {
+            this._fullSyncPending = false;
+            this._mergeRemoteState(data.state, myRev);
+          } else if (silent) {
+            // Ci sono state nuove modifiche durante l'invio: ripianifica un push aggiornato
+            this.scheduleCloudSync();
           }
           if (!silent) toast('Salvato su Google Drive (con backup storico).');
           return;
@@ -226,11 +260,14 @@
             headers: { 'Content-Type': 'application/json', 'X-Master-Key': cfg.apiKey },
             body: JSON.stringify({ ...this.state, current: null }),
           });
+          if (this._syncRev === myRev) this._fullSyncPending = false;
           if (!silent) toast(res.ok ? 'Campagna salvata su JSONBin.' : 'Errore Cloud: ' + res.status);
         }
       } catch (e) {
         console.error(e);
         if (!silent) toast('Errore di rete durante il salvataggio Cloud.');
+      } finally {
+        this._inFlightPush = false;
       }
     },
 
@@ -240,6 +277,7 @@
         if (!silent) toast('Configura prima Google Drive o JSONBin.');
         return;
       }
+      const myRev = this._syncRev;
       try {
         if (cfg.driveUrl && cfg.token) {
           const sep = cfg.driveUrl.includes('?') ? '&' : '?';
@@ -250,19 +288,9 @@
             return;
           }
           if (data.state?.players) {
-            const localPlayers = this.state.players || [];
-            const mergedPlayers = data.state.players.map(rpl => {
-              const lpl = localPlayers.find(x => x.id === rpl.id);
-              if (lpl?.char && rpl?.char && (lpl.char.updated || 0) > (rpl.char.updated || 0)) {
-                return lpl;
-              }
-              return rpl;
-            });
-            this.state = { ...data.state, players: mergedPlayers, cloud: this.state.cloud, current: this.state.current };
-            this.ensurePartyMigrations();
-            Store.save(this.state);
-            this.render();
-            if (!silent) toast('Schede aggiornate da Google Drive.');
+            const applied = this._mergeRemoteState(data.state, myRev);
+            if (applied) this.render();
+            if (!silent) toast(applied ? 'Schede aggiornate da Google Drive.' : 'Modifiche locali più recenti mantenute.');
           } else if (!silent) {
             toast('Nessun salvataggio ancora presente su Drive. Premi "Invia ora" dal Preside.');
           }
