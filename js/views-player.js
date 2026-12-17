@@ -1759,55 +1759,158 @@
   }
 
   function openCatalogModal(c, app) {
-    const potions = (window.WW_REF?.potions || []).slice(0, 30);
+    const allPotions = (window.WW_REF?.potions || []);
+    const hasBag = (c.inventory || []).some(x => /valigia espandibile/i.test(x.name || ''));
+    let filterTab = 'all';
+    let query = '';
+    const addedCounts = {};
+
+    const renderList = (m) => {
+      const q = query.trim().toLowerCase();
+      const equipHits = (filterTab === 'potions') ? [] : CATALOG.filter(it =>
+        !q || it.name.toLowerCase().includes(q) || (it.cat || '').toLowerCase().includes(q) || (it.note || '').toLowerCase().includes(q)
+      );
+      const potHits = (filterTab === 'equip') ? [] : allPotions.filter(p =>
+        !q || p.name.toLowerCase().includes(q) || (p.rarity || '').toLowerCase().includes(q) ||
+        (p.effects || '').toLowerCase().includes(q) || (p.ingredients || []).some(i => i.toLowerCase().includes(q))
+      );
+
+      const box = m.querySelector('#catList');
+      if (!box) return;
+      if (!equipHits.length && !potHits.length) {
+        box.innerHTML = '<div class="empty">Nessun oggetto o pozione trovato.</div>';
+        return;
+      }
+
+      let html = '';
+      if (equipHits.length) {
+        html += `<div class="divider">Equipaggiamento &amp; Mantelli (${equipHits.length})</div>`;
+        html += equipHits.map(it => {
+          const origIdx = CATALOG.indexOf(it);
+          const cnt = addedCounts[`c:${it.name}`] || 0;
+          return `
+            <div class="item">
+              ${it.img ? `<div class="gear-thumb"><img src="${esc(it.img)}" loading="lazy" alt=""></div>` : ''}
+              <div class="main">
+                <b>${esc(it.name)}</b>
+                <div class="sub">${esc(it.cat)}${it.price ? ` · <b>${esc(it.price)}</b>` : ''}${it.w ? ` · ${it.w} lb` : ''}${it.note ? ' · ' + esc(it.note) : ''}</div>
+              </div>
+              <button class="btn sm ${cnt ? 'house' : 'ghost'}" data-cat-add="${origIdx}">${cnt ? `+ (${cnt})` : '+'}</button>
+            </div>`;
+        }).join('');
+      }
+      if (potHits.length) {
+        html += `<div class="divider">Pozioni (${potHits.length})</div>`;
+        html += potHits.map(p => {
+          const origIdx = allPotions.indexOf(p);
+          const img = p.img || itemImage({ name: p.name, cat: 'Pozione' }, c);
+          const cnt = addedCounts[`p:${p.name}`] || 0;
+          return `
+            <div class="item">
+              ${img ? `<div class="gear-thumb"><img src="${esc(img)}" loading="lazy" alt=""></div>` : ''}
+              <div class="main">
+                <b>${esc(p.name)}</b>
+                <div class="sub">${esc(p.rarity || 'Pozione')}${p.price ? ` · <b>${p.price} g</b>` : ''}${p.w ? ` · ${p.w} lb` : ''}${p.year ? ' · ' + esc(p.year) : ''}</div>
+              </div>
+              <button class="btn sm ${cnt ? 'house' : 'ghost'}" data-pot-add="${origIdx}">${cnt ? `+ (${cnt})` : '+'}</button>
+            </div>`;
+        }).join('');
+      }
+      box.innerHTML = html;
+
+      const destContainer = () => (hasBag && m.querySelector('#catInBag')?.checked) ? 'Valigia Espandibile' : '';
+
+      box.querySelectorAll('[data-cat-add]').forEach(b => b.onclick = () => {
+        const it = CATALOG[+b.dataset.catAdd];
+        if (!it) return;
+        const container = destContainer();
+        const qty = it.qty || 1;
+        c.inventory = c.inventory || [];
+        if (container) {
+          const curBagW = c.inventory.reduce((t, x) => t + (x.container ? (+x.w || 0) * (+x.qty || 1) : 0), 0);
+          if (curBagW + (+it.w || 0) * qty > 500) {
+            toast('La Valigia Espandibile supererebbe il limite di 500 lb!');
+            return;
+          }
+        }
+        mergeOrPushItem(c.inventory, { id: uid(), qty, equipped: false, note: '', container, ...it });
+        addedCounts[`c:${it.name}`] = (addedCounts[`c:${it.name}`] || 0) + qty;
+        app.save(true);
+        toast(`Aggiunto: ${it.name}${container ? ' (in Valigia)' : ''}`);
+        renderList(m);
+      });
+
+      box.querySelectorAll('[data-pot-add]').forEach(b => b.onclick = () => {
+        const p = allPotions[+b.dataset.potAdd];
+        if (!p) return;
+        const container = destContainer();
+        c.inventory = c.inventory || [];
+        const pw = +p.w || 0.5;
+        if (container) {
+          const curBagW = c.inventory.reduce((t, x) => t + (x.container ? (+x.w || 0) * (+x.qty || 1) : 0), 0);
+          if (curBagW + pw > 500) {
+            toast('La Valigia Espandibile supererebbe il limite di 500 lb!');
+            return;
+          }
+        }
+        mergeOrPushItem(c.inventory, {
+          id: uid(), name: p.name, cat: 'Pozione', qty: 1, w: pw,
+          equipped: false, container, note: '',
+        });
+        addedCounts[`p:${p.name}`] = (addedCounts[`p:${p.name}`] || 0) + 1;
+        app.save(true);
+        toast(`Aggiunta pozione: ${p.name}${container ? ' (in Valigia)' : ''}`);
+        renderList(m);
+      });
+    };
+
     openModal({
       title: 'Catalogo Diagon Alley',
       body: `
-        <button class="btn house block sm" id="addStdPack" style="margin-bottom:10px">Aggiungi Pacchetto Studente Standard (+15 Falci)</button>
-        <div class="divider">Equipaggiamento &amp; Mantelli</div>
-        ${CATALOG.map((it, idx) => `
-          <div class="item">
-            <div class="main"><b>${esc(it.name)}</b><div class="sub">${esc(it.cat)}${it.note ? ' · ' + esc(it.note) : ''}</div></div>
-            <button class="btn sm ghost" data-cat-add="${idx}">+</button>
-          </div>`).join('')}
-        <div class="divider">Pozioni</div>
-        ${potions.map((p, idx) => `
-          <div class="item">
-            <div class="main"><b>${esc(p.name)}</b><div class="sub">${esc(p.rarity)}${p.price ? ' · ' + p.price + ' g' : ''}</div></div>
-            <button class="btn sm ghost" data-pot-add="${idx}">+</button>
-          </div>`).join('')}
+        <button class="btn house block sm" id="addStdPack" style="margin-bottom:8px">Aggiungi Pacchetto Studente Standard (+15 Falci)</button>
+        <input id="catSearch" type="search" placeholder="Cerca oggetto, pozione o ingrediente..." style="margin-bottom:8px">
+        <div class="seg" style="margin-bottom:8px">
+          <button class="on" data-cf="all">Tutti (${CATALOG.length + allPotions.length})</button>
+          <button data-cf="equip">Oggetti (${CATALOG.length})</button>
+          <button data-cf="potions">Pozioni (${allPotions.length})</button>
+        </div>
+        ${hasBag ? `
+          <label class="row small" style="gap:8px;cursor:pointer;margin-bottom:8px">
+            <input type="checkbox" id="catInBag" checked>
+            Inserisci direttamente nella Valigia Espandibile
+          </label>` : ''}
+        <div id="catList"></div>
       `,
+      foot: '<button class="btn ghost block" id="catCloseBtn">Chiudi</button>',
       onMount: (m) => {
+        renderList(m);
+        const inp = m.querySelector('#catSearch');
+        inp.oninput = () => { query = inp.value; renderList(m); };
+        setTimeout(() => inp.focus(), 60);
+
+        m.querySelectorAll('[data-cf]').forEach(b => b.onclick = () => {
+          filterTab = b.dataset.cf;
+          m.querySelectorAll('[data-cf]').forEach(x => x.classList.toggle('on', x === b));
+          renderList(m);
+        });
+
         m.querySelector('#addStdPack').onclick = () => {
           c.inventory = c.inventory || [];
-          [
-            { name: 'Zaino scolastico', cat: 'Equipaggiamento', qty: 1, w: 2 },
-            { name: 'Veste da lavoro (nera)', cat: 'Vestiario', qty: 3, w: 3 },
-            { name: 'Cappello a punta (nero)', cat: 'Vestiario', qty: 1, w: 1 },
-            { name: 'Rotolo di pergamena (3 m)', cat: 'Cancelleria', qty: 2, w: 0.5 },
-            { name: 'Piuma', cat: 'Cancelleria', qty: 3, w: 0 },
-            { name: 'Boccetta di inchiostro nero', cat: 'Cancelleria', qty: 2, w: 0.2 },
-            { name: 'Mantello invernale', cat: 'Mantello', qty: 1, w: 20, note: 'CA 11 + DES (max 2), svantaggio Furtività' },
-          ].forEach(x => c.inventory.push({ id: uid(), equipped: false, note: '', ...x }));
+          const pack = CATALOG.find(x => /pacchetto studente/i.test(x.name)) || {
+            name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', w: 13.4,
+            img: 'assets/gear/pacchetto_studente_standard.png',
+            note: '13,4 lb · Borsa, 3 abiti, cappello, 2 pergamene, 3 piume, 2 inchiostri',
+          };
+          const container = (hasBag && m.querySelector('#catInBag')?.checked) ? 'Valigia Espandibile' : '';
+          mergeOrPushItem(c.inventory, { id: uid(), qty: 1, equipped: false, container, ...pack });
+          c.wallet = c.wallet || { g: 0, s: 0, k: 0, r: 0 };
           c.wallet.s = (c.wallet.s || 0) + 15;
-          toast('Pacchetto Studente aggiunto.');
+          app.save(true);
+          toast('Pacchetto Studente Standard e +15 Falci aggiunti!');
           closeModal();
-          app.save();
         };
-        m.querySelectorAll('[data-cat-add]').forEach(b => b.onclick = () => {
-          const it = CATALOG[+b.dataset.catAdd];
-          c.inventory = c.inventory || [];
-          c.inventory.push({ id: uid(), qty: it.qty || 1, equipped: false, note: '', ...it });
-          toast(`Aggiunto: ${it.name}`);
-          app.save(false);
-        });
-        m.querySelectorAll('[data-pot-add]').forEach(b => b.onclick = () => {
-          const p = potions[+b.dataset.potAdd];
-          c.inventory = c.inventory || [];
-          c.inventory.push({ id: uid(), name: p.name, cat: 'Pozione', qty: 1, w: 0.5, equipped: false, note: (p.effects || '').slice(0, 140) });
-          toast(`Aggiunta pozione: ${p.name}`);
-          app.save(false);
-        });
+
+        m.querySelector('#catCloseBtn').onclick = () => closeModal();
       },
     });
   }

@@ -123,6 +123,9 @@
           [/^piuma$/i, 0.05],
         ];
         c.inventory.forEach(i => {
+          if (i.img && /^assets\/potions\/.*\.(png|svg)$/i.test(i.img)) {
+            delete i.img; // lascia risolvere dinamicamente al nuovo .webp tramite potionImage()
+          }
           for (const [rx, w] of weightMap) {
             if (rx.test(i.name || '')) { i.w = w; break; }
           }

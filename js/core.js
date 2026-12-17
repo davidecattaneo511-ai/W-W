@@ -163,29 +163,31 @@
   const SCHOOL_IT = { Charm: 'Incantesimi', Curse: 'Maledizioni', Transfiguration: 'Trasfigurazione', Healing: 'Guarigione', Divination: 'Divinazione' };
 
   const CATALOG = [
-    { name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', w: 13.4, img: 'assets/gear/pacchetto_studente_standard.png', note: '13,4 lb · Borsa, 3 abiti, cappello, 2 pergamene, 3 piume, 2 inchiostri' },
-    { name: 'Bacchetta', cat: 'Equipaggiamento', w: 0.2 },
-    { name: 'Zaino scolastico', cat: 'Equipaggiamento', w: 2 },
-    { name: 'Veste da lavoro (nera)', cat: 'Vestiario', w: 3, qty: 3 },
-    { name: 'Cappello a punta (nero)', cat: 'Vestiario', w: 1 },
-    { name: 'Rotolo di pergamena (3 m)', cat: 'Cancelleria', w: 0.5 },
-    { name: 'Piuma', cat: 'Cancelleria', w: 0.05 },
-    { name: 'Boccetta di inchiostro', cat: 'Cancelleria', w: 0.2 },
-    { name: 'Mantello invernale', cat: 'Mantello', w: 20, note: 'CA 11 + DES (max 2), svantaggio Furtività · 9 g' },
-    { name: 'Mantello di seta', cat: 'Mantello', w: 12, note: 'CA 11 + DES · 25 g' },
-    { name: 'Mantello scudo', cat: 'Mantello', w: 12, note: 'CA 12 + DES · 75 g' },
-    { name: 'Mantello di Demiguise', cat: 'Mantello', w: 18, note: 'CA 13 + DES (max 2), vantaggio Furtività · 400 g' },
-    { name: 'Mantello dell\'Illusione', cat: 'Mantello', w: 10, note: 'CA 14 + DES, vantaggio Furtività · 750 g' },
-    { name: 'Strumenti dell\'Astronomo', cat: 'Strumenti', w: 3 },
-    { name: 'Strumenti dello Spezzamaledizioni', cat: 'Strumenti', w: 3, note: '+competenza a prove con Finite Incantatem / rimuovere maledizioni' },
-    { name: 'Kit del Divinatore', cat: 'Strumenti', w: 4, note: 'Necessario per le Abilità di Divinazione' },
-    { name: 'Strumenti dell\'Erbologo', cat: 'Strumenti', w: 4 },
-    { name: 'Kit del Pozionista', cat: 'Strumenti', w: 6 },
-    { name: 'Calderone', cat: 'Strumenti', w: 8 },
-    { name: 'Gelatine Tuttigusti+1', cat: 'Dolciumi', w: 0.2 },
-    { name: 'Cioccorana', cat: 'Dolciumi', w: 0.1 },
-    { name: 'Manico di scopa', cat: 'Equipaggiamento', w: 5 },
-    { name: 'Animale magico', cat: 'Famiglio', w: 0 },
+    { name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', w: 13.4, price: '12 g', img: 'assets/gear/pacchetto_studente_standard.png', note: '13,4 lb · Borsa, 3 abiti, cappello, 2 pergamene, 3 piume, 2 inchiostri' },
+    { name: 'Bacchetta', cat: 'Equipaggiamento', w: 0.2, price: '7 g', note: 'Ollivander · Diagon Alley' },
+    { name: 'Zaino scolastico', cat: 'Equipaggiamento', w: 2, price: '2 g' },
+    { name: 'Veste da lavoro (nera)', cat: 'Vestiario', w: 3, qty: 3, price: '6 g', note: 'Set da 3 vesti (2 g cad.)' },
+    { name: 'Cappello a punta (nero)', cat: 'Vestiario', w: 1, price: '1 g' },
+    { name: 'Rotolo di pergamena (3 m)', cat: 'Cancelleria', w: 0.5, price: '5 f' },
+    { name: 'Piuma', cat: 'Cancelleria', w: 0.05, price: '2 f' },
+    { name: 'Boccetta di inchiostro', cat: 'Cancelleria', w: 0.2, price: '3 f' },
+    { name: 'Sale marino (sacchetto)', cat: 'Ingrediente', w: 0.5, price: '2 f', note: 'Utile per alimentare Salinzucca' },
+    { name: 'Mantello invernale', cat: 'Mantello', w: 20, price: '5 g', note: 'CA 11 + DES (max 2), svantaggio Furtività' },
+    { name: 'Mantello di seta', cat: 'Mantello', w: 12, price: '12 g', note: 'CA 11 + DES' },
+    { name: 'Mantello scudo', cat: 'Mantello', w: 12, price: '35 g', note: 'CA 12 + DES' },
+    { name: 'Mantello di Demiguise', cat: 'Mantello', w: 18, price: '150 g', note: 'CA 13 + DES (max 2), vantaggio Furtività' },
+    { name: 'Mantello dell\'Illusione', cat: 'Mantello', w: 10, price: '280 g', note: 'CA 14 + DES, vantaggio Furtività' },
+    { name: 'Strumenti dell\'Astronomo', cat: 'Strumenti', w: 3, price: '5 g' },
+    { name: 'Strumenti dello Spezzamaledizioni', cat: 'Strumenti', w: 3, price: '10 g', note: '+competenza a prove con Finite Incantatem / rimuovere maledizioni' },
+    { name: 'Kit del Divinatore', cat: 'Strumenti', w: 4, price: '6 g', note: 'Necessario per le Abilità di Divinazione' },
+    { name: 'Strumenti dell\'Erbologo', cat: 'Strumenti', w: 4, price: '5 g' },
+    { name: 'Kit del Pozionista', cat: 'Strumenti', w: 6, price: '8 g' },
+    { name: 'Calderone', cat: 'Strumenti', w: 8, price: '10 g', note: 'Peltro, misura standard 2' },
+    { name: 'Gelatine Tuttigusti+1', cat: 'Dolciumi', w: 0.2, price: '3 f' },
+    { name: 'Cioccorana', cat: 'Dolciumi', w: 0.1, price: '2 f' },
+    { name: 'Burrobirra (bottiglia)', cat: 'Bevanda', w: 0.8, price: '2 f' },
+    { name: 'Manico di scopa', cat: 'Equipaggiamento', w: 5, price: '30 g', note: 'Modello base' },
+    { name: 'Animale magico', cat: 'Famiglio', w: 0, price: '10 g', note: 'Gufo, gatto o rospo (si muove autonomamente)' },
   ];
 
   const ACTIONS = {
@@ -585,6 +587,7 @@
       'wiggenweld': 'pozione rigeneratrice',
       'bevanda cicaleccio': 'pozione tartagliante',
       'erbadolore': 'weedosoros',
+      'pozione smemorante': 'pozione obliviante',
     };
     const raw = norm(name);
     const q = aliases[raw] || raw;
@@ -601,7 +604,7 @@
 
   function itemImage(it, c) {
     if (!it) return '';
-    if (it.img) return it.img;
+    if (it.img && !/^assets\/potions\/.*\.(png|svg)$/i.test(it.img)) return it.img;
     if (/^bacchetta$/i.test(it.name || '') && c?.wand?.img) return c.wand.img;
     if (/pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico|fiala|boccett/i.test(`${it.cat || ''} ${it.name || ''}`)) {
       return potionImage(it.name);
@@ -610,7 +613,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v26';
+  const KEY = 'ww.v27';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -661,7 +664,7 @@
       try {
         const raw = localStorage.getItem(CLOUD_KEY);
         if (raw) return JSON.parse(raw);
-        for (const oldK of ['ww.v25', 'ww.v24', 'ww.v23', 'ww.v22', 'ww.v21', 'ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+        for (const oldK of ['ww.v26', 'ww.v25', 'ww.v24', 'ww.v23', 'ww.v22', 'ww.v21', 'ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
           const old = JSON.parse(localStorage.getItem(oldK) || 'null');
           if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
             localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
