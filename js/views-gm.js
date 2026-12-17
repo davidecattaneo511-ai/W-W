@@ -11,6 +11,7 @@
   const gmUi = {
     partyQ: '',
     monQ: '',
+    monSrc: 'all',
     encArea: '',
     lastEnc: '',
   };
@@ -266,15 +267,39 @@
     });
   }
 
+  function allMonstersList() {
+    const ww = (window.WW_GM?.monsters || []).map(m => ({ ...m, Source: m.Source || 'W&W' }));
+    const gg = (window.WW_MONSTERS_GG || []).map(m => ({ ...m, Source: m.Source || 'Grimoire Games' }));
+    return [...ww, ...gg];
+  }
+
+  function findAltVersions(target, all) {
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    const key = norm(target.Group || target.Name.replace(/\b(adulto|giovane|cucciolo|antico|anziana|2 0|nuovo|maschio|femmina|\d+° anno)\b/gi, ''));
+    if (key.length < 4) return [];
+    const tokens = key.split(' ').filter(t => t.length >= 4 && !['della', 'dello', 'degli', 'delle', 'di'].includes(t));
+    if (!tokens.length) return [];
+    return all.filter(m => {
+      if (m.Name === target.Name && m.Source === target.Source) return false;
+      const mn = norm(m.Name + ' ' + (m.Group || ''));
+      return tokens.every(tk => mn.includes(tk));
+    });
+  }
+
   function renderBestiary(root, app) {
     const gmData = window.WW_GM || { monsters: [], encounters: {} };
-    const monsters = gmData.monsters || [];
+    const allMonsters = allMonstersList();
+    const wwCount = allMonsters.filter(m => m.Source === 'W&W').length;
+    const ggCount = allMonsters.filter(m => m.Source === 'Grimoire Games').length;
     const encounters = gmData.encounters || {};
     const areas = Object.keys(encounters);
     if (!gmUi.encArea && areas.length) gmUi.encArea = areas[0];
 
     const q = gmUi.monQ.trim().toLowerCase();
-    const list = monsters.filter(m => !q || String(m.Name || '').toLowerCase().includes(q) || String(m.Challenge || '').toLowerCase().includes(q));
+    const list = allMonsters
+      .filter(m => gmUi.monSrc === 'all' || m.Source === gmUi.monSrc)
+      .filter(m => !q || String(m.Name || '').toLowerCase().includes(q) || String(m.OriginalName || '').toLowerCase().includes(q) || String(m.Challenge || '').toLowerCase().includes(q) || String(m.Type || '').toLowerCase().includes(q))
+      .sort((a, b) => String(a.Name || '').localeCompare(String(b.Name || ''), 'it'));
 
     root.innerHTML = `
       <section class="card dark">
@@ -288,24 +313,31 @@
         ${gmUi.lastEnc ? `<div style="margin-top:8px;padding:8px 10px;border-radius:4px;background:rgba(201,162,75,.15);border:1px solid rgba(201,162,75,.4)">${esc(gmUi.lastEnc)}</div>` : ''}
       </section>
 
+      <div class="seg" style="margin-bottom:8px">
+        <button class="${gmUi.monSrc === 'all' ? 'on' : ''}" data-msrc="all">Tutti (${allMonsters.length})</button>
+        <button class="${gmUi.monSrc === 'W&W' ? 'on' : ''}" data-msrc="W&W">W&amp;W (${wwCount})</button>
+        <button class="${gmUi.monSrc === 'Grimoire Games' ? 'on' : ''}" data-msrc="Grimoire Games">Grimoire G. (${ggCount})</button>
+      </div>
+
       <div class="searchbar">
-        <input id="monSearch" type="search" placeholder="Cerca creatura magica (es. Basilisco, Snaso, Drago)..." value="${esc(gmUi.monQ)}">
+        <input id="monSearch" type="search" placeholder="Cerca creatura magica (es. Basilisco, Snaso, Auror)..." value="${esc(gmUi.monQ)}">
       </div>
 
       <section class="card">
         <h2>Libro Mostro dei Mostri (${list.length})</h2>
-        ${list.slice(0, 80).map((m, i) => `
+        ${list.slice(0, 250).map((m, i) => `
           <div class="item">
             <div class="lvlbadge" style="font-size:.72rem">${esc(m.Challenge ?? '—')}</div>
             <div class="main" data-mon-i="${i}">
-              <b>${esc(m.Name)}</b>
-              <div class="sub">${esc(m.Size || '')} · CA ${esc(m.AC ?? '—')} · PF ${esc(m.HP ?? '—')} · Vel. ${esc(m.Speed || '—')}</div>
+              <b>${esc(m.Name)} <span class="chip ${m.Source === 'Grimoire Games' ? 'bonus-tag' : 'sch-tag'}" style="font-size:.6rem;padding:1px 5px">${m.Source === 'Grimoire Games' ? 'Grimoire G.' : 'W&amp;W'}</span></b>
+              <div class="sub">${esc(m.Size || '')}${m.Type ? ' · ' + esc(m.Type) : ''} · CA ${esc(m.AC ?? '—')} · PF ${esc(m.HP ?? '—')}</div>
             </div>
             <button class="btn sm ghost" data-mon-add="${i}" title="Aggiungi a Iniziativa">+ Duello</button>
           </div>`).join('') || '<div class="empty">Nessuna creatura trovata.</div>'}
       </section>
     `;
 
+    root.querySelectorAll('[data-msrc]').forEach(b => b.onclick = () => { gmUi.monSrc = b.dataset.msrc; app.render(); });
     root.querySelector('#encSel').onchange = (e) => { gmUi.encArea = e.target.value; };
     root.querySelector('#encRollBtn').onclick = () => {
       const arr = encounters[gmUi.encArea] || [];
@@ -323,14 +355,14 @@
       if (inp2) { inp2.focus(); inp2.setSelectionRange(pos, pos); }
     };
 
-    root.querySelectorAll('[data-mon-i]').forEach(el => el.onclick = () => openMonsterModal(list[+el.dataset.monI]));
+    root.querySelectorAll('[data-mon-i]').forEach(el => el.onclick = () => openMonsterModal(list[+el.dataset.monI], allMonsters));
     root.querySelectorAll('[data-mon-add]').forEach(b => b.onclick = () => {
       const m = list[+b.dataset.monAdd];
       const hp = parseInt(String(m.HP || '10'), 10) || 10;
       const ac = parseInt(String(m.AC || '12'), 10) || 12;
       app.state.gm.init = app.state.gm.init || [];
       app.state.gm.init.push({
-        id: uid(), name: m.Name, init: Math.floor(Math.random() * 20) + 1,
+        id: uid(), name: `${m.Name} (${m.Source === 'Grimoire Games' ? 'GG' : 'W&W'})`, init: Math.floor(Math.random() * 20) + 1,
         ac, hp, hpMax: hp, note: `GS ${m.Challenge ?? '—'}`,
       });
       app.state.gm.init.sort((a, b) => b.init - a.init);
@@ -339,32 +371,71 @@
     });
   }
 
-  function openMonsterModal(m) {
-    const traits = [];
+  function openMonsterModal(m, allMonsters) {
+    const all = allMonsters || allMonstersList();
+    const alts = findAltVersions(m, all);
+    const hasOtherSource = alts.some(a => a.Source !== m.Source);
+
+    const legacyTraits = [];
     for (let i = 1; i <= 6; i++) {
-      if (m['Trait ' + i]) traits.push(`<p class="small"><b>${esc(m['Trait ' + i])}:</b> ${esc(m['T' + i + ' Desc'] || '')}</p>`);
+      if (m['Trait ' + i]) legacyTraits.push(`<p class="small"><b>${esc(m['Trait ' + i])}:</b> ${esc(m['T' + i + ' Desc'] || '')}</p>`);
     }
-    const stats = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'].map(k => `<div class="stat"><div class="v">${esc(m[k] ?? '—')}</div><div class="l">${k}</div></div>`).join('');
+    const renderRichSec = (title, arr) => (arr && arr.length) ? `
+      <div class="divider">${title}</div>
+      ${arr.map(e => `<p class="small"><b>${esc(e.name)}.</b> ${esc(e.desc)}</p>`).join('')}
+    ` : '';
+
+    const abLabels = [['STR', 'FOR'], ['DEX', 'DES'], ['CON', 'COS'], ['INT', 'INT'], ['WIS', 'SAG'], ['CHA', 'CAR']];
+    const stats = abLabels.map(([k, it]) => {
+      const v = m[k];
+      const modTxt = (v != null && !isNaN(+v)) ? ` (${Math.floor((+v - 10) / 2) >= 0 ? '+' : ''}${Math.floor((+v - 10) / 2)})` : '';
+      return `<div class="stat"><div class="v">${esc(v ?? '—')}</div><div class="l">${it}${modTxt}</div></div>`;
+    }).join('');
+
     openModal({
       title: m.Name,
       body: `
-        <div class="small muted" style="margin-bottom:8px">${esc(m.Size || '')} · GS ${esc(m.Challenge ?? '—')}</div>
+        <div class="row wrap" style="gap:6px;margin-bottom:8px;align-items:center">
+          <span class="chip ${m.Source === 'Grimoire Games' ? 'bonus-tag' : 'sch-tag'}">${m.Source === 'Grimoire Games' ? 'Grimoire Games · Adattato W&amp;W' : 'Wands &amp; Wizards'}</span>
+          <span class="small muted">${esc(m.Size || '')}${m.Type ? ' · ' + esc(m.Type) : ''} · GS ${esc(m.Challenge ?? '—')}</span>
+        </div>
+        ${hasOtherSource ? `
+          <div style="margin-bottom:10px;padding:7px 9px;border-radius:4px;background:rgba(201,162,75,.12);border:1px dashed rgba(140,100,30,.4)">
+            <div class="small" style="font-weight:600;margin-bottom:4px">Altre versioni disponibili (${alts.length}):</div>
+            <div class="chips wrap" style="gap:4px">
+              ${alts.slice(0, 6).map((a, idx) => `<button class="btn sm ghost" data-alt-mon="${idx}">${esc(a.Name)} · ${a.Source === 'Grimoire Games' ? 'GG' : 'W&amp;W'} (GS ${esc(a.Challenge)})</button>`).join('')}
+            </div>
+          </div>` : ''}
         <dl class="kv">
           <dt>CA</dt><dd>${esc(m.AC ?? '—')} ${esc(m['Natural Armor'] || '')}</dd>
           <dt>PF</dt><dd>${esc(m.HP ?? '—')}</dd>
           <dt>Velocità</dt><dd>${esc(m.Speed || '—')}</dd>
           ${m.Skills ? `<dt>Abilità</dt><dd>${esc(m.Skills)}</dd>` : ''}
+          ${m.Vulnerabilities ? `<dt>Vulnerabilità</dt><dd>${esc(m.Vulnerabilities)}</dd>` : ''}
+          ${m.Resistances ? `<dt>Resistenze</dt><dd>${esc(m.Resistances)}</dd>` : ''}
+          ${m.Immunities ? `<dt>Immunità</dt><dd>${esc(m.Immunities)}</dd>` : ''}
           ${m.Senses ? `<dt>Sensi</dt><dd>${esc(m.Senses)}</dd>` : ''}
           ${m.Languages ? `<dt>Lingue</dt><dd>${esc(m.Languages)}</dd>` : ''}
         </dl>
         <div class="grid6" style="margin-bottom:10px">${stats}</div>
-        ${traits.join('')}
+        ${legacyTraits.join('')}
+        ${renderRichSec('Tratti', m.Traits)}
         ${m['Action 1'] ? `
           <div class="divider">Azione</div>
           <p class="small"><b>${esc(m['Action 1'])}</b> (${esc(m['A1 Type'] || '')}) · Attacco: ${esc(m['A1 Attack'] || '—')} · Portata: ${esc(m['A1 Reach'] || '—')} · Danno: <b>${esc(m.Damage || '—')}</b> ${esc(m['Additional Dmg'] || '')}</p>
           ${m['Attack Effects'] ? `<p class="small muted">${esc(m['Attack Effects'])}</p>` : ''}
         ` : ''}
+        ${renderRichSec('Azioni', m.Actions)}
+        ${renderRichSec('Azioni Bonus', m.BonusActions)}
+        ${renderRichSec('Reazioni', m.Reactions)}
+        ${renderRichSec('Azioni Leggendarie', m.LegendaryActions)}
+        ${m.Source === 'Grimoire Games' ? `<p class="small muted" style="margin-top:10px;border-top:1px dashed rgba(120,90,40,.25);padding-top:6px"><i>Fonte: Wizarding Book of Monsters (Grimoire Games) — misure convertite in metri e regole adattate a Wands &amp; Wizards.${['Dissennatore', 'Signore Oscuro', 'Mago Oscuro'].includes(m.Group) ? ' Nota W&amp;W: attacchi necrotici/oscuri e maledizioni possono infliggere Corruzione Oscura.' : ''}</i></p>` : ''}
       `,
+      onMount: (modEl) => {
+        modEl.querySelectorAll('[data-alt-mon]').forEach(b => b.onclick = () => {
+          openMonsterModal(alts[+b.dataset.altMon], all);
+        });
+      },
     });
   }
 
