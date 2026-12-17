@@ -72,6 +72,21 @@
         [24, 8, 9, 25, 'Aumento Caratteristica'], [25, 8, 9, 25, 'Ripristino Stregato'],
       ]),
     },
+    houseelf: {
+      id: 'houseelf', it: 'Magia Elfica', en: 'House-Elf Magic', hd: 6, ab: 'cha', saves: [],
+      skills: ['sleight'],
+      acNote: 'Senza mantello: CA = 10 + mod. DES (12 base)', baseAC: 10,
+      table: T([
+        [0, 0, 2, 2, 'Magia Innata (Accio, Politio), Studente della Terza Età'],
+        [0, 0, 2, 3, 'Studente della Terza Età'],
+        [0, 0, 2, 3, 'Magia Innata: Ventus senza spendere slot'],
+        [0, 0, 3, 4, 'Studente della Terza Età'],
+        [0, 0, 3, 5, 'Magia Innata: Smaterializzazione in combattimento'],
+        [0, 0, 3, 6, ''], [0, 0, 3, 6, ''], [0, 0, 4, 7, ''], [0, 0, 4, 8, ''], [0, 0, 4, 8, ''],
+        [0, 0, 4, 9, ''], [0, 0, 4, 9, ''], [0, 0, 4, 10, ''], [0, 0, 4, 10, ''], [0, 0, 4, 11, ''],
+        [0, 0, 4, 11, ''], [0, 0, 4, 11, ''], [0, 0, 5, 12, ''], [0, 0, 5, 13, ''], [0, 0, 5, 13, ''],
+      ]),
+    },
     intellect: {
       id: 'intellect', it: 'Intelletto', en: 'Intellect', hd: 8, ab: 'int', saves: ['dex', 'int'],
       skills: ['acrobatics', 'herbology', 'insight', 'investigation', 'creatures', 'theory', 'medicine', 'muggle', 'survival'],
@@ -261,7 +276,15 @@
         ['Slancio Audace', 'Iniziativa e prontezza eroica nei momenti critici.'],
       ],
       'House-elf': [
-        ['Magia degli Elfi Domestici', 'Taglia Piccola; puoi lanciare incantesimi senza bacchetta e Smaterializzarti anche in aree interdette alla magia dei maghi.'],
+        ['Taglia Piccola & Velocità', 'Altezza 60–90 cm (Ennón: 57 cm, 3,8 kg). Taglia Piccola, velocità base 7,5 metri. Età massima fino a 200 anni.'],
+        ['Magia degli Elfi Domestici', 'Puoi lanciare incantesimi senza bisogno di bacchetta o focus magico e Smaterializzarti anche in aree interdette alla magia dei maghi.'],
+        ['Ascendenza Magica', 'Hai vantaggio ai tiri salvezza contro l\'essere Affascinato, e la magia non può farti addormentare.'],
+        ['Competenze del Servitore', 'Competente con gli strumenti da cuoco e con un altro strumento a tua scelta. Linguaggi: Comune e un\'altra lingua a scelta.'],
+        ['Dita Agili', 'Competenza nell\'abilità Rapidità di Mano.'],
+        ['Magia Innata', 'Lv.1: conosci i trucchetti Accio e Politio (Scourgify). Lv.3: puoi lanciare Ventus senza spendere slot. Lv.5: puoi Smaterializzarti durante il combattimento.'],
+        ['Studente della Terza Età', 'Slot e incantesimi conoscibili sono pari alla metà per eccesso di quelli del tuo protetto (Robert Flint). La lista incantesimi ignora le restrizioni di Scuola di Magia: puoi imparare qualsiasi incantesimo rispettando il livello.'],
+        ['Braccio dell\'Elfo Viaggiatore', 'Ti permette di trasportare agevolmente la Valigia Espandibile senza che il suo peso di 15 lb gravi sul tuo carico personale.'],
+        ['Avanzamento Punti Ferita', 'PF base 28 (8d6) fino al 3° livello. Dal 4° livello in poi aumentano di 1d6 + mod. Costituzione (media +4 PF) ad ogni salita di livello.'],
       ],
     };
     (houseMap[c.house] || []).forEach(([t, desc]) => list.push({ cat: 'Casata', title: t, desc }));
@@ -436,8 +459,14 @@
       equipMods.push({ kind: 'bonus', label: 'Valigia Espandibile: capienza 500 lb (225 kg)' });
     }
     if (c.acOverride !== '' && c.acOverride != null) ac = +c.acOverride;
-    const slots = SLOTS[lvl] || [];
-    const weight = (c.inventory || []).reduce((t, i) => t + (i.container ? 0 : (+i.w || 0) * (+i.qty || 1)), 0);
+    const isHouseElf = c.house === 'House-elf' || c.style === 'houseelf';
+    const rawSlots = SLOTS[lvl] || [];
+    const slots = isHouseElf ? rawSlots.map(s => Math.ceil(s / 2)) : rawSlots;
+    const weight = (c.inventory || []).reduce((t, i) => {
+      if (i.container) return t;
+      if (isHouseElf && /valigia espandibile/i.test(i.name || '')) return t; // Braccio dell'Elfo Viaggiatore
+      return t + (+i.w || 0) * (+i.qty || 1);
+    }, 0);
     const bagWeight = (c.inventory || []).reduce((t, i) => t + (i.container ? (+i.w || 0) * (+i.qty || 1) : 0), 0);
     const corr = CORRUPTION.find(t => c.corruption >= t.min && c.corruption <= t.max) || CORRUPTION[0];
     const yr = clamp(+c.year || 2, 1, 7);
@@ -467,8 +496,9 @@
     const freeSet = new Set(FREE_SPELLS || []);
     const isFree = freeSet.has(sp.name);
     const reqSchool = spellSchoolReq(sp);
+    const isHouseElf = c.house === 'House-elf' || c.style === 'houseelf';
     const isSchoolSpell = !!reqSchool && reqSchool === c.school;
-    if (reqSchool && reqSchool !== c.school) {
+    if (reqSchool && reqSchool !== c.school && !isHouseElf) {
       const schName = SCHOOLS.find(s => s.id === reqSchool)?.it || reqSchool;
       return { ok: false, isFree, isSchoolSpell: false, reason: `Riservato alla Scuola di Magia: ${schName}.` };
     }
@@ -478,8 +508,9 @@
     const known = new Set(c.spells?.known || []);
     if (!known.has(sp.name) && !isFree && !isSchoolSpell) {
       const allSpells = window.WW_SPELLS || [];
-      const knownCantrips = allSpells.filter(s => s.level === 0 && known.has(s.name) && !freeSet.has(s.name) && !spellSchoolReq(s)).length;
-      const knownLeveled = allSpells.filter(s => s.level > 0 && known.has(s.name) && !spellSchoolReq(s)).length;
+      const elfInnate = isHouseElf ? new Set(['Accio', 'Politio', ...(d.lvl >= 3 ? ['Ventus'] : [])]) : new Set();
+      const knownCantrips = allSpells.filter(s => s.level === 0 && known.has(s.name) && !freeSet.has(s.name) && !elfInnate.has(s.name) && (isHouseElf || !spellSchoolReq(s))).length;
+      const knownLeveled = allSpells.filter(s => s.level > 0 && known.has(s.name) && !elfInnate.has(s.name) && (isHouseElf || !spellSchoolReq(s))).length;
       if (sp.level === 0 && knownCantrips >= d.row.cantrips) {
         return { ok: false, isFree, isSchoolSpell, reason: `Limite trucchetti raggiunto (${knownCantrips}/${d.row.cantrips} per ${d.st.it} Lv.${d.lvl}).` };
       }
@@ -531,11 +562,9 @@
     ['vitamix', 'assets/potions/p_2551.png'],
   ];
   function potionImage(name) {
-    const n = String(name || '').toLowerCase();
-    for (const [pat, path] of POTION_IMG_MAP) {
-      if (new RegExp(pat, 'i').test(n)) return path;
-    }
-    return 'assets/potions/generic.png';
+    const refPot = findPotion(name);
+    if (refPot?.img) return refPot.img;
+    return 'assets/potions/generic.webp';
   }
 
   function findPotion(name) {
@@ -548,11 +577,14 @@
       .replace(/\s+/g, ' ')
       .trim();
     const aliases = {
-      'pozione fungiface': 'pozione fungifaccia',
-      'fungiface': 'pozione fungifaccia',
+      'pozione fungiface': 'pozione fungina',
+      'fungiface': 'pozione fungina',
+      'pozione fungifaccia': 'pozione fungina',
       'star grass salve': 'unguento di erba stella',
       'murtlap essence': 'essenza di purvincolo',
       'wiggenweld': 'pozione rigeneratrice',
+      'bevanda cicaleccio': 'pozione tartagliante',
+      'erbadolore': 'weedosoros',
     };
     const raw = norm(name);
     const q = aliases[raw] || raw;
@@ -578,7 +610,7 @@
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v23';
+  const KEY = 'ww.v26';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -596,7 +628,7 @@
         notes: 'Acquistata da Ollivander. Il pino predilige maghi indipendenti e creativi; il crine di unicorno garantisce una magia costante, fedele e priva di sbalzi.',
       },
     },
-    { id: 'p3', name: 'Ennon', pin: 'Ennon', house: 'House-elf', color: 'h-elf', slug: 'ennon', wand: null },
+    { id: 'p3', name: 'Ennón', pin: 'Ennon', house: 'House-elf', color: 'h-elf', slug: 'ennon', wand: null },
     {
       id: 'p4', name: 'Livia Albano', pin: 'Livia', house: 'Ravenclaw', color: 'h-ravenclaw', slug: 'livia',
       wand: {
@@ -629,7 +661,7 @@
       try {
         const raw = localStorage.getItem(CLOUD_KEY);
         if (raw) return JSON.parse(raw);
-        for (const oldK of ['ww.v22', 'ww.v21', 'ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+        for (const oldK of ['ww.v25', 'ww.v24', 'ww.v23', 'ww.v22', 'ww.v21', 'ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
           const old = JSON.parse(localStorage.getItem(oldK) || 'null');
           if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
             localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
@@ -756,6 +788,44 @@
         );
       }
       if (r.id === 'p3') {
+        ch.updated = Date.parse('2026-12-17T15:25:00Z');
+        ch.player = 'SimoPizzi';
+        ch.style = 'houseelf';
+        ch.school = '';
+        ch.spec = '';
+        ch.background = 'Elfo Domestico';
+        ch.level = 3;
+        ch.year = 2;
+        ch.age = 169;
+        ch.abilities = { str: 6, dex: 14, con: 10, int: 13, wis: 12, cha: 14 };
+        ch.hp = { max: 28, cur: 28, temp: 0 };
+        ch.speed = 7.5;
+        ch.skills = { sleight: 1 };
+        ch.exhaustion = 0;
+        ch.wallet = { g: 3, s: 10, k: 58, r: 0 };
+        ch.frogCards = [35];
+        ch.spells = {
+          known: [
+            'Accio', 'Politio', 'Carpe Retractum', 'Bombarda',
+            'Arresto Momentum', 'Reducio', 'Densaugeo',
+            'Ventus',
+          ],
+          fav: ['Accio', 'Ventus'],
+        };
+        ch.bio = {
+          height: '57 cm',
+          weight: '3,8 kg',
+          eyes: 'Marroni',
+          skin: 'Grigiastra',
+          hair: 'Nessuno',
+          appearance: 'Braccio dell\'elfo viaggiatore (gli permette di portare la Valigia Espandibile). Orecchie a punta, grandi occhi marroni, carnagione grigiastra.',
+          personality: 'Ubbidiente, altruista, scherzoso. Allineamento: Buono ("Buonino").',
+          ideals: 'Pace e Libertà.',
+          bonds: 'Elfo di Robert Flint.',
+          flaws: 'Permaloso, vendicativo, disordinato.',
+          backstory: 'Elfo domestico al servizio della famiglia di Robert Flint (169 anni). Accompagna il giovane padrone ad Hogwarts e a Fortloch.',
+        };
+        ch.notes = 'Figurina Cioccorane: #35 Bowman Wright (inventò il Boccino d\'oro).\nPF base razziali (doc Elfo Domestico): 28 (8d6); dal Lv.4 in poi +1d6 + mod. COS (media +4 PF) per livello.\nCompetenze: strumenti da cuoco + 1 strumento a scelta. Linguaggi: Comune + 1 a scelta.\nNota incantesimi: Ventus è utilizzabile senza spendere slot (Magia Innata Lv.3).';
         ch.inventory.push(
           {
             id: uid(), name: 'Valigia Espandibile', cat: 'Contenitore Magico', qty: 1, w: 15, equipped: true,
@@ -792,6 +862,58 @@
             container: 'Valigia Espandibile', img: 'assets/gear/folletto_cornovaglia_impagliato.png',
             note: 'Trofeo imbalsamato',
             desc: 'Un Folletto della Cornovaglia imbalsamato in posa minacciosa, conservato come curioso reperto o componente da studio.',
+          },
+          {
+            id: uid(), name: 'Oracolo Lunare', cat: 'Oggetto Magico', qty: 1, w: 1, equipped: false,
+            container: 'Valigia Espandibile',
+            note: 'Mostra la fase lunare di qualsiasi data',
+            desc: 'Sfera magica donata ad Ennón da Newt Scamander il 12 ottobre (riconosciuta dal Wulver come antico dono di Aberforth Silente). Pronunciando una data, mostra la fase lunare passata, presente o futura.',
+          },
+          {
+            id: uid(), name: 'Squama di Basilisco', cat: 'Ingrediente / Reperto', qty: 9, w: 0.5, equipped: false,
+            container: 'Valigia Espandibile',
+            note: 'Molto preziose (9 squame)',
+            desc: 'Nove squame recuperate dal basilisco sconfitto nel Tunnel del Warlock.',
+          },
+          {
+            id: uid(), name: 'Pozione di Guarigione', cat: 'Pozione', qty: 1, w: 0.5, equipped: false,
+            container: 'Valigia Espandibile',
+            note: 'Cura 2d4+2 PF',
+            desc: 'Fiala curativa che fa recuperare 2d4 + 2 Punti Ferita quando bevuta.',
+          },
+          {
+            id: uid(), name: 'Chiavi della Biblioteca Segreta', cat: 'Chiave', qty: 1, w: 0.2, equipped: false,
+            container: 'Valigia Espandibile',
+            note: 'Mazzo di chiavi',
+            desc: 'Chiavi legate alla biblioteca segreta annotate sull\'equipaggiamento di Ennón.',
+          },
+          {
+            id: uid(), name: 'Whisky Incendiario (Bottiglia)', cat: 'Bevanda', qty: 1, w: 2, equipped: false,
+            container: 'Valigia Espandibile',
+            note: 'Ogden\'s Old Firewhisky',
+            desc: 'Bottiglia di Whisky Incendiario conservata nella valigia.',
+          },
+          {
+            id: uid(), name: 'Trota Bruna (8 kg)', cat: 'Cibo / Oggetto', qty: 1, w: 17.6, equipped: false,
+            container: 'Valigia Espandibile',
+            note: 'Pescata con Accio a Fortloch',
+            desc: 'Enorme trota bruna da 8 kg (circa 17,6 lb) pescata da Ennón durante la battuta di pesca a Fortloch.',
+          },
+          {
+            id: uid(), name: 'Boccette casa Beorn', cat: 'Oggetto / Indizio', qty: 1, w: 0.5, equipped: false,
+            container: 'Valigia Espandibile',
+            note: 'Recuperate nella capanna di Beorn',
+            desc: 'Boccette raccolte da Ennón durante la visita alla capanna di Beorn Hagrid.',
+          },
+          {
+            id: uid(), name: 'Peli d\'orso', cat: 'Ingrediente / Indizio', qty: 1, w: 0.1, equipped: false,
+            container: 'Valigia Espandibile',
+            note: 'Raccolti nella capanna di Beorn',
+            desc: 'Ciuffi di pelo d\'orso raccolti da Ennón nella capanna di Beorn Hagrid.',
+          },
+          {
+            id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 1, w: 0.05, equipped: false,
+            note: 'Numero: 35 (Bowman Wright)',
           }
         );
       }

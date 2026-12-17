@@ -111,15 +111,15 @@
         spellDetailModal(list[+el.dataset.refSp]);
       });
     } else if (refState.tab === 'potions') {
-      const list = ref.potions.filter(p => !q || p.name.toLowerCase().includes(q) || (p.effects || '').toLowerCase().includes(q) || (p.rarity || '').toLowerCase().includes(q));
+      const list = ref.potions.filter(p => !q || p.name.toLowerCase().includes(q) || (p.effects || '').toLowerCase().includes(q) || (p.rarity || '').toLowerCase().includes(q) || (p.ingredients || []).some(i => i.toLowerCase().includes(q)));
       body.innerHTML = `
         <section class="card">
           <h2>Pozioni (${list.length})</h2>
           ${list.map((p, idx) => {
-            const img = potionImage(p.name);
+            const img = p.img || potionImage(p.name);
             return `
               <div class="item">
-                <div class="pot-thumb"><img src="${img}" alt=""></div>
+                <div class="pot-thumb"><img src="${esc(img)}" loading="lazy" alt=""></div>
                 <div class="main" data-pot-i="${idx}">
                   <b>${esc(p.name)}</b>
                   <div class="sub">${esc(p.rarity || '')}${p.year ? ` · ${esc(p.year)}` : ''}${p.price ? ` · ${p.price} g` : ''}</div>
@@ -129,7 +129,7 @@
         </section>`;
       body.querySelectorAll('[data-pot-i]').forEach(el => el.onclick = () => {
         const p = list[+el.dataset.potI];
-        const img = potionImage(p.name);
+        const img = p.img || potionImage(p.name);
         openModal({
           title: p.name,
           body: `
@@ -143,6 +143,13 @@
             <p>${fmtRich(p.effects)}</p>
             ${p.flawed ? `<p class="small"><b>Difettosa:</b> ${fmtRich(p.flawed)}</p>` : ''}
             ${p.exceptional ? `<p class="small"><b>Eccezionale:</b> ${fmtRich(p.exceptional)}</p>` : ''}
+            ${p.lore ? `<div class="divider">Storia &amp; Note</div><p class="small">${fmtRich(p.lore)}</p>` : ''}
+            ${p.ingredients && p.ingredients.length ? `
+              <div class="divider">Ingredienti</div>
+              <div class="chips wrap" style="margin-bottom:8px">
+                ${p.ingredients.map(i => `<span class="chip" style="font-size:.76rem">${esc(i)}</span>`).join('')}
+              </div>` : ''}
+            ${p.prep ? `<div class="divider">Preparazione</div><p class="small muted">${fmtRich(p.prep)}</p>` : ''}
           `,
         });
       });

@@ -752,6 +752,9 @@
         <p>${fmtPot(potRef.effects)}</p>
         ${potRef.flawed ? `<p class="small"><b>Difettosa:</b> ${fmtPot(potRef.flawed)}</p>` : ''}
         ${potRef.exceptional ? `<p class="small"><b>Eccezionale:</b> ${fmtPot(potRef.exceptional)}</p>` : ''}
+        ${potRef.lore ? `<p class="small muted"><b>Storia:</b> ${fmtPot(potRef.lore)}</p>` : ''}
+        ${potRef.ingredients && potRef.ingredients.length ? `<div class="chips wrap" style="margin:6px 0">${potRef.ingredients.map(i => `<span class="chip" style="font-size:.74rem">${esc(i)}</span>`).join('')}</div>` : ''}
+        ${potRef.prep ? `<p class="small muted"><b>Preparazione:</b> ${fmtPot(potRef.prep)}</p>` : ''}
       ` : ''}
       ${selfHasBag && !isBagSelf ? `
         <button class="btn ghost block sm" id="dtQuickBag" style="margin:8px 0">
