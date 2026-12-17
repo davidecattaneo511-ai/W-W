@@ -858,7 +858,7 @@
             id: uid(), name: 'Salinzucca', cat: 'Oggetto Magico', qty: 1, w: 4, equipped: false,
             container: 'Valigia Espandibile', img: 'assets/gear/salinzucca.png',
             note: 'Dono di Brodie Peapag · Hinkypunk cosciente (richiede sale marino)',
-            desc: 'Zucca di vetro donata da Brodie Peapag che racchiude un Hinkypunk dotato di coscienza. Versando una presa di sale marino al suo interno, l\'Hinkypunk si ridesta e può interagire, parlare e fare luce con la sua lanterna per 10 minuti prima di tornare a dormire.',
+            desc: 'Zucca di vetro donata da Brodie Peapag che racchiude un Hinkypunk dotato di coscienza. Versando una presa di sale marino al suo interno, l\'Hinkypunk si ridesta e può interagire, parlare e fare luce con la sua lanterna solo per una manciata di minuti prima di tornare a dormire.',
           },
           {
             id: uid(), name: 'Folletto della Cornovaglia Impagliato', cat: 'Curiosità', qty: 1, w: 1.5, equipped: false,

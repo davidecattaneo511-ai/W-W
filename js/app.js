@@ -94,6 +94,8 @@
           } else if (/^violino di beda/i.test(i.name || '')) {
             i.note = 'Ammalia persone e creature (TS SAG CD 13, 1/riposo lungo)';
             i.desc = 'Antico violino probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione puoi suonare una melodia incantata udibile entro 9 metri: fino a 3 creature o esseri a tua scelta devono superare un Tiro Salvezza su Saggezza (CD 13 o tua CD Incantesimi se superiore) o restare Affascinati per 1 minuto (ripetono il TS se subiscono danni o se attaccati dai tuoi alleati). Ricarica: riposo lungo.';
+          } else if (/^salinzucca/i.test(i.name || '')) {
+            i.desc = 'Zucca di vetro donata da Brodie Peapag che racchiude un Hinkypunk dotato di coscienza. Versando una presa di sale marino al suo interno, l\'Hinkypunk si ridesta e può interagire, parlare e fare luce con la sua lanterna solo per una manciata di minuti prima di tornare a dormire.';
           }
         });
         // Assicura Profezia di Fortloch nello zaino di Cyrus (p5)
