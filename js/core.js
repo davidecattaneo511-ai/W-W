@@ -603,17 +603,17 @@
   }
 
   function itemImage(it, c) {
-    if (!it) return '';
+    if (!it) return 'assets/gear/generic.webp';
     if (it.img && !/^assets\/potions\/.*\.(png|svg)$/i.test(it.img)) return it.img;
     if (/^bacchetta$/i.test(it.name || '') && c?.wand?.img) return c.wand.img;
     if (/pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico|fiala|boccett/i.test(`${it.cat || ''} ${it.name || ''}`)) {
       return potionImage(it.name);
     }
-    return '';
+    return 'assets/gear/generic.webp';
   }
 
   // ---------------------------------------------------------- storage & roster ufficiale
-  const KEY = 'ww.v27';
+  const KEY = 'ww.v28';
   const ROSTER = [
     {
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
@@ -664,7 +664,7 @@
       try {
         const raw = localStorage.getItem(CLOUD_KEY);
         if (raw) return JSON.parse(raw);
-        for (const oldK of ['ww.v26', 'ww.v25', 'ww.v24', 'ww.v23', 'ww.v22', 'ww.v21', 'ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
+        for (const oldK of ['ww.v27', 'ww.v26', 'ww.v25', 'ww.v24', 'ww.v23', 'ww.v22', 'ww.v21', 'ww.v20', 'ww.v19', 'ww.v18', 'ww.v17', 'ww.v16', 'ww.v15', 'ww.v14', 'ww.v13', 'ww.v12', 'ww.v11', 'ww.v10']) {
           const old = JSON.parse(localStorage.getItem(oldK) || 'null');
           if (old?.cloud && (old.cloud.driveUrl || old.cloud.binId)) {
             localStorage.setItem(CLOUD_KEY, JSON.stringify(old.cloud));
@@ -921,12 +921,53 @@
         );
       }
       if (r.id === 'p4') {
-        ch.inventory.push({
-          id: uid(), name: 'Anello Misterioso', cat: 'Anello', qty: 1, w: 0.05, equipped: true,
-          img: 'assets/gear/anello_misterioso.png',
-          note: 'Trovato nel Tunnel del Warlock · Proprietà ignote',
-          desc: 'Antico anello recuperato nel Tunnel del Warlock. Le sue proprietà magiche e la sua origine sono ancora sconosciute.',
-        });
+        ch.updated = Date.parse('2026-12-17T17:25:00Z');
+        ch.style = 'intellect';
+        ch.school = 'magizoo';
+        ch.spec = '';
+        ch.level = 3;
+        ch.year = 2;
+        ch.age = 12;
+        ch.abilities = { str: 8, dex: 12, con: 13, int: 16, wis: 14, cha: 12 };
+        ch.hp = { max: 21, cur: 21, temp: 0 };
+        ch.speed = 9;
+        ch.skills = { investigation: 1, creatures: 1, perception: 1, survival: 1 };
+        ch.metamagic = ['Incantesimo Distante'];
+        ch.spells = {
+          known: [
+            'Colloportus', 'Defodio', 'Tergeo', 'Bombarda', 'Devicto', 'Prior Incantato', 'Politio',
+            'Arresto Momentum', 'Diffindo', 'Glacius', 'Flipendo', 'Incendio', 'Nebulus', 'Perfusorius', 'Protego',
+            'Partis Temporus', 'Expelliarmus',
+          ],
+          fav: ['Protego', 'Expelliarmus', 'Bombarda'],
+        };
+        ch.bio = {
+          height: '',
+          weight: '',
+          eyes: 'Marroni',
+          skin: 'Veneta',
+          hair: 'Castani',
+          appearance: '',
+          personality: '',
+          ideals: '',
+          bonds: '',
+          flaws: '',
+          backstory: '',
+        };
+        ch.notes = 'Hinkypunk: creature magiche rare, intenzione e durata, pericolo bruciatura.\nAppunti sulla Profezia / oggetto magico trasfigurato (sfera di cristallo).\nFamiglio (non ancora attivo in scheda): Bob — Ragno luminescente.\nPuò ancora scegliere 1 trucchetto aggiuntivo (Intelletto Lv.3 = 7 trucchetti + Politio gratuito).\nPF stimati sulla media d8 (21 PF): da confermare con la pagina 1 cartacea.';
+        ch.inventory.push(
+          {
+            id: uid(), name: 'Anello Misterioso', cat: 'Anello', qty: 1, w: 0.05, equipped: true,
+            img: 'assets/gear/anello_misterioso.png',
+            note: 'Trovato nel Tunnel del Warlock · Proprietà ignote',
+            desc: 'Antico anello recuperato nel Tunnel del Warlock. Le sue proprietà magiche e la sua origine sono ancora sconosciute.',
+          },
+          {
+            id: uid(), name: 'Sale rosa', cat: 'Ingrediente', qty: 1, w: 0.5, equipped: false,
+            note: 'Da usare su Salinzucca',
+            desc: 'Sacchetto di sale rosa conservato da Livia per alimentare Salinzucca.',
+          }
+        );
       }
       if (r.id === 'p5') {
         ch.inventory.push({
