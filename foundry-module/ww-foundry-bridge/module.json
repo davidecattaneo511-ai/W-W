@@ -1,0 +1,45 @@
+{
+  "id": "ww-foundry-bridge",
+  "title": "Wands & Wizards · Console Regia Tavolo",
+  "description": "Collega il grimorio mobile Wands & Wizards a Foundry VTT in tempo reale (Firebase RTDB): ricevi azioni e incantesimi dai telefoni e lancia animazioni e suoni sulla TV.",
+  "version": "1.0.0",
+  "compatibility": {
+    "minimum": "11",
+    "verified": "13"
+  },
+  "authors": [
+    {
+      "name": "W&W Party"
+    }
+  ],
+  "esmodules": [
+    "scripts/main.js"
+  ],
+  "styles": [
+    "styles/console.css"
+  ],
+  "relationships": {
+    "recommends": [
+      {
+        "id": "sequencer",
+        "type": "module",
+        "reason": "Necessario per riprodurre animazioni e suoni sincronizzati sulla TV."
+      },
+      {
+        "id": "JB2A_DnD5e",
+        "type": "module",
+        "reason": "Libreria gratuita di animazioni magiche (.webm)."
+      },
+      {
+        "id": "monks-common-display",
+        "type": "module",
+        "reason": "Consigliato per pulire la finestra Foundry sulla TV orizzontale."
+      },
+      {
+        "id": "LockView",
+        "type": "module",
+        "reason": "Consigliato per bloccare zoom e scala della griglia per le minifigure LEGO."
+      }
+    ]
+  }
+}

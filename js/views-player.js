@@ -1319,6 +1319,7 @@
               <b>${esc(name)}</b>
               <div class="small muted">${esc(desc)}</div>
             </div>
+            ${window.FoundryBridge?.isConnected() ? `<button class="btn sm ghost" data-declare-act="${esc(name)}">Dichiara</button>` : ''}
           </div>`).join('')}
       </section>
 
@@ -1404,6 +1405,17 @@
       const sp = allSpells.find(s => s.name === el.dataset.castSp);
       if (sp) castSpell(sp, c, app);
     });
+    root.querySelectorAll('[data-declare-act]').forEach(el => el.onclick = () => {
+      const actName = el.dataset.declareAct;
+      const cat = uiState.actionTab;
+      const catLabel = cat === 'action' ? 'Azione' : cat === 'bonus' ? 'Azione Bonus' : cat === 'reaction' ? 'Reazione' : 'Movimento';
+      window.FoundryBridge?.sendAction({
+        type: cat === 'free' && /movimento/i.test(actName) ? 'move' : 'action',
+        category: catLabel,
+        name: actName,
+        time: catLabel,
+      });
+    });
 
     const handleApp = (mode) => {
       const r = rollCheck({ label: 'Smaterializzazione', bonus: d.castMod, mode });
@@ -1417,9 +1429,31 @@
   // ==========================================================
   // 3. INCANTESIMI & SLOT
   // ==========================================================
+  function declareSpell(sp, spentSlot = false) {
+    if (!window.FoundryBridge?.isConnected()) return;
+    window.FoundryBridge.sendAction({
+      type: 'spell',
+      category: 'Incantesimo',
+      name: sp.name,
+      sub: sp.sub || '',
+      level: sp.level,
+      school: sp.school || '',
+      time: sp.time || '',
+      range: sp.range || '',
+      damage: sp.damage || '',
+      dmgType: sp.dmgType || '',
+      save: sp.save || '',
+      spentSlot,
+    });
+  }
+
   function castSpell(sp, c, app) {
     if (sp.level === 0) {
-      toast(`Lanciato trucchetto ${sp.name}.`);
+      if (window.FoundryBridge?.isConnected()) {
+        declareSpell(sp, false);
+      } else {
+        toast(`Lanciato trucchetto ${sp.name}.`);
+      }
       return;
     }
     const d = derive(c);
@@ -1429,7 +1463,24 @@
     if (used >= max) { toast(`Slot di ${sp.level}° livello esauriti.`); return; }
     c.slotsUsed = c.slotsUsed || {};
     c.slotsUsed[sp.level] = used + 1;
-    toast(`Lanciato ${sp.name} (slot ${sp.level}°: ${max - used - 1}/${max} rimasti)`);
+    const sent = window.FoundryBridge?.isConnected();
+    toast(`Lanciato ${sp.name} (slot ${sp.level}°: ${max - used - 1}/${max} rimasti)${sent ? ' · inviato al tavolo' : ''}`);
+    if (sent) {
+      window.FoundryBridge.sendAction({
+        type: 'spell',
+        category: 'Incantesimo',
+        name: sp.name,
+        sub: sp.sub || '',
+        level: sp.level,
+        school: sp.school || '',
+        time: sp.time || '',
+        range: sp.range || '',
+        damage: sp.damage || '',
+        dmgType: sp.dmgType || '',
+        save: sp.save || '',
+        spentSlot: true,
+      }, { silent: true });
+    }
     app.save();
   }
 
@@ -1452,7 +1503,8 @@
         }
         app.save();
       },
-      onCast: sp.level > 0 ? () => castSpell(sp, c, app) : null,
+      onCast: isKnown ? () => castSpell(sp, c, app) : (sp.level > 0 ? () => castSpell(sp, c, app) : null),
+      onDeclare: window.FoundryBridge?.isConnected() ? () => declareSpell(sp, false) : null,
     });
   }
 

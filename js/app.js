@@ -162,15 +162,31 @@
 
     checkImportHash() {
       const h = window.location.hash || '';
+      if (h.startsWith('#foundry=')) {
+        try {
+          const b64 = decodeURIComponent(h.slice(9));
+          const json = decodeURIComponent(escape(atob(b64)));
+          const cfg = JSON.parse(json);
+          if (cfg && cfg.dbUrl && cfg.room && window.FoundryBridge) {
+            window.FoundryBridge.setConfig(cfg);
+            toast('Tavolo Foundry collegato! Ora puoi dichiarare le azioni.');
+          }
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        } catch (e) { console.error(e); }
+        return;
+      }
       if (h.startsWith('#cloud=')) {
         try {
           const b64 = decodeURIComponent(h.slice(7));
           const json = decodeURIComponent(escape(atob(b64)));
           const cfg = JSON.parse(json);
-          if (cfg && (cfg.driveUrl || cfg.binId)) {
+          if (cfg && (cfg.driveUrl || cfg.binId || cfg.foundry)) {
             this.state.cloud = { ...(this.state.cloud || {}), ...cfg, autoSync: true };
+            if (cfg.foundry?.dbUrl && cfg.foundry?.room && window.FoundryBridge) {
+              window.FoundryBridge.setConfig(cfg.foundry);
+            }
             Store.save(this.state);
-            toast('Cloud collegato! Sincronizzazione automatica attiva.');
+            toast(cfg.foundry ? 'Cloud e Tavolo Foundry collegati!' : 'Cloud collegato! Sincronizzazione automatica attiva.');
           }
           history.replaceState(null, '', window.location.pathname + window.location.search);
         } catch (e) { console.error(e); }
@@ -453,11 +469,12 @@
         ? (this.state.gm.session || 'Gestione della Campagna')
         : `${hs ? hs.it + ' · ' : ''}${(STYLES[p.char.style] || STYLES.willpower).it} Lv.${p.char.level || 1}`;
 
+      const foundryOn = !!window.FoundryBridge?.isConnected();
       top.innerHTML = `
         <div class="crest">${crest}</div>
         <div class="title">
           <b>${esc(title)}</b>
-          <span>${esc(sub)}</span>
+          <span>${esc(sub)}${foundryOn ? ' <span class="foundry-dot" title="Collegato al tavolo Foundry">● Tavolo Live</span>' : ''}</span>
         </div>
         <button class="iconbtn" id="profilePinBtn" title="Password e Backup">${I.lock()}</button>
         <button class="iconbtn" id="switchBtn" title="Cambia profilo">${I.users()}</button>
@@ -555,6 +572,7 @@
       const cur = this.state.current;
       const target = cur === 'gm' ? this.state.gm : this.currentPlayer();
       const cloud = this.state.cloud || { binId: '', apiKey: '' };
+      const fCfg = window.FoundryBridge?.getConfig?.() || { dbUrl: '', room: '' };
       openModal({
         title: 'Sicurezza, Condivisione & Cloud',
         body: `
@@ -598,6 +616,19 @@
               <label class="f">API Key<input id="cKey" type="password" value="${esc(cloud.apiKey || '')}" placeholder="$2a$10$..."></label>
             </div>
           </details>
+
+          <div class="divider">Tavolo Live · Foundry VTT</div>
+          <p class="small muted">Collega un <b>Firebase Realtime Database</b> gratuito per inviare incantesimi e azioni in tempo reale alla Console GM di Foundry (vedi <code>FOUNDRY_SETUP.md</code>).</p>
+          <label class="f">URL Firebase Realtime DB
+            <input id="fDbUrl" value="${esc(fCfg.dbUrl || '')}" placeholder="https://tuo-progetto-default-rtdb.europe-west1.firebasedatabase.app">
+          </label>
+          <label class="f">Codice Stanza / Tavolo (uguale a Foundry)
+            <input id="fRoom" value="${esc(fCfg.room || '')}" placeholder="es. hogwarts-anno2-x9k2">
+          </label>
+          <div class="grid2" style="margin-bottom:8px">
+            <button class="btn sm house" id="fTestBtn">Salva &amp; Testa</button>
+            <button class="btn sm ghost" id="fCopyLinkBtn">Copia Link Tavolo</button>
+          </div>
         `,
         onMount: (m) => {
           const sp = m.querySelector('#savePinBtn');
@@ -631,6 +662,7 @@
             toast('Backup completo esportato.');
           };
           const saveCloudCfg = () => {
+            const fCur = window.FoundryBridge?.getConfig?.() || {};
             this.state.cloud = {
               mode: 'drive',
               driveUrl: m.querySelector('#cDriveUrl').value.trim(),
@@ -638,6 +670,7 @@
               autoSync: m.querySelector('#cAuto').checked,
               binId: m.querySelector('#cBin').value.trim(),
               apiKey: m.querySelector('#cKey').value.trim(),
+              ...(fCur.dbUrl && fCur.room ? { foundry: fCur } : {}),
             };
             Store.save(this.state);
             return this.state.cloud;
@@ -652,18 +685,58 @@
             closeModal();
           };
           m.querySelector('#copyCloudLinkBtn').onclick = async () => {
+            const fSaved = window.FoundryBridge?.setConfig({
+              dbUrl: m.querySelector('#fDbUrl').value,
+              room: m.querySelector('#fRoom').value,
+            });
             const cfg = saveCloudCfg();
             if (!cfg.driveUrl && !cfg.binId) { toast('Inserisci prima URL e Token di Drive.'); return; }
             const shareCfg = cfg.driveUrl
               ? { mode: 'drive', driveUrl: cfg.driveUrl, token: cfg.token, autoSync: true }
               : { mode: 'jsonbin', binId: cfg.binId, apiKey: cfg.apiKey, autoSync: true };
+            if (fSaved?.dbUrl && fSaved?.room) shareCfg.foundry = fSaved;
             const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(shareCfg))));
             const url = `${window.location.origin}${window.location.pathname}#cloud=${encodeURIComponent(b64)}`;
             try {
               await navigator.clipboard.writeText(url);
-              toast('Link Invito Cloud copiato! Invialo ai giocatori.');
+              toast(shareCfg.foundry ? 'Link Invito (Cloud + Foundry) copiato!' : 'Link Invito Cloud copiato! Invialo ai giocatori.');
             } catch {
               prompt('Copia questo link invito:', url);
+            }
+          };
+          m.querySelector('#fTestBtn').onclick = async () => {
+            const saved = window.FoundryBridge?.setConfig({
+              dbUrl: m.querySelector('#fDbUrl').value,
+              room: m.querySelector('#fRoom').value,
+            });
+            if (!saved?.dbUrl && !saved?.room) {
+              toast('Collegamento Foundry rimosso.');
+              this.render();
+              return;
+            }
+            const res = await window.FoundryBridge.testConnection();
+            if (res.ok) {
+              toast('Connessione a Firebase riuscita! Tavolo Live attivo.');
+              this.render();
+            } else {
+              toast('Errore: ' + res.error, 4000);
+            }
+          };
+          m.querySelector('#fCopyLinkBtn').onclick = async () => {
+            const saved = window.FoundryBridge?.setConfig({
+              dbUrl: m.querySelector('#fDbUrl').value,
+              room: m.querySelector('#fRoom').value,
+            });
+            if (!saved?.dbUrl || !saved?.room) {
+              toast('Inserisci prima URL Firebase e Codice Stanza.');
+              return;
+            }
+            const url = window.FoundryBridge.buildInviteUrl();
+            try {
+              await navigator.clipboard.writeText(url);
+              toast('Link Tavolo Foundry copiato! Invialo su WhatsApp.');
+            } catch {
+              prompt('Copia questo link tavolo:', url);
             }
           };
           m.querySelector('#impFile').onchange = (e) => {

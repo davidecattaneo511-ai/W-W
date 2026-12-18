@@ -203,8 +203,12 @@
       const blocked = !opts.isKnown && opts.elig && !opts.elig.ok;
       footBtns.push(`<button class="btn ${opts.isKnown ? 'ghost' : blocked ? 'ghost' : 'house'}" id="spKnownBtn" ${blocked ? 'disabled' : ''}>${opts.isKnown ? 'Nei tuoi incantesimi' : blocked ? 'Non apprendibile' : '+ Impara incantesimo'}</button>`);
     }
-    if (opts.onCast && sp.level > 0) {
-      footBtns.push(`<button class="btn" id="spCastBtn">Lancia (slot ${sp.level}°)</button>`);
+    if (opts.onCast) {
+      const castLabel = sp.level > 0 ? `Lancia (slot ${sp.level}°)` : 'Lancia (Trucchetto)';
+      footBtns.push(`<button class="btn" id="spCastBtn">${castLabel}</button>`);
+    }
+    if (opts.onDeclare) {
+      footBtns.push(`<button class="btn house" id="spDeclareBtn">Dichiara al tavolo</button>`);
     }
     if (sp.damage && /\d+d\d+/i.test(sp.damage)) {
       const m = /\d+d\d+/i.exec(sp.damage);
@@ -220,6 +224,8 @@
         if (kb && opts.onToggleKnown) kb.onclick = () => { opts.onToggleKnown(); closeModal(); };
         const cb = m.querySelector('#spCastBtn');
         if (cb && opts.onCast) cb.onclick = () => { opts.onCast(); closeModal(); };
+        const db = m.querySelector('#spDeclareBtn');
+        if (db && opts.onDeclare) db.onclick = () => { opts.onDeclare(); closeModal(); };
         const rb = m.querySelector('#spRollDmg');
         if (rb) rb.onclick = () => {
           const expr = /\d+d\d+/i.exec(sp.damage)[0];

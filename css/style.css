@@ -889,3 +889,14 @@ body.cesura-mode .wand-bar {
   filter: grayscale(1) brightness(.6);
 }
 .pip.slot-img-pip:active { transform: scale(.88); }
+
+/* Indicatore collegamento Tavolo Live (Foundry VTT) */
+.foundry-dot {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: .72rem;
+  font-weight: 600;
+  color: #5ee68a;
+  letter-spacing: .02em;
+  text-shadow: 0 0 6px rgba(94, 230, 138, .45);
+}

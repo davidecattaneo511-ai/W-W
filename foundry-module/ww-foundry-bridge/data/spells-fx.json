@@ -1,0 +1,286 @@
+{
+  "_note": "Puoi personalizzare qualsiasi incantesimo usando il nome esatto del grimorio. I file JB2A vengono scelti in ordine (il primo disponibile in JB2A Free/Patreon). Per usare una tua animazione .webm metti 'customFile': 'modules/ww-foundry-bridge/assets/nome.webm'. Per l'audio metti i file .ogg/.mp3 in modules/ww-foundry-bridge/sounds/.",
+  "spells": {
+    "Expelliarmus": {
+      "type": "projectile",
+      "files": ["jb2a.eldritch_blast.dark_red", "jb2a.eldritch_blast.orange", "jb2a.fire_bolt.orange", "jb2a.magic_missile.purple"],
+      "tint": "#ff2e2e",
+      "impactFiles": ["jb2a.impact.004.orange", "jb2a.impact.010.orange"],
+      "impactScale": 0.75,
+      "shake": { "duration": 200, "strength": 8 },
+      "sound": "modules/ww-foundry-bridge/sounds/expelliarmus.ogg"
+    },
+    "Stupeficium": {
+      "type": "projectile",
+      "files": ["jb2a.eldritch_blast.dark_red", "jb2a.magic_missile.orange", "jb2a.fire_bolt.orange"],
+      "tint": "#ff3b1f",
+      "impactFiles": ["jb2a.impact.004.orange", "jb2a.impact.010.blue"],
+      "impactScale": 0.9,
+      "shake": { "duration": 260, "strength": 11 },
+      "sound": "modules/ww-foundry-bridge/sounds/stupeficium.ogg"
+    },
+    "Protego": {
+      "type": "self",
+      "files": ["jb2a.shield.01.intro.blue", "jb2a.shield.01.complete.01.blue", "jb2a.shield.03.intro.blue"],
+      "tint": "#7dd3fc",
+      "scaleToObject": 1.8,
+      "attach": true,
+      "sound": "modules/ww-foundry-bridge/sounds/protego.ogg"
+    },
+    "Protego Maxima": {
+      "type": "self",
+      "files": ["jb2a.shield.01.complete.01.blue", "jb2a.shield.03.complete.01.blue"],
+      "tint": "#bae6fd",
+      "scaleToObject": 3.5,
+      "persist": true,
+      "attach": true,
+      "sound": "modules/ww-foundry-bridge/sounds/protego_maxima.ogg"
+    },
+    "Protego Totalum": {
+      "type": "self",
+      "files": ["jb2a.shield.01.complete.01.blue", "jb2a.magic_signs.circle.02.abjuration.loop.blue"],
+      "tint": "#93c5fd",
+      "scaleToObject": 4.0,
+      "persist": true,
+      "sound": "modules/ww-foundry-bridge/sounds/protego_maxima.ogg"
+    },
+    "Lumos/Nox": {
+      "type": "self",
+      "files": ["jb2a.token_border.circle.spinning.blue.001", "jb2a.light.01.outro.yellow", "jb2a.healing_generic.400px.yellow"],
+      "tint": "#fff6cc",
+      "scaleToObject": 1.6,
+      "opacity": 0.7,
+      "persist": true,
+      "attach": true,
+      "sound": "modules/ww-foundry-bridge/sounds/lumos.ogg"
+    },
+    "Lumos Maxima": {
+      "type": "aoe",
+      "files": ["jb2a.explosion.01.orange", "jb2a.healing_generic.400px.yellow"],
+      "tint": "#fff9db",
+      "scale": 1.5,
+      "sound": "modules/ww-foundry-bridge/sounds/lumos.ogg"
+    },
+    "Incendio": {
+      "type": "cone",
+      "files": ["jb2a.burning_hands.01.orange", "jb2a.burning_hands.02.orange"],
+      "scale": 0.9,
+      "sound": "modules/ww-foundry-bridge/sounds/incendio.ogg"
+    },
+    "Incendio Glacia": {
+      "type": "cone",
+      "files": ["jb2a.burning_hands.01.orange", "jb2a.cone_of_cold.blue"],
+      "tint": "#38bdf8",
+      "scale": 0.9,
+      "sound": "modules/ww-foundry-bridge/sounds/incendio.ogg"
+    },
+    "Bombarda": {
+      "type": "target",
+      "files": ["jb2a.explosion.01.orange", "jb2a.fireball.explosion.orange"],
+      "tint": "#ff9f43",
+      "scale": 0.7,
+      "shake": { "duration": 300, "strength": 13 },
+      "sound": "modules/ww-foundry-bridge/sounds/bombarda.ogg"
+    },
+    "Confringo": {
+      "type": "aoe",
+      "files": ["jb2a.fireball.explosion.orange", "jb2a.explosion.01.orange"],
+      "scale": 1.0,
+      "shake": { "duration": 380, "strength": 16 },
+      "sound": "modules/ww-foundry-bridge/sounds/confringo.ogg"
+    },
+    "Reducto": {
+      "type": "projectile",
+      "files": ["jb2a.eldritch_blast.lightblue", "jb2a.ray_of_frost.blue", "jb2a.fire_bolt.blue"],
+      "tint": "#60a5fa",
+      "impactFiles": ["jb2a.explosion.01.blue", "jb2a.explosion.01.orange"],
+      "impactScale": 0.65,
+      "shake": { "duration": 260, "strength": 12 },
+      "sound": "modules/ww-foundry-bridge/sounds/reducto.ogg"
+    },
+    "Aguamenti": {
+      "type": "cone",
+      "files": ["jb2a.cone_of_cold.blue", "jb2a.burning_hands.01.orange"],
+      "tint": "#0ea5e9",
+      "scale": 0.9,
+      "sound": "modules/ww-foundry-bridge/sounds/aguamenti.ogg"
+    },
+    "Accio": {
+      "type": "projectile",
+      "files": ["jb2a.magic_missile.purple", "jb2a.ray_of_frost.blue"],
+      "tint": "#c4b5fd",
+      "sound": "modules/ww-foundry-bridge/sounds/accio.ogg"
+    },
+    "Depulso": {
+      "type": "projectile",
+      "files": ["jb2a.eldritch_blast.lightblue", "jb2a.ray_of_frost.blue"],
+      "tint": "#e0f2fe",
+      "impactFiles": ["jb2a.impact.010.blue", "jb2a.impact.004.orange"],
+      "shake": { "duration": 220, "strength": 10 },
+      "sound": "modules/ww-foundry-bridge/sounds/depulso.ogg"
+    },
+    "Diffindo": {
+      "type": "target",
+      "files": ["jb2a.claw.400px.red", "jb2a.impact.004.orange", "jb2a.melee_generic.slash.01.orange"],
+      "tint": "#f87171",
+      "scaleToObject": 1.6,
+      "sound": "modules/ww-foundry-bridge/sounds/diffindo.ogg"
+    },
+    "Sectumsempra": {
+      "type": "target",
+      "files": ["jb2a.claw.400px.red", "jb2a.melee_generic.slash.01.orange"],
+      "tint": "#dc2626",
+      "scaleToObject": 2.0,
+      "shake": { "duration": 260, "strength": 12 },
+      "sound": "modules/ww-foundry-bridge/sounds/sectumsempra.ogg"
+    },
+    "Wingardium Leviosa": {
+      "type": "target",
+      "files": ["jb2a.healing_generic.400px.blue", "jb2a.token_border.circle.spinning.blue.001"],
+      "tint": "#fde68a",
+      "scaleToObject": 1.5,
+      "sound": "modules/ww-foundry-bridge/sounds/wingardium.ogg"
+    },
+    "Petrificus Totalus": {
+      "type": "projectile",
+      "files": ["jb2a.ray_of_frost.blue", "jb2a.magic_missile.blue"],
+      "tint": "#e2e8f0",
+      "impactFiles": ["jb2a.impact.010.blue"],
+      "sound": "modules/ww-foundry-bridge/sounds/petrificus.ogg"
+    },
+    "Incarceramus": {
+      "type": "target",
+      "files": ["jb2a.entangle.green", "jb2a.web.01.white"],
+      "tint": "#d6b37c",
+      "scaleToObject": 1.7,
+      "sound": "modules/ww-foundry-bridge/sounds/incarceramus.ogg"
+    },
+    "Impedimenta": {
+      "type": "projectile",
+      "files": ["jb2a.ray_of_frost.blue", "jb2a.eldritch_blast.lightblue"],
+      "tint": "#38bdf8",
+      "impactFiles": ["jb2a.impact.010.blue"],
+      "sound": "modules/ww-foundry-bridge/sounds/impedimenta.ogg"
+    },
+    "Finite Incantatem": {
+      "type": "target",
+      "files": ["jb2a.dispel_magic.01.blue", "jb2a.impact.010.blue", "jb2a.shield.01.outro.blue"],
+      "tint": "#f8fafc",
+      "scaleToObject": 2.0,
+      "sound": "modules/ww-foundry-bridge/sounds/finite.ogg"
+    },
+    "Epismendo": {
+      "type": "target",
+      "files": ["jb2a.cure_wounds.400px.blue", "jb2a.healing_generic.400px.green", "jb2a.healing_generic.400px.yellow"],
+      "tint": "#4ade80",
+      "scaleToObject": 1.6,
+      "sound": "modules/ww-foundry-bridge/sounds/healing.ogg"
+    },
+    "Expecto Patronum": {
+      "type": "cone",
+      "files": ["jb2a.cone_of_cold.blue", "jb2a.gust_of_wind.veryfast"],
+      "tint": "#e0f2fe",
+      "scale": 1.1,
+      "sound": "modules/ww-foundry-bridge/sounds/patronus.ogg"
+    },
+    "Avada Kedavra": {
+      "type": "projectile",
+      "files": ["jb2a.lightning_bolt.narrow.blue", "jb2a.eldritch_blast.green", "jb2a.eldritch_blast.lightgreen"],
+      "tint": "#22c55e",
+      "impactFiles": ["jb2a.explosion.01.orange", "jb2a.impact.010.blue"],
+      "impactScale": 1.1,
+      "shake": { "duration": 450, "strength": 20 },
+      "sound": "modules/ww-foundry-bridge/sounds/avada_kedavra.ogg"
+    },
+    "Crucio": {
+      "type": "projectile",
+      "files": ["jb2a.lightning_bolt.narrow.blue", "jb2a.eldritch_blast.purple", "jb2a.eldritch_blast.dark_red"],
+      "tint": "#ef4444",
+      "shake": { "duration": 380, "strength": 15 },
+      "sound": "modules/ww-foundry-bridge/sounds/crucio.ogg"
+    },
+    "Rictusempra": {
+      "type": "projectile",
+      "files": ["jb2a.magic_missile.purple", "jb2a.magic_missile.yellow"],
+      "tint": "#c084fc",
+      "sound": "modules/ww-foundry-bridge/sounds/default_charm.ogg"
+    },
+    "Flipendo": {
+      "type": "projectile",
+      "files": ["jb2a.fire_bolt.blue", "jb2a.ray_of_frost.blue"],
+      "tint": "#60a5fa",
+      "impactFiles": ["jb2a.impact.010.blue"],
+      "sound": "modules/ww-foundry-bridge/sounds/default_charm.ogg"
+    },
+    "Alohomora": {
+      "type": "target",
+      "files": ["jb2a.healing_generic.400px.yellow", "jb2a.impact.010.blue"],
+      "tint": "#fde047",
+      "scaleToObject": 1.2,
+      "sound": "modules/ww-foundry-bridge/sounds/alohomora.ogg"
+    },
+    "Arresto Momentum": {
+      "type": "target",
+      "files": ["jb2a.shield.01.intro.blue", "jb2a.healing_generic.400px.blue"],
+      "tint": "#a5f3fc",
+      "scaleToObject": 1.6,
+      "sound": "modules/ww-foundry-bridge/sounds/default_charm.ogg"
+    }
+  },
+  "defaults": {
+    "Charm": {
+      "type": "projectile",
+      "files": ["jb2a.magic_missile.purple", "jb2a.ray_of_frost.blue"],
+      "tint": "#93c5fd",
+      "sound": "modules/ww-foundry-bridge/sounds/default_charm.ogg"
+    },
+    "Curse": {
+      "type": "projectile",
+      "files": ["jb2a.eldritch_blast.purple", "jb2a.fire_bolt.orange"],
+      "tint": "#f43f5e",
+      "impactFiles": ["jb2a.impact.004.orange"],
+      "sound": "modules/ww-foundry-bridge/sounds/default_curse.ogg"
+    },
+    "Transfiguration": {
+      "type": "target",
+      "files": ["jb2a.healing_generic.400px.yellow", "jb2a.impact.010.blue"],
+      "tint": "#fbbf24",
+      "scaleToObject": 1.5,
+      "sound": "modules/ww-foundry-bridge/sounds/default_transfiguration.ogg"
+    },
+    "Healing": {
+      "type": "target",
+      "files": ["jb2a.healing_generic.400px.green", "jb2a.cure_wounds.400px.blue"],
+      "tint": "#4ade80",
+      "scaleToObject": 1.5,
+      "sound": "modules/ww-foundry-bridge/sounds/healing.ogg"
+    },
+    "Divination": {
+      "type": "self",
+      "files": ["jb2a.healing_generic.400px.blue", "jb2a.token_border.circle.spinning.blue.001"],
+      "tint": "#c4b5fd",
+      "scaleToObject": 1.6,
+      "sound": "modules/ww-foundry-bridge/sounds/default_charm.ogg"
+    },
+    "_default": {
+      "type": "projectile",
+      "files": ["jb2a.magic_missile.purple", "jb2a.fire_bolt.orange"],
+      "tint": "#d4af37",
+      "sound": "modules/ww-foundry-bridge/sounds/default_charm.ogg"
+    }
+  },
+  "action": {
+    "move": {
+      "type": "self",
+      "files": ["jb2a.token_border.circle.spinning.blue.001"],
+      "tint": "#38bdf8",
+      "scaleToObject": 1.35
+    },
+    "_default": {
+      "type": "self",
+      "files": ["jb2a.token_border.circle.spinning.blue.001"],
+      "tint": "#f0d07a",
+      "scaleToObject": 1.35
+    }
+  }
+}
