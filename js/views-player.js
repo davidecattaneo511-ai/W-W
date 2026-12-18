@@ -176,19 +176,26 @@
         </section>` : ''}
 
       <!-- FAMIGLIO (ANIMALE DA COMPAGNIA) -->
-      ${!(c.house === 'House-elf' || c.style === 'houseelf') && c.petData ? `
+      ${!(c.house === 'House-elf' || c.style === 'houseelf') && c.petData ? (() => {
+        const withMe = c.petData.withOwner !== false;
+        return `
         <section class="card">
-          <h2>Famiglio <span class="small muted act">Tocca per aprire la scheda</span></h2>
-          <div class="item pet-banner" id="petDetailBtn" style="cursor:pointer;border:0;padding:4px 0">
+          <h2>Famiglio
+            <span class="act row" style="gap:6px;align-items:center">
+              <button class="btn sm ${withMe ? 'house' : 'ghost'}" id="petWithToggleBtn" title="Cambia se il famiglio è con te o lasciato al sicuro">${withMe ? 'Con sé' : 'Al sicuro'}</button>
+            </span>
+          </h2>
+          <div class="item pet-banner" id="petDetailBtn" style="cursor:pointer;border:0;padding:4px 0;${withMe ? '' : 'opacity:.65'}">
             <div class="pet-thumb"><img src="${esc(c.petData.img)}" alt="${esc(c.petData.name)}"></div>
             <div class="main">
-              <b>${esc(c.petData.name)}</b>
+              <b>${esc(c.petData.name)} <span class="chip ${withMe ? 'bonus-tag' : 'sch-tag'}" style="font-size:.62rem;padding:1px 6px">${withMe ? 'Presente' : 'Non con te'}</span></b>
               <div class="sub">${esc(c.petData.species)}</div>
               <div class="small muted">CA ${esc(c.petData.ac)} · PF ${esc(c.petData.hp)} · ${esc(c.petData.weight)} · Valore ${esc(c.petData.value)}</div>
             </div>
             <span class="btn sm ghost">Scheda</span>
           </div>
-        </section>` : ''}
+        </section>`;
+      })() : ''}
 
       <!-- VESTIARIO & EQUIPAGGIAMENTO -->
       <section class="card">
@@ -442,6 +449,13 @@
     if (wdBtn) wdBtn.onclick = () => openWandModal(c);
     const petBtn = root.querySelector('#petDetailBtn');
     if (petBtn) petBtn.onclick = () => openPetModal(c, app);
+    const petTog = root.querySelector('#petWithToggleBtn');
+    if (petTog && c.petData) petTog.onclick = (e) => {
+      e.stopPropagation();
+      c.petData.withOwner = c.petData.withOwner === false;
+      app.save();
+      toast(c.petData.withOwner ? `${c.petData.name} è ora con te.` : `${c.petData.name} lasciato al sicuro (dormitorio / gabbia).`);
+    };
     const petMeta = root.querySelector('#petMetaTrigger');
     if (petMeta) petMeta.onclick = () => openPetModal(c, app);
     root.querySelectorAll('[data-view-it]').forEach(el => el.onclick = () => {
@@ -1077,11 +1091,15 @@
       const m = Math.floor((v - 10) / 2);
       return `<div class="stat"><div class="v">${v}</div><div class="l">${it} (${m >= 0 ? '+' : ''}${m})</div></div>`;
     }).join('');
+    const withMe = pet.withOwner !== false;
     openModal({
       title: `Famiglio · ${pet.name}`,
       body: `
         <div class="center" style="margin-bottom:10px">
-          <img src="${esc(pet.img)}" alt="${esc(pet.name)}" style="max-width:210px;max-height:210px;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35))">
+          <img src="${esc(pet.img)}" alt="${esc(pet.name)}" style="max-width:210px;max-height:210px;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35));${withMe ? '' : 'opacity:.6'}">
+          <div style="margin-top:6px">
+            <button class="btn sm ${withMe ? 'house' : 'ghost'}" id="modalPetWithBtn">${withMe ? 'Stato: Con sé (tocca per cambiare)' : 'Stato: Lasciato al sicuro (tocca per portare con te)'}</button>
+          </div>
         </div>
         <dl class="kv">
           <dt>Specie</dt><dd>${esc(pet.species)}</dd>
@@ -1105,6 +1123,12 @@
         <button class="btn house grow" id="closePetBtn">Chiudi</button>
       `,
       onMount: (m) => {
+        const mw = m.querySelector('#modalPetWithBtn');
+        if (mw) mw.onclick = () => {
+          pet.withOwner = pet.withOwner === false;
+          app.save();
+          openPetModal(c, app);
+        };
         m.querySelector('#renamePetBtn').onclick = () => {
           const nm = prompt('Nuovo nome per il famiglio:', pet.name || '');
           if (!nm || !nm.trim()) return;
