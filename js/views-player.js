@@ -101,7 +101,7 @@
             <div class="portrait-box">
               ${(() => {
                 const isGhost = !!c.cesuraActive && (c.hasCesura || /robert flint/i.test(c.name || ''));
-                const pSrc = isGhost ? 'assets/portraits/anno_2_face/robert_ghost.png?v=23' : c.portrait;
+                const pSrc = isGhost ? 'assets/portraits/anno_2_face/robert_ghost.webp?v=23' : c.portrait;
                 return pSrc
                   ? `<img src="${esc(pSrc)}" alt="${esc(c.name)}">`
                   : `<div class="ph">${I.portrait()}<span>Ritratto</span></div>`;
@@ -203,7 +203,7 @@
           <button class="btn sm ghost act" id="manageGearBtn">Gestisci</button>
         </h2>
         ${d.equipped.length ? d.equipped.map(it => {
-          const imgSrc = it.img || (/^bacchetta$/i.test(it.name) && c.wand?.img ? c.wand.img : '') || (/mantell.*invernal/i.test(it.name) ? 'assets/gear/mantello_invernale_tassorosso.png' : '');
+          const imgSrc = it.img || (/^bacchetta$/i.test(it.name) && c.wand?.img ? c.wand.img : '') || (/mantell.*invernal/i.test(it.name) ? 'assets/gear/mantello_invernale_tassorosso.webp' : '');
           return `
             <div class="item">
               <div class="gear-thumb" data-view-it="${esc(it.id)}" style="cursor:pointer">
@@ -436,7 +436,7 @@
     root.querySelector('#portraitTrigger').onclick = () => {
       const isGhost = !!c.cesuraActive && (c.hasCesura || /robert flint/i.test(c.name || ''));
       const fullImg = isGhost
-        ? 'assets/portraits/anno_2/robert_ghost.png?v=23'
+        ? 'assets/portraits/anno_2/robert_ghost.webp?v=23'
         : (c.portraitFull || (c.portrait ? c.portrait.replace('anno_2_face/', 'anno_2/') : ''));
       if (!fullImg) return;
       openModal({
@@ -1492,7 +1492,7 @@
             <div class="slotrow">
               <div class="lv">${lv}° liv.</div>
               <div class="pips">
-                ${Array.from({ length: max }, (_, i) => `<button class="pip ${i < (max - used) ? '' : 'used'}" data-slot-lv="${lv}" data-slot-i="${i}" aria-label="Slot ${lv}"></button>`).join('')}
+                ${Array.from({ length: max }, (_, i) => `<button class="pip slot-img-pip ${i < (max - used) ? '' : 'used'}" data-slot-lv="${lv}" data-slot-i="${i}" aria-label="Slot ${lv}"><img src="assets/miscellaneous/slot.webp" alt=""></button>`).join('')}
               </div>
               <span class="small muted" style="margin-left:auto">${max - used}/${max}</span>
             </div>`;
@@ -1676,13 +1676,13 @@
           <h2>Monete del Mondo Magico</h2>
           <div class="small muted" style="margin-bottom:10px">1 Galeone = 17 Falci = 493 Zellini · 1 Rubino = 20 Galeoni</div>
           ${[
-            ['g', 'G', 'Galeoni (Oro)', '17 Falci'],
-            ['s', 'F', 'Falci (Argento)', '29 Zellini'],
-            ['k', 'Z', 'Zellini (Bronzo)', 'Valuta base'],
-            ['r', 'R', 'Rubini Gringott', '20 Galeoni'],
-          ].map(([key, sym, nm, sub]) => `
+            ['r', 'assets/money/rubino_gringott.webp', 'Rubini Gringott', '20 Galeoni'],
+            ['g', 'assets/money/galeone.webp', 'Galeoni (Oro)', '17 Falci'],
+            ['s', 'assets/money/falce.webp', 'Falci (Argento)', '29 Zellini'],
+            ['k', 'assets/money/zellino.webp', 'Zellini (Bronzo)', 'Valuta base'],
+          ].map(([key, img, nm, sub]) => `
             <div class="coin">
-              <div class="disc ${key}">${sym}</div>
+              <div class="coin-img"><img src="${img}" alt="${nm}"></div>
               <div class="grow">
                 <div class="amt">${c.wallet[key] || 0}</div>
                 <div class="nm">${nm} · ${sub}</div>
@@ -2018,7 +2018,7 @@
           cur.inventory = cur.inventory || [];
           const pack = CATALOG.find(x => /pacchetto studente/i.test(x.name)) || {
             name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', w: 13.4,
-            img: 'assets/gear/pacchetto_studente_standard.png',
+            img: 'assets/gear/pacchetto_studente_standard.webp',
             note: '13,4 lb · Borsa, 3 abiti, cappello, 2 pergamene, 3 piume, 2 inchiostri',
           };
           const container = (hasBag && m.querySelector('#catInBag')?.checked) ? 'Valigia Espandibile' : '';

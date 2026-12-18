@@ -106,16 +106,16 @@
     // Stemmi araldici delle Casate estratti dal manuale (sfondo trasparente)
     houseCrest: (house, cls = 'crest-svg') => {
       const pdfCrests = {
-        Gryffindor: 'assets/crests/gryffindor.png',
-        Hufflepuff: 'assets/crests/hufflepuff.png',
-        Ravenclaw: 'assets/crests/ravenclaw.png',
-        Slytherin: 'assets/crests/slytherin.png',
-        Beauxbatons: 'assets/crests/beauxbatons.png',
-        Durmstrang: 'assets/crests/durmstrang.png',
-        'Horned Serpent': 'assets/crests/horned_serpent.png',
-        Wampus: 'assets/crests/wampus.png',
-        Thunderbird: 'assets/crests/thunderbird.png',
-        Pukwudgie: 'assets/crests/pukwudgie.png',
+        Gryffindor: 'assets/crests/gryffindor.webp',
+        Hufflepuff: 'assets/crests/hufflepuff.webp',
+        Ravenclaw: 'assets/crests/ravenclaw.webp',
+        Slytherin: 'assets/crests/slytherin.webp',
+        Beauxbatons: 'assets/crests/beauxbatons.webp',
+        Durmstrang: 'assets/crests/durmstrang.webp',
+        'Horned Serpent': 'assets/crests/horned_serpent.webp',
+        Wampus: 'assets/crests/wampus.webp',
+        Thunderbird: 'assets/crests/thunderbird.webp',
+        Pukwudgie: 'assets/crests/pukwudgie.webp',
       };
       if (pdfCrests[house]) {
         return `<img class="${cls} crest-img" src="${pdfCrests[house]}" alt="${house}">`;

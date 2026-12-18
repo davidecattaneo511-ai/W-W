@@ -163,7 +163,7 @@
   const SCHOOL_IT = { Charm: 'Incantesimi', Curse: 'Maledizioni', Transfiguration: 'Trasfigurazione', Healing: 'Guarigione', Divination: 'Divinazione' };
 
   const CATALOG = [
-    { name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', w: 13.4, price: '12 g', img: 'assets/gear/pacchetto_studente_standard.png', note: '13,4 lb · Borsa, 3 abiti, cappello, 2 pergamene, 3 piume, 2 inchiostri' },
+    { name: 'Pacchetto Studente Standard', cat: 'Equipaggiamento', w: 13.4, price: '12 g', img: 'assets/gear/pacchetto_studente_standard.webp', note: '13,4 lb · Borsa, 3 abiti, cappello, 2 pergamene, 3 piume, 2 inchiostri' },
     { name: 'Bacchetta', cat: 'Equipaggiamento', w: 0.2, price: '7 g', note: 'Ollivander · Diagon Alley' },
     { name: 'Zaino scolastico', cat: 'Equipaggiamento', w: 2, price: '2 g' },
     { name: 'Veste da lavoro (nera)', cat: 'Vestiario', w: 3, qty: 3, price: '6 g', note: 'Set da 3 vesti (2 g cad.)' },
@@ -377,10 +377,10 @@
   const FREE_SPELLS = ['Politio'];
 
   const HOUSE_CLOAKS = {
-    Gryffindor: 'assets/gear/mantello_invernale_grifondoro.png',
-    Hufflepuff: 'assets/gear/mantello_invernale_tassorosso.png',
-    Ravenclaw: 'assets/gear/mantello_invernale_corvonero.png',
-    Slytherin: 'assets/gear/mantello_invernale_serpeverde.png',
+    Gryffindor: 'assets/gear/mantello_invernale_grifondoro.webp',
+    Hufflepuff: 'assets/gear/mantello_invernale_tassorosso.webp',
+    Ravenclaw: 'assets/gear/mantello_invernale_corvonero.webp',
+    Slytherin: 'assets/gear/mantello_invernale_serpeverde.webp',
   };
 
   const DEFAULT_CLOAK = (house) => ({
@@ -390,7 +390,7 @@
     qty: 1,
     w: 20,
     equipped: true,
-    img: HOUSE_CLOAKS[house] || 'assets/gear/mantello_invernale_tassorosso.png',
+    img: HOUSE_CLOAKS[house] || 'assets/gear/mantello_invernale_tassorosso.webp',
     note: 'CA 11 + DES (max 2) · Svantaggio a Furtività',
     desc: 'Pesante mantello invernale richiesto per la frequenza ad Hogwarts. Protegge dal freddo e nasconde parzialmente i movimenti nei duelli (CA 11 + mod. DES, max 2), ma il peso e l\'ingombro impongono Svantaggio alle prove di Destrezza (Furtività).',
   });
@@ -402,7 +402,7 @@
     qty: 1,
     w: 13.4,
     equipped: false,
-    img: 'assets/gear/pacchetto_studente_standard.png',
+    img: 'assets/gear/pacchetto_studente_standard.webp',
     note: '13,4 lb · Borsa (2), 3 abiti (9), cappello (1), 2 pergamene (1), 3 piume (0), 2 inchiostri (0,4)',
     desc: 'Dotazione standard richiesta per gli studenti di Hogwarts: borsa scolastica (2 lb), 3 completi da lavoro neri (9 lb), cappello a punta nero (1 lb), 2 rotoli di pergamena da 3 m (1 lb), 3 piume (0 lb) e 2 boccette d\'inchiostro nero (0,4 lb). Peso totale: 13,4 lb.',
   });
@@ -546,22 +546,22 @@
   };
 
   const POTION_IMG_MAP = [
-    ['baruffio', 'assets/potions/p_2086.png'],
-    ['bellezza|estetizz', 'assets/potions/p_2087.png'],
-    ['sconcertant', 'assets/potions/p_2088.png'],
-    ['pace', 'assets/potions/p_2180.png'],
-    ['sonno senza sogni', 'assets/potions/p_2181.png'],
-    ['exstimulo', 'assets/potions/p_2288.png'],
-    ['ignifug|protezione dal fuoco', 'assets/potions/p_2289.png'],
-    ['resistenza|girding', 'assets/potions/p_2290.png'],
-    ['invisibilit', 'assets/potions/p_2398.png'],
-    ['erbicida', 'assets/potions/p_2399.png'],
-    ['memoria', 'assets/potions/p_2400.png'],
-    ['soporifer', 'assets/potions/p_2492.png'],
-    ['animali|pet tonic', 'assets/potions/p_2493.png'],
-    ['svegliatutto|occhiaperti', 'assets/potions/p_2549.png'],
-    ['sviluppant', 'assets/potions/p_2550.png'],
-    ['vitamix', 'assets/potions/p_2551.png'],
+    ['baruffio', 'assets/potions/p_2086.webp'],
+    ['bellezza|estetizz', 'assets/potions/p_2087.webp'],
+    ['sconcertant', 'assets/potions/p_2088.webp'],
+    ['pace', 'assets/potions/p_2180.webp'],
+    ['sonno senza sogni', 'assets/potions/p_2181.webp'],
+    ['exstimulo', 'assets/potions/p_2288.webp'],
+    ['ignifug|protezione dal fuoco', 'assets/potions/p_2289.webp'],
+    ['resistenza|girding', 'assets/potions/p_2290.webp'],
+    ['invisibilit', 'assets/potions/p_2398.webp'],
+    ['erbicida', 'assets/potions/p_2399.webp'],
+    ['memoria', 'assets/potions/p_2400.webp'],
+    ['soporifer', 'assets/potions/p_2492.webp'],
+    ['animali|pet tonic', 'assets/potions/p_2493.webp'],
+    ['svegliatutto|occhiaperti', 'assets/potions/p_2549.webp'],
+    ['sviluppant', 'assets/potions/p_2550.webp'],
+    ['vitamix', 'assets/potions/p_2551.webp'],
   ];
   function potionImage(name) {
     const refPot = findPotion(name);
@@ -604,7 +604,9 @@
 
   function itemImage(it, c) {
     if (!it) return 'assets/gear/generic.webp';
-    if (it.img && !/^assets\/potions\/.*\.(png|svg)$/i.test(it.img)) return it.img;
+    if (it.img && !/^assets\/potions\/.*\.(png|svg)$/i.test(it.img)) {
+      return /^assets\//.test(it.img) ? it.img.replace(/\.png(\?|$)/i, '.webp$1') : it.img;
+    }
     if (/^bacchetta$/i.test(it.name || '') && c?.wand?.img) return c.wand.img;
     if (/pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico|fiala|boccett/i.test(`${it.cat || ''} ${it.name || ''}`)) {
       return potionImage(it.name);
@@ -619,7 +621,7 @@
       id: 'p1', name: 'Vikram Chandalik', pin: 'Vikram', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'vikram',
       wand: {
         wood: 'Carpino', core: 'Piuma di Fenice', length: '10¾ pollici', flex: 'Flessibile',
-        maker: 'Ollivander', img: 'assets/gear/bacchetta_vikram.png',
+        maker: 'Ollivander', img: 'assets/gear/bacchetta_vikram.webp',
         notes: 'Acquistata da Ollivander. Il legno di carpino sceglie maghi con una vocazione pura e decisa; la piuma di fenice è il nucleo più raro, capace della più ampia gamma di magie.',
       },
     },
@@ -627,7 +629,7 @@
       id: 'p2', name: 'Robert Flint', pin: 'Robert', house: 'Hufflepuff', color: 'h-hufflepuff', slug: 'robert',
       wand: {
         wood: 'Pino', core: 'Crine di Unicorno', length: '12¾ pollici', flex: 'Cedevole',
-        maker: 'Ollivander', img: 'assets/gear/bacchetta_robert.png',
+        maker: 'Ollivander', img: 'assets/gear/bacchetta_robert.webp',
         notes: 'Acquistata da Ollivander. Il pino predilige maghi indipendenti e creativi; il crine di unicorno garantisce una magia costante, fedele e priva di sbalzi.',
       },
     },
@@ -636,7 +638,7 @@
       id: 'p4', name: 'Livia Albano', pin: 'Livia', house: 'Ravenclaw', color: 'h-ravenclaw', slug: 'livia',
       wand: {
         wood: 'Faggio', core: 'Corda di Cuore di Drago', length: '9¾ pollici', flex: 'Ragionevolmente flessibile',
-        maker: 'Ollivander', img: 'assets/gear/bacchetta_livia.png',
+        maker: 'Ollivander', img: 'assets/gear/bacchetta_livia.webp',
         notes: 'Acquistata da Ollivander. Il legno di faggio si lega a chi possiede saggezza e finezza d\'animo; la corda di cuore di drago sprigiona incantesimi di grande potenza.',
       },
     },
@@ -644,7 +646,7 @@
       id: 'p5', name: 'Cyrus Gryllus Acheta', pin: 'Cyrus', house: 'Slytherin', color: 'h-slytherin', slug: 'cyrus',
       wand: {
         wood: 'Pino', core: 'Crine di Unicorno', length: '10½ pollici', flex: 'Rigida',
-        maker: 'Ollivander', img: 'assets/gear/bacchetta_cyrus.png',
+        maker: 'Ollivander', img: 'assets/gear/bacchetta_cyrus.webp',
         notes: 'Acquistata da Ollivander. Il pino risponde a spiriti misteriosi e determinati; la flessibilità rigida riflette una volontà ferma e risoluta.',
       },
     },
@@ -652,7 +654,7 @@
       id: 'p6', name: 'Alexander Stowok', pin: 'Alexander', house: 'Slytherin', color: 'h-slytherin', slug: 'alexander',
       wand: {
         wood: 'Faggio', core: 'Crine di Unicorno', length: '14½ pollici', flex: 'Ragionevolmente elastica',
-        maker: 'Ollivander', img: 'assets/gear/bacchetta_alexander.png',
+        maker: 'Ollivander', img: 'assets/gear/bacchetta_alexander.webp',
         notes: 'Acquistata da Ollivander. Una bacchetta lunga e autorevole: la saggezza del faggio unita alla lealtà e precisione del crine di unicorno.',
       },
     },
@@ -805,11 +807,11 @@
       ch.house = r.house;
       ch.year = 2;
       if (r.wand) ch.wand = { ...r.wand };
-      ch.portrait = `assets/portraits/anno_2_face/${r.slug}.png?v=11`;
-      ch.portraitFull = `assets/portraits/anno_2/${r.slug}.png?v=11`;
+      ch.portrait = `assets/portraits/anno_2_face/${r.slug}.webp?v=11`;
+      ch.portraitFull = `assets/portraits/anno_2/${r.slug}.webp?v=11`;
       ch.history = {
-        1: `assets/portraits/anno_1_bust/${r.slug}.png?v=11`,
-        2: `assets/portraits/anno_2_bust/${r.slug}.png?v=11`,
+        1: `assets/portraits/anno_1_bust/${r.slug}.webp?v=11`,
+        2: `assets/portraits/anno_2_bust/${r.slug}.webp?v=11`,
       };
       if (DEFAULT_PETS[r.id]) {
         ch.petData = JSON.parse(JSON.stringify(DEFAULT_PETS[r.id]));
@@ -888,7 +890,7 @@
         ch.inventory.push(
           {
             id: uid(), name: 'Deluminatore (Spegnino)', cat: 'Oggetto Magico', qty: 1, w: 0.3, equipped: true,
-            img: 'assets/gear/deluminatore.png',
+            img: 'assets/gear/deluminatore.webp',
             isDeluminator: true,
             flames: [
               { name: 'Fiamma dell\'Architetto', desc: 'Copiata dalla statua dell\'Architetto: illumina entro 6 metri rivelando antiche rune celate e iscrizioni magiche invisibili.', active: false },
@@ -942,37 +944,37 @@
         ch.inventory.push(
           {
             id: uid(), name: 'Valigia Espandibile', cat: 'Contenitore Magico', qty: 1, w: 15, equipped: true,
-            img: 'assets/gear/valigia_espandibile.png',
+            img: 'assets/gear/valigia_espandibile.webp',
             note: 'Capienza 500 lb (225 kg) · Peso fisso 15 lb (Borsa Conservante)',
             desc: 'Valigia incantata con Incantesimo Estensivo Indetectabile (equivalente alla Borsa Conservante 5e). Pesa sempre 15 lb (circa 7 kg) indipendentemente dal contenuto e può contenere fino a 500 lb (225 kg) di oggetti in uno spazio extradimensionale. Estrarre un oggetto richiede 1 azione; capovolgerla con 1 azione fa uscire tutto il contenuto. Una creatura vivente all\'interno ha aria per 10 minuti.',
           },
           {
             id: uid(), name: 'Liuto di Beda il Bardo', cat: 'Vessillo dell\'Anima', qty: 1, w: 2, equipped: false,
-            container: 'Valigia Espandibile', img: 'assets/gear/liuto.png',
+            container: 'Valigia Espandibile', img: 'assets/gear/liuto.webp',
             note: 'Ricongiunge anime ai corpi o le imprigiona (1/riposo lungo)',
             desc: 'Antico liuto probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione (1 volta per riposo lungo), scegli uno spirito o un\'anima separata dal corpo entro 9 metri:\n• Ricongiungimento: se consenziente o indebolita, l\'anima viene guidata di nuovo nel proprio corpo (ricongiunge la Cesura di Robert, stabilizza a 0 PF o termina possessioni/separazioni).\n• Prigionia: un\'entità spirituale ostile deve superare un TS su Carisma (CD 13 o tua CD Incantesimi) o restare sigillata nella cassa armonica per 1 ora.',
           },
           {
             id: uid(), name: 'Violino di Beda il Bardo', cat: 'Vessillo dell\'Anima', qty: 1, w: 1.5, equipped: false,
-            container: 'Valigia Espandibile', img: 'assets/gear/violino.png',
+            container: 'Valigia Espandibile', img: 'assets/gear/violino.webp',
             note: 'Ammalia persone e creature (TS SAG CD 13, 1/riposo lungo)',
             desc: 'Antico violino probabilmente appartenuto a Beda il Bardo; si sospetta sia un "Vessillo dell\'Anima". Con 1 azione puoi suonare una melodia incantata udibile entro 9 metri: fino a 3 creature o esseri a tua scelta devono superare un Tiro Salvezza su Saggezza (CD 13 o tua CD Incantesimi se superiore) o restare Affascinati per 1 minuto (ripetono il TS se subiscono danni o se attaccati dai tuoi alleati). Ricarica: riposo lungo.',
           },
           {
             id: uid(), name: 'Strofilampada', cat: 'Oggetto Magico', qty: 10, w: 1.5, equipped: false,
-            container: 'Valigia Espandibile', img: 'assets/gear/strofilampada.png',
+            container: 'Valigia Espandibile', img: 'assets/gear/strofilampada.webp',
             note: 'Lampada orientale · Strofinata produce luce magica (6 m + 6 m)',
             desc: 'Vecchia lampada magica di provenienza orientale. Strofinandola con 1 azione si accende senza fuoco né olio, proiettando luce intensa per 6 metri e luce fioca per altri 6 metri per 1 ora (può essere spenta strofinandola di nuovo).',
           },
           {
             id: uid(), name: 'Salinzucca', cat: 'Oggetto Magico', qty: 1, w: 4, equipped: false,
-            container: 'Valigia Espandibile', img: 'assets/gear/salinzucca.png',
+            container: 'Valigia Espandibile', img: 'assets/gear/salinzucca.webp',
             note: 'Dono di Brodie Peapag · Hinkypunk cosciente (richiede sale marino)',
             desc: 'Zucca di vetro donata da Brodie Peapag che racchiude un Hinkypunk dotato di coscienza. Versando una presa di sale marino al suo interno, l\'Hinkypunk si ridesta e può interagire, parlare e fare luce con la sua lanterna solo per una manciata di minuti prima di tornare a dormire.',
           },
           {
             id: uid(), name: 'Folletto della Cornovaglia Impagliato', cat: 'Curiosità', qty: 1, w: 1.5, equipped: false,
-            container: 'Valigia Espandibile', img: 'assets/gear/folletto_cornovaglia_impagliato.png',
+            container: 'Valigia Espandibile', img: 'assets/gear/folletto_cornovaglia_impagliato.webp',
             note: 'Trofeo imbalsamato',
             desc: 'Un Folletto della Cornovaglia imbalsamato in posa minacciosa, conservato come curioso reperto o componente da studio.',
           },
@@ -1068,7 +1070,7 @@
         ch.inventory.push(
           {
             id: uid(), name: 'Anello Misterioso', cat: 'Anello', qty: 1, w: 0.05, equipped: true,
-            img: 'assets/gear/anello_misterioso.png',
+            img: 'assets/gear/anello_misterioso.webp',
             note: 'Trovato nel Tunnel del Warlock · Proprietà ignote',
             desc: 'Antico anello recuperato nel Tunnel del Warlock. Le sue proprietà magiche e la sua origine sono ancora sconosciute.',
           },
@@ -1082,7 +1084,7 @@
       if (r.id === 'p5') {
         ch.inventory.push({
           id: uid(), name: 'Profezia di Fortloch', cat: 'Documento / Profezia', qty: 1, w: 0.1, equipped: false,
-          img: 'assets/gear/profezia_fortloch.png',
+          img: 'assets/gear/profezia_fortloch.webp',
           note: 'Decifrata nell\'ufficio di Newt Scamander',
           desc: 'Antica profezia decifrata da Cyrus risolvendo un rompicapo nell\'ufficio del reggente Newt Scamander:\n\n"Sulla via dei fuochi fatui l\'antico incanto sarà rivelato, e quando il figlio del lupo darà morte allora sorgerà una luna nuova per il mondo."',
         });

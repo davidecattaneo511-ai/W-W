@@ -68,7 +68,7 @@
         } else {
           c.inventory.forEach(i => {
             if (/pacchetto studente/i.test(i.name)) {
-              i.img = 'assets/gear/pacchetto_studente_standard.png';
+              i.img = 'assets/gear/pacchetto_studente_standard.webp';
               i.w = 13.4;
             }
           });
@@ -103,7 +103,7 @@
           const existingProph = c.inventory.find(i => /profezia (del wulver|di fortloch)/i.test(i.name || ''));
           if (existingProph) {
             existingProph.name = 'Profezia di Fortloch';
-            existingProph.img = 'assets/gear/profezia_fortloch.png';
+            existingProph.img = 'assets/gear/profezia_fortloch.webp';
             if (!existingProph.w) existingProph.w = 0.1;
           } else {
             const defProph = dpl?.char?.inventory?.find(i => /profezia di fortloch/i.test(i.name || ''));
@@ -144,6 +144,14 @@
           c.petData = JSON.parse(JSON.stringify(defPets[p.id]));
           if (!c.pet) c.pet = c.petData.name;
         }
+        // Migra eventuali vecchi path assets/.../*.png -> .webp da salvataggi/Cloud
+        const toWebp = (u) => (typeof u === 'string' && /^assets\//.test(u)) ? u.replace(/\.png(\?|$)/i, '.webp$1') : u;
+        if (c.portrait) c.portrait = toWebp(c.portrait);
+        if (c.portraitFull) c.portraitFull = toWebp(c.portraitFull);
+        if (c.history) Object.keys(c.history).forEach(k => { c.history[k] = toWebp(c.history[k]); });
+        if (c.wand?.img) c.wand.img = toWebp(c.wand.img);
+        if (c.petData?.img) c.petData.img = toWebp(c.petData.img);
+        (c.inventory || []).forEach(i => { if (i.img) i.img = toWebp(i.img); });
       });
     },
 
@@ -514,7 +522,7 @@
             const hs = HOUSE_STYLE[c.house];
             const bg = HOUSE_COLORS[hs ? hs.cls : p.color] || HOUSE_COLORS[''];
             const isGhost = !!c.cesuraActive && (c.hasCesura || /robert flint/i.test(c.name || ''));
-            const portraitSrc = isGhost ? 'assets/portraits/anno_2_face/robert_ghost.png?v=23' : c.portrait;
+            const portraitSrc = isGhost ? 'assets/portraits/anno_2_face/robert_ghost.webp?v=23' : c.portrait;
             const av = portraitSrc
               ? `<img src="${esc(portraitSrc)}" alt="${esc(c.name || p.label)}">`
               : (hs ? `<span style="font-family:var(--font-deco);font-weight:700">${esc(hs.abbr)}</span>` : I.wand());

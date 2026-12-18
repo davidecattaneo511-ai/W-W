@@ -861,3 +861,31 @@ body.cesura-mode .wand-bar {
   max-width: 100%; max-height: 100%; object-fit: contain;
   filter: drop-shadow(0 3px 6px rgba(0,0,0,.32));
 }
+
+/* Icone valute Gringott (trasparenti) */
+.coin-img {
+  width: 44px; height: 44px; flex: 0 0 44px;
+  display: flex; align-items: center; justify-content: center;
+}
+.coin-img img {
+  max-width: 100%; max-height: 100%; object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgba(0,0,0,.35));
+}
+
+/* Slot incantesimo con immagine personalizzata */
+.pip.slot-img-pip {
+  width: 30px; height: 30px;
+  padding: 0; border: 0; background: transparent;
+  box-shadow: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: transform .15s ease, opacity .18s ease, filter .18s ease;
+}
+.pip.slot-img-pip img {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+  filter: drop-shadow(0 1px 4px rgba(201,162,75,.55));
+}
+.pip.slot-img-pip.used img {
+  opacity: .26;
+  filter: grayscale(1) brightness(.6);
+}
+.pip.slot-img-pip:active { transform: scale(.88); }
