@@ -696,6 +696,109 @@
     },
   };
 
+  const DEFAULT_PETS = {
+    p1: {
+      name: 'Cobra dagli Occhiali',
+      species: 'Cobra dagli Occhiali (Naja naja · esemplare giovane)',
+      classification: 'XX (da compagnia addestrato)',
+      img: 'assets/pets/cobra_dagli_occhiali.webp',
+      size: 'Minuscola',
+      weight: '1,2 lb (~550 g)',
+      value: '12 g',
+      ac: 13,
+      hp: '3 (1d4 + 1)',
+      speed: '9 m, nuotare 6 m',
+      senses: 'Vista cieca 3 m, Percezione passiva 10',
+      stats: { str: 2, dex: 16, con: 12, int: 2, wis: 10, cha: 3 },
+      desc: 'Giovane cobra indiano dagli occhiali allevato fin dalla schiusa e abituato al contatto umano. Piccolo e slanciato, ama scaldarsi arrotolato vicino a Vikram o dentro una tasca foderata.',
+      traits: [
+        { name: 'Compagno da Compagnia', desc: 'Non è addestrato al combattimento prolungato: tende a nascondersi se spaventato e agisce solo per autodifesa o su ordine semplice del padrone.' },
+        { name: 'Vista Cieca (3 m)', desc: 'Percepisce calore e vibrazioni entro 3 metri anche al buio completo o nella nebbia.' },
+        { name: 'Morso Velenoso Lieve (Autodifesa)', desc: 'Mischia +4, portata 1,5 m, un bersaglio. Colpito: 1 danno perforante. Il bersaglio deve superare un TS su Costituzione (CD 10) o subire 1d4 danni da veleno e restare lievemente intorpidito (Avvelenato) fino alla fine del suo turno successivo.' },
+      ],
+    },
+    p2: {
+      name: 'Gufo di Palude',
+      species: 'Gufo di Palude (Asio flammeus)',
+      classification: 'X (animale da posta)',
+      img: 'assets/pets/gufo_di_palude.webp',
+      size: 'Minuscola',
+      weight: '1,5 lb (~700 g)',
+      value: '10 g',
+      ac: 11,
+      hp: '2 (1d4)',
+      speed: '1,5 m, volare 18 m',
+      senses: 'Scurovisione 36 m, Percezione passiva 13',
+      stats: { str: 3, dex: 13, con: 8, int: 3, wis: 12, cha: 7 },
+      desc: 'Rapace notturno e crepuscolare dal piumaggio fulvo screziato e grandi occhi gialli. Molto resistente al freddo e ai lunghi voli, è perfetto come gufo postale nelle Highlands scozzesi.',
+      traits: [
+        { name: 'Posta Magica', desc: 'Può recapitare lettere, pergamene e piccoli pacchi fino a 0,5 lb a qualsiasi destinatario conosciuto da Robert, orientandosi magicamente anche senza un indirizzo preciso.' },
+        { name: 'Volo Silenzioso (Sfrecciare)', desc: 'Non provoca attacchi di opportunità quando vola fuori dalla portata di un nemico.' },
+        { name: 'Vista e Udito Acuti', desc: 'Ha vantaggio alle prove di Saggezza (Percezione) basate sulla vista o sull\'udito.' },
+      ],
+    },
+    p4: {
+      name: 'Bob',
+      species: 'Tarantola Smaragdina delle Antille (Caribena versicolor magica)',
+      classification: 'XX (da compagnia raro)',
+      img: 'assets/pets/tarantola.webp',
+      size: 'Minuscola',
+      weight: '0,1 lb (~45 g)',
+      value: '8 g',
+      ac: 12,
+      hp: '2 (1d4)',
+      speed: '6 m, scalare 6 m',
+      senses: 'Scurovisione 9 m, Percezione passiva 10',
+      stats: { str: 2, dex: 14, con: 8, int: 2, wis: 10, cha: 4 },
+      desc: 'Variante magica della celebre Caribena versicolor, dal manto vellutato turchese-viola e setole iridescenti. Docile e curiosa, è innocua per gli umani ma capace di illuminare le ombre con un lieve bagliore smeraldo.',
+      traits: [
+        { name: 'Bioluminescenza Smeraldo', desc: 'A comando (o quando è incuriosita), emette una piccola luce magica verde che diffonde luce fioca entro 3 metri — utile per leggere, ispezionare angoli bui o segnalare la propria posizione senza lanciare Lumos.' },
+        { name: 'Movimenti del Ragno', desc: 'Può arrampicarsi su superfici difficili, inclusi i soffitti a testa in giù, senza effettuare prove di caratteristica.' },
+        { name: 'Senso della Tela', desc: 'Ignora le restrizioni di movimento causate dalle ragnatele e percepisce piccole vibrazioni sulla stessa superficie.' },
+      ],
+    },
+    p5: {
+      name: 'Geco Leopardino',
+      species: 'Geco Leopardino (Eublepharis macularius)',
+      classification: 'X (da compagnia)',
+      img: 'assets/pets/geco_leopardino.webp',
+      size: 'Minuscola',
+      weight: '0,15 lb (~70 g)',
+      value: '6 g',
+      ac: 12,
+      hp: '2 (1d4)',
+      speed: '6 m, scalare 6 m',
+      senses: 'Scurovisione 18 m, Percezione passiva 11',
+      stats: { str: 2, dex: 15, con: 10, int: 2, wis: 12, cha: 5 },
+      desc: 'Piccolo rettile maculato giallo-ocra e nero, tranquillo e silenzioso. Ama i posti caldi, i libri e le fessure nei muri di pietra dei sotterranei.',
+      traits: [
+        { name: 'Mimetismo & Fessure', desc: 'Ha vantaggio alle prove di Destrezza (Furtività) per nascondersi su pietra, sabbia o legno scuro, e può infilarsi senza difficoltà in fessure larghe almeno 2 centimetri.' },
+        { name: 'Presa sui Muri', desc: 'Si arrampica agevolmente su pareti ruvide e mobili di legno.' },
+        { name: 'Coda Sacrificale (1/settimana)', desc: 'Se viene afferrato o bloccato, può staccare volontariamente la coda (che continua a muoversi per 1 round come diversivo) per liberarsi automaticamente e fuggire. La coda ricresce in circa 7 giorni.' },
+      ],
+    },
+    p6: {
+      name: 'Fiammagranchio (Cucciolo)',
+      species: 'Granchio di Fuoco — Cucciolo (varietà delle Fiji)',
+      classification: 'XXX (da compagnia, esemplare protetto)',
+      img: 'assets/pets/fiammagranchio.webp',
+      size: 'Minuscola',
+      weight: '2,5 lb (~1,1 kg)',
+      value: '25 g',
+      ac: 14,
+      hp: '5 (2d4)',
+      speed: '6 m',
+      senses: 'Percezione passiva 10',
+      stats: { str: 5, dex: 10, con: 12, int: 2, wis: 10, cha: 4 },
+      desc: 'Cucciolo di Fiammagranchio, creatura simile a una grossa tartaruga con un carapace tempestato di piccole gemme colorate. Ancora troppo giovane per sprigionare fiammate devastanti, emette però vivaci scintille e piccole fiammelle dalla parte posteriore quando si agita.',
+      traits: [
+        { name: 'Scintilla Caudale', desc: 'A volontà può produrre una piccola fiammella innocua per accendere candele, torce o fuochi da campo. Come reazione difensiva (1/riposo breve), spruzza un getto di scintille in un cono di 1,5 m: 1d4 danni da fuoco (TS su Destrezza CD 10 per evitarli).' },
+        { name: 'Carapace Incastonato', desc: 'Il guscio resistente gli conferisce CA 14 naturale e resistenza ai danni da fuoco. Le gemme del carapace attirano spesso lo sguardo (soprattutto degli Snasi!).' },
+        { name: 'Ritirata nel Guscio', desc: 'Può ritrarsi nel guscio ottenendo +2 alla CA e svantaggio ad essere spostato, finché non decide di uscire.' },
+      ],
+    },
+  };
+
   function defaultState() {
     const players = ROSTER.map(r => {
       const ch = newCharacter(r.name, r.name, r.house);
@@ -708,6 +811,13 @@
         1: `assets/portraits/anno_1_bust/${r.slug}.png?v=11`,
         2: `assets/portraits/anno_2_bust/${r.slug}.png?v=11`,
       };
+      if (DEFAULT_PETS[r.id]) {
+        ch.petData = JSON.parse(JSON.stringify(DEFAULT_PETS[r.id]));
+        ch.pet = ch.petData.name;
+      } else {
+        ch.petData = null;
+        ch.pet = '';
+      }
       if (r.id === 'p1') {
         ch.style = 'intellect';
         ch.school = 'healing';
@@ -1033,6 +1143,6 @@
 
   window.WW = {
     ABILITIES, SKILLS, SLOTS, STYLES, SCHOOLS, HOUSE_STYLE, HOUSE_COLORS, CONDITIONS, CORRUPTION, SCHOOL_IT, CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS,
-    FREE_SPELLS, ROSTER, potionImage, findPotion, itemImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, cesuraThreshold, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
+    FREE_SPELLS, ROSTER, DEFAULT_PETS, potionImage, findPotion, itemImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, cesuraThreshold, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
   };
 })();

@@ -132,6 +132,18 @@
             if (rx.test(i.name || '')) { i.w = w; break; }
           }
         });
+        // Assicura Famigli di default (e pulizia Elfo Domestico per Ennón)
+        const defPets = window.WW.DEFAULT_PETS || {};
+        if (p.id === 'p3' || c.house === 'House-elf') {
+          c.wand = null;
+          c.school = '';
+          c.spec = '';
+          c.pet = '';
+          c.petData = null;
+        } else if (defPets[p.id] && !c.petData) {
+          c.petData = JSON.parse(JSON.stringify(defPets[p.id]));
+          if (!c.pet) c.pet = c.petData.name;
+        }
       });
     },
 

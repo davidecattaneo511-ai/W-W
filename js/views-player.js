@@ -107,7 +107,11 @@
                   : `<div class="ph">${I.portrait()}<span>Ritratto</span></div>`;
               })()}
             </div>
-            <div class="portrait-cap">${(c.cesuraActive && (c.hasCesura || /robert flint/i.test(c.name || ''))) ? 'Forma Spettrale · Cesura Attiva' : `${hs ? esc(hs.it) : 'Mago / Strega'} · ${c.year || 1}° Anno`}</div>
+            <div class="portrait-cap">${(() => {
+              if (c.cesuraActive && (c.hasCesura || /robert flint/i.test(c.name || ''))) return 'Forma Spettrale · Cesura Attiva';
+              if (c.house === 'House-elf' || c.style === 'houseelf') return `Elfo Domestico${c.age ? ` · ${c.age} anni` : ''}`;
+              return `${hs ? esc(hs.it) : 'Mago / Strega'} · ${c.year || 1}° Anno`;
+            })()}</div>
           </div>
 
           <div class="dnd-banner">
@@ -118,12 +122,19 @@
                 <button class="btn sm house" id="editCharBtn">${I.edit()} Modifica</button>
               </div>
               <div class="dnd-meta-grid">
-                <div class="dnd-cell"><b>Stile &amp; Livello</b><span>${esc(d.st.it)} · Lv. ${d.lvl}</span></div>
-                <div class="dnd-cell"><b>Casata</b><span>${hs ? esc(hs.it) : 'Non assegnata'}</span></div>
-                <div class="dnd-cell"><b>Scuola di Magia</b><span>${sch ? esc(sch.it) : '—'}${c.spec ? ` (${esc(c.spec)})` : ''}</span></div>
-                <div class="dnd-cell"><b>Origine</b><span>${esc(c.background || '—')}</span></div>
-                <div class="dnd-cell"><b>Bacchetta</b><span>${c.wand?.wood || c.wand?.core ? esc([c.wand.wood, c.wand.core].filter(Boolean).join(' · ')) : '—'}</span></div>
-                <div class="dnd-cell"><b>Patronus / Famiglio</b><span>${esc([c.patronus, c.pet].filter(Boolean).join(' · ') || '—')}</span></div>
+                ${(c.house === 'House-elf' || c.style === 'houseelf') ? `
+                  <div class="dnd-cell"><b>Stile &amp; Livello</b><span>${esc(d.st.it)} · Lv. ${d.lvl}</span></div>
+                  <div class="dnd-cell"><b>Razza</b><span>Elfo Domestico (Piccola)</span></div>
+                  <div class="dnd-cell"><b>Protetto</b><span>Robert Flint</span></div>
+                  <div class="dnd-cell"><b>Magia</b><span>Senza bacchetta</span></div>
+                ` : `
+                  <div class="dnd-cell"><b>Stile &amp; Livello</b><span>${esc(d.st.it)} · Lv. ${d.lvl}</span></div>
+                  <div class="dnd-cell"><b>Casata</b><span>${hs ? esc(hs.it) : 'Non assegnata'}</span></div>
+                  <div class="dnd-cell"><b>Scuola di Magia</b><span>${sch ? esc(sch.it) : '—'}${c.spec ? ` (${esc(c.spec)})` : ''}</span></div>
+                  <div class="dnd-cell"><b>Origine</b><span>${esc(c.background || '—')}</span></div>
+                  <div class="dnd-cell"><b>Bacchetta</b><span>${c.wand?.wood || c.wand?.core ? esc([c.wand.wood, c.wand.core].filter(Boolean).join(' · ')) : '—'}</span></div>
+                  <div class="dnd-cell ${c.petData ? 'click' : ''}" ${c.petData ? 'id="petMetaTrigger" title="Apri scheda famiglio"' : ''}><b>Patronus / Famiglio</b><span>${esc([c.patronus, c.petData?.name || c.pet].filter(Boolean).join(' · ') || '—')}</span></div>
+                `}
               </div>
             </div>
 
@@ -152,7 +163,7 @@
       </section>
 
       <!-- BACCHETTA (ORIZZONTALE + SCHEDA OLLIVANDER) -->
-      ${c.wand && (c.wand.wood || c.wand.core || c.wand.img) ? `
+      ${!(c.house === 'House-elf' || c.style === 'houseelf') && c.wand && (c.wand.wood || c.wand.core || c.wand.img) ? `
         <section class="card">
           <h2>Bacchetta <span class="small muted act">${esc(c.wand.maker || 'Ollivander')} · Tocca per dettagli</span></h2>
           <div class="wand-card" id="wandDetailBtn">
@@ -161,6 +172,21 @@
               <b>${esc([c.wand.wood, c.wand.core].filter(Boolean).join(' · '))}</b>
               <span class="muted">${esc([c.wand.length, c.wand.flex].filter(Boolean).join(' · '))}</span>
             </div>
+          </div>
+        </section>` : ''}
+
+      <!-- FAMIGLIO (ANIMALE DA COMPAGNIA) -->
+      ${!(c.house === 'House-elf' || c.style === 'houseelf') && c.petData ? `
+        <section class="card">
+          <h2>Famiglio <span class="small muted act">Tocca per aprire la scheda</span></h2>
+          <div class="item pet-banner" id="petDetailBtn" style="cursor:pointer;border:0;padding:4px 0">
+            <div class="pet-thumb"><img src="${esc(c.petData.img)}" alt="${esc(c.petData.name)}"></div>
+            <div class="main">
+              <b>${esc(c.petData.name)}</b>
+              <div class="sub">${esc(c.petData.species)}</div>
+              <div class="small muted">CA ${esc(c.petData.ac)} · PF ${esc(c.petData.hp)} · ${esc(c.petData.weight)} · Valore ${esc(c.petData.value)}</div>
+            </div>
+            <span class="btn sm ghost">Scheda</span>
           </div>
         </section>` : ''}
 
@@ -414,6 +440,10 @@
     root.querySelector('#manageGearBtn').onclick = () => openGearModal(c, app);
     const wdBtn = root.querySelector('#wandDetailBtn');
     if (wdBtn) wdBtn.onclick = () => openWandModal(c);
+    const petBtn = root.querySelector('#petDetailBtn');
+    if (petBtn) petBtn.onclick = () => openPetModal(c, app);
+    const petMeta = root.querySelector('#petMetaTrigger');
+    if (petMeta) petMeta.onclick = () => openPetModal(c, app);
     root.querySelectorAll('[data-view-it]').forEach(el => el.onclick = () => {
       const it = (c.inventory || []).find(x => x.id === el.dataset.viewIt);
       if (it) openItemDetailModal(it, c, app);
@@ -1038,7 +1068,59 @@
     });
   }
 
+  function openPetModal(c, app) {
+    const pet = c.petData;
+    if (!pet) return;
+    const abLabels = [['str', 'FOR'], ['dex', 'DES'], ['con', 'COS'], ['int', 'INT'], ['wis', 'SAG'], ['cha', 'CAR']];
+    const statsHtml = abLabels.map(([k, it]) => {
+      const v = pet.stats?.[k] ?? 10;
+      const m = Math.floor((v - 10) / 2);
+      return `<div class="stat"><div class="v">${v}</div><div class="l">${it} (${m >= 0 ? '+' : ''}${m})</div></div>`;
+    }).join('');
+    openModal({
+      title: `Famiglio · ${pet.name}`,
+      body: `
+        <div class="center" style="margin-bottom:10px">
+          <img src="${esc(pet.img)}" alt="${esc(pet.name)}" style="max-width:210px;max-height:210px;object-fit:contain;filter:drop-shadow(0 6px 12px rgba(0,0,0,.35))">
+        </div>
+        <dl class="kv">
+          <dt>Specie</dt><dd>${esc(pet.species)}</dd>
+          <dt>Classificazione</dt><dd>${esc(pet.classification || 'X')}</dd>
+          <dt>Taglia</dt><dd>${esc(pet.size || 'Minuscola')}</dd>
+          <dt>Peso</dt><dd>${esc(pet.weight || '—')}</dd>
+          <dt>Valore stimato</dt><dd>${esc(pet.value || '—')}</dd>
+          <dt>CA / PF</dt><dd>CA ${esc(pet.ac)} · PF ${esc(pet.hp)}</dd>
+          <dt>Velocità</dt><dd>${esc(pet.speed || '—')}</dd>
+          <dt>Sensi</dt><dd>${esc(pet.senses || '—')}</dd>
+        </dl>
+        <div class="grid6" style="margin:10px 0">${statsHtml}</div>
+        <p class="small">${esc(pet.desc || '')}</p>
+        ${(pet.traits && pet.traits.length) ? `
+          <div class="divider">Tratti &amp; Effetti Speciali</div>
+          ${pet.traits.map(t => `<p class="small"><b>${esc(t.name)}.</b> ${esc(t.desc)}</p>`).join('')}
+        ` : ''}
+      `,
+      foot: `
+        <button class="btn ghost grow" id="renamePetBtn">Rinomina Famiglio</button>
+        <button class="btn house grow" id="closePetBtn">Chiudi</button>
+      `,
+      onMount: (m) => {
+        m.querySelector('#renamePetBtn').onclick = () => {
+          const nm = prompt('Nuovo nome per il famiglio:', pet.name || '');
+          if (!nm || !nm.trim()) return;
+          pet.name = nm.trim();
+          c.pet = pet.name;
+          app.save();
+          openPetModal(c, app);
+          toast(`Famiglio rinominato in ${pet.name}!`);
+        };
+        m.querySelector('#closePetBtn').onclick = () => closeModal();
+      },
+    });
+  }
+
   function openEditCharModal(c, app) {
+    const isHouseElf = c.house === 'House-elf' || c.style === 'houseelf';
     const houses = Object.entries(HOUSE_STYLE);
     const bgs = (window.WW_REF?.backgrounds || []).map(b => b.name);
     const body = `
@@ -1059,6 +1141,7 @@
           </select>
         </label>
       </div>
+      ${isHouseElf ? '' : `
       <div class="grid2">
         <label class="f">Scuola di Magia
           <select id="eSchool">
@@ -1067,26 +1150,28 @@
           </select>
         </label>
         <label class="f">Specializzazione<input id="eSpec" value="${esc(c.spec)}" placeholder="es. Duellante, Auror..."></label>
-      </div>
+      </div>`}
       <div class="grid3">
         <label class="f">Livello<input id="eLvl" type="number" min="1" max="20" value="${c.level || 1}"></label>
-        <label class="f">Anno Hogwarts<input id="eYear" type="number" min="1" max="7" value="${c.year || 1}"></label>
+        ${isHouseElf ? `<label class="f">Età<input id="eYear" type="number" min="1" max="300" value="${c.age || 169}"></label>` : `<label class="f">Anno Hogwarts<input id="eYear" type="number" min="1" max="7" value="${c.year || 1}"></label>`}
         <label class="f">PF Massimi<input id="eHpMax" type="number" min="1" value="${c.hp.max || 10}"></label>
       </div>
       <div class="grid3">
-        <label class="f">Velocità (m)<input id="eSpd" type="number" value="${c.speed || 9}"></label>
+        <label class="f">Velocità (m)<input id="eSpd" type="number" step="0.5" value="${c.speed || 9}"></label>
         <label class="f">CA Override<input id="eAc" type="number" value="${esc(c.acOverride)}" placeholder="Auto"></label>
+        ${isHouseElf ? '' : `
         <label class="f">Origine
           <select id="eBg">
             <option value="">— Nessuna —</option>
             ${bgs.map(b => `<option value="${esc(b)}" ${c.background === b ? 'selected' : ''}>${esc(b)}</option>`).join('')}
           </select>
-        </label>
+        </label>`}
       </div>
       <div class="divider">Caratteristiche</div>
       <div class="grid3">
         ${ABILITIES.map(a => `<label class="f">${a.it}<input type="number" min="1" max="30" id="e_${a.id}" value="${c.abilities[a.id]}"></label>`).join('')}
       </div>
+      ${isHouseElf ? '' : `
       <div class="divider">Bacchetta &amp; Famiglio</div>
       <div class="grid2">
         <label class="f">Legno<input id="eWood" value="${esc(c.wand?.wood)}" placeholder="es. Agrifoglio"></label>
@@ -1094,8 +1179,8 @@
         <label class="f">Lunghezza<input id="eLen" value="${esc(c.wand?.length)}" placeholder="es. 11 pollici"></label>
         <label class="f">Flessibilità<input id="eFlex" value="${esc(c.wand?.flex)}" placeholder="es. Flessibile"></label>
         <label class="f">Patronus<input id="ePat" value="${esc(c.patronus)}" placeholder="es. Cervo"></label>
-        <label class="f">Animale Magico<input id="ePet" value="${esc(c.pet)}" placeholder="es. Civetta"></label>
-      </div>
+        <label class="f">Animale Magico<input id="ePet" value="${esc(c.petData?.name || c.pet)}" placeholder="es. Civetta"></label>
+      </div>`}
     `;
     openModal({
       title: 'Modifica Scheda Personaggio',
@@ -1107,26 +1192,33 @@
           c.player = m.querySelector('#ePlayer').value.trim();
           c.house = m.querySelector('#eHouse').value;
           c.style = m.querySelector('#eStyle').value;
-          c.school = m.querySelector('#eSchool').value;
-          c.spec = m.querySelector('#eSpec').value.trim();
+          if (!isHouseElf) {
+            c.school = m.querySelector('#eSchool')?.value || '';
+            c.spec = m.querySelector('#eSpec')?.value.trim() || '';
+            c.year = clamp(+m.querySelector('#eYear')?.value || 1, 1, 7);
+            c.background = m.querySelector('#eBg')?.value || '';
+            c.wand = {
+              ...(c.wand || {}),
+              wood: m.querySelector('#eWood')?.value.trim() || '',
+              core: m.querySelector('#eCore')?.value.trim() || '',
+              length: m.querySelector('#eLen')?.value.trim() || '',
+              flex: m.querySelector('#eFlex')?.value.trim() || '',
+            };
+            c.patronus = m.querySelector('#ePat')?.value.trim() || '';
+            const petNm = m.querySelector('#ePet')?.value.trim() || '';
+            c.pet = petNm;
+            if (c.petData && petNm) c.petData.name = petNm;
+          } else {
+            c.age = clamp(+m.querySelector('#eYear')?.value || 169, 1, 300);
+          }
           c.level = clamp(+m.querySelector('#eLvl').value || 1, 1, 20);
-          c.year = clamp(+m.querySelector('#eYear').value || 1, 1, 7);
           const newMax = Math.max(1, +m.querySelector('#eHpMax').value || 10);
           if (c.hp.cur === c.hp.max) c.hp.cur = newMax;
           c.hp.max = newMax;
           c.hp.cur = Math.min(c.hp.cur, c.hp.max);
-          c.speed = +m.querySelector('#eSpd').value || 9;
+          c.speed = +m.querySelector('#eSpd').value || (isHouseElf ? 7.5 : 9);
           c.acOverride = m.querySelector('#eAc').value.trim();
-          c.background = m.querySelector('#eBg').value;
           ABILITIES.forEach(a => c.abilities[a.id] = clamp(+m.querySelector('#e_' + a.id).value || 10, 1, 30));
-          c.wand = {
-            wood: m.querySelector('#eWood').value.trim(),
-            core: m.querySelector('#eCore').value.trim(),
-            length: m.querySelector('#eLen').value.trim(),
-            flex: m.querySelector('#eFlex').value.trim(),
-          };
-          c.patronus = m.querySelector('#ePat').value.trim();
-          c.pet = m.querySelector('#ePet').value.trim();
           const p = app.currentPlayer();
           if (p && c.name) p.label = c.name;
           closeModal();
