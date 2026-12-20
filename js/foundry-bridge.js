@@ -661,6 +661,20 @@
     }
   }
 
+  function sanitizeFirebaseObj(val) {
+    if (Array.isArray(val)) return val.map(sanitizeFirebaseObj);
+    if (val && typeof val === 'object') {
+      const out = {};
+      for (const [k, v] of Object.entries(val)) {
+        if (v === undefined) continue;
+        const safeKey = String(k).replace(/[.$#\[\]\/]/g, '_');
+        out[safeKey] = sanitizeFirebaseObj(v);
+      }
+      return out;
+    }
+    return val;
+  }
+
   async function spawnMonster(monster, count = 1) {
     if (!isConnected() || !monster?.Name) return { ok: false };
     const cfg = getConfig();
@@ -668,7 +682,7 @@
     const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const payload = {
       type: 'spawn_monster',
-      monster,
+      monster: sanitizeFirebaseObj(monster),
       count: qty,
       timestamp: Date.now(),
     };

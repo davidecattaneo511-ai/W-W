@@ -2063,10 +2063,25 @@ function buildMonsterBioHtml(m) {
   return rows.join('');
 }
 
+function normalizeFoundryImageUrl(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  if (/static\.wikia\.nocookie\.net/i.test(s)) {
+    return s.replace(/\/revision\/latest.*$/i, '').split('?')[0];
+  }
+  return s.split('?')[0];
+}
+
+function hasValidFoundryImgExt(url) {
+  const clean = String(url || '').split('?')[0];
+  return /\.(webp|png|jpe?g|gif|svg|avif|webm)$/i.test(clean);
+}
+
 async function resolveMonsterArtPath(m) {
   const localCandidates = [];
-  const remoteUrl = (m.img && /^https?:\/\//i.test(String(m.img))) ? String(m.img) : null;
-  if (m.img && !remoteUrl) {
+  const rawRemote = (m.img && /^https?:\/\//i.test(String(m.img))) ? String(m.img) : null;
+  const remoteUrl = rawRemote ? normalizeFoundryImageUrl(rawRemote) : null;
+  if (m.img && !rawRemote) {
     const file = String(m.img).split('/').pop();
     if (file) localCandidates.push(`${MONSTER_ART_DIR}/${file}`);
   }
@@ -2089,9 +2104,11 @@ async function resolveMonsterArtPath(m) {
     }
   }
 
-  // Se arriva un URL Fandom / Wikipedia dal Bestiario, prova a incorniciarlo in locale (.webp);
-  // se il server blocca CORS su canvas, usa comunque l'immagine diretta come token!
-  if (remoteUrl) {
+  // Se arriva un URL Fandom / Wikipedia dal Bestiario:
+  // 1) ripulisce /revision/latest così l'estensione (.png/.jpg/.webp) è valida per Foundry;
+  // 2) prova a incorniciarlo in locale (.webp);
+  // 3) se CORS blocca il canvas, usa l'URL pulito diretto (sempre con estensione valida!).
+  if (remoteUrl && hasValidFoundryImgExt(remoteUrl)) {
     const framed = await frameImageToCircularToken(remoteUrl, { style: 'hostile', slug: `mon_${slug}` });
     return { origImg: remoteUrl, tokenImg: framed || remoteUrl };
   }
