@@ -1632,6 +1632,7 @@
     const isKnown = known.has(sp.name);
     const elig = spellEligibility(sp, c);
     spellDetailModal(sp, {
+      char: c,
       isKnown,
       elig,
       onToggleKnown: () => {
@@ -1731,12 +1732,17 @@
           const isFav = fav.has(sp.name);
           const isFree = freeSet.has(sp.name);
           const tagNote = /Dark|Oscur|Senza Perdono/i.test(sp.tags || '') ? ' · Oscuro' : /Defens|Difens/i.test(sp.tags || '') ? ' · Difensivo' : '';
+          const rollNote = /tiro per colpire/i.test(sp.save || '')
+            ? ` · Colpire ${fmt(d.atk)}`
+            : /^(FOR|DES|COS|INT|SAG|CAR)$/i.test(String(sp.save || '').trim())
+              ? ` · TS ${sp.save} CD ${d.dc}`
+              : '';
           return `
             <div class="item">
               <div class="lvlbadge">${sp.level === 0 ? 'T' : sp.level}</div>
               <div class="main" data-sp-open="${esc(sp.name)}">
                 <b>${esc(sp.name)}${isFree ? ' <span class="chip sch-tag" style="font-size:.66rem;padding:1px 6px">Gratuito</span>' : ''}</b>
-                <div class="sub">${esc(SCHOOL_IT[sp.school] || sp.school)} · ${esc(sp.time)}${tagNote}${sp.damage ? ' · ' + esc(sp.damage) : ''}</div>
+                <div class="sub">${esc(SCHOOL_IT[sp.school] || sp.school)} · ${esc(sp.time)}${tagNote}${rollNote}${sp.damage ? ' · ' + esc(sp.damage) : ''}</div>
               </div>
               ${uiState.spellMode === 'learn'
                 ? `<button class="btn sm house" data-sp-learn="${esc(sp.name)}">+ Impara</button>`

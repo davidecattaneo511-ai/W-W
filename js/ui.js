@@ -172,7 +172,14 @@
   }
 
   function spellDetailModal(sp, opts = {}) {
-    const { SCHOOL_IT } = window.WW;
+    const { SCHOOL_IT, ABILITIES, derive, fmt } = window.WW;
+    const caster = opts.char || window.App?.currentPlayer?.()?.char || null;
+    const d = caster ? derive(caster) : null;
+    const abShort = d ? (ABILITIES.find(a => a.id === d.st?.ab)?.short || 'CAR') : '';
+    const descText = (sp.desc || []).join(' ');
+    const isAttack = /tiro per colpire|attacco con incantesimo|attacco magico/i.test(`${sp.save || ''} ${descText}`);
+    const isSave = /^(FOR|DES|COS|INT|SAG|CAR)$/i.test(String(sp.save || '').trim());
+
     const lvlTxt = sp.level === 0 ? 'Trucchetto' : `${sp.level}° livello`;
     const tags = [];
     if (sp.tags) {
@@ -184,6 +191,14 @@
     if (sp.ritual) tags.push('<span class="chip sch-tag">Rituale</span>');
     if (sp.conc) tags.push(`<span class="chip">${esc(sp.conc)}</span>`);
 
+    const modRow = d ? (
+      isAttack
+        ? `<dt>Tiro per colpire</dt><dd><b>1d20 ${fmt(d.atk)}</b> <span class="muted">(${abShort} ${fmt(d.castMod)} + Comp. ${fmt(d.pb)})</span></dd>`
+        : isSave
+          ? `<dt>Tiro Salvezza</dt><dd><b>${esc(sp.save)} · CD ${d.dc}</b> <span class="muted">(${abShort} ${fmt(d.castMod)})</span>${sp.onSave ? ' · ' + esc(sp.onSave) : ''}</dd>`
+          : `<dt>Lancio (${abShort})</dt><dd><b>Att. ${fmt(d.atk)}</b> · <b>CD ${d.dc}</b> <span class="muted">(Mod. ${abShort} ${fmt(d.castMod)})</span></dd>`
+    ) : (sp.save ? `<dt>Tiro / TS</dt><dd>${esc(sp.save)}${sp.onSave ? ' · ' + esc(sp.onSave) : ''}</dd>` : '');
+
     const body = `
       <div class="muted small" style="margin-bottom:6px">${esc(sp.sub || '')} · <b>${lvlTxt}</b> · ${esc(SCHOOL_IT[sp.school] || sp.school)}</div>
       ${tags.length ? `<div class="chips wrap" style="margin-bottom:10px">${tags.join('')}</div>` : ''}
@@ -192,7 +207,8 @@
         <dt>Gittata</dt><dd>${esc(sp.range || '—')}</dd>
         <dt>Durata</dt><dd>${esc(sp.duration || '—')}</dd>
         ${sp.targets ? `<dt>Bersagli</dt><dd>${esc(sp.targets)}</dd>` : ''}
-        ${sp.save ? `<dt>Tiro / TS</dt><dd>${esc(sp.save)}${sp.onSave ? ' · ' + esc(sp.onSave) : ''}</dd>` : ''}
+        ${modRow}
+        ${!isSave && !isAttack && sp.save ? `<dt>Effetto / TS</dt><dd>${esc(sp.save)}${sp.onSave ? ' · ' + esc(sp.onSave) : ''}</dd>` : ''}
         ${sp.damage ? `<dt>Danno</dt><dd><b>${esc(sp.damage)}</b> ${esc(sp.dmgType || '')}</dd>` : ''}
         ${sp.condition ? `<dt>Condizione</dt><dd>${esc(sp.condition)}</dd>` : ''}
       </dl>
@@ -218,9 +234,14 @@
     if (rangeMeters > 0 && window.FoundryBridge?.isConnected?.()) {
       footBtns.push(`<button class="btn ghost" id="spRangeBtn">Gittata (${rangeMeters} m)</button>`);
     }
+    if (d && (isAttack || sp.damage)) {
+      footBtns.push(`<button class="btn ghost" id="spRollAtk">${icoDice()} Colpire (${fmt(d.atk)})</button>`);
+    }
     if (sp.damage && /\d+d\d+/i.test(sp.damage)) {
       const m = /\d+d\d+/i.exec(sp.damage);
-      footBtns.push(`<button class="btn ghost" id="spRollDmg">${icoDice()} Tira ${esc(m[0])}</button>`);
+      const addMod = d && /mod/i.test(sp.damage);
+      const dmgLabel = addMod ? `${m[0]}${fmt(d.castMod)}` : m[0];
+      footBtns.push(`<button class="btn ghost" id="spRollDmg">${icoDice()} Danni ${esc(dmgLabel)}</button>`);
     }
 
     openModal({
@@ -244,10 +265,18 @@
             });
           };
         }
+        const ab = m.querySelector('#spRollAtk');
+        if (ab && d) ab.onclick = () => {
+          const res = rollCheck({ label: `${sp.name} · Colpire`, bonus: d.atk, mode: 'norm' });
+          const crit = res.crit ? ' · CRITICO!' : res.fumble ? ' · FALLIMENTO CRITICO!' : '';
+          toast(`${sp.name} · Colpire: ${res.total} (d20: ${res.pick} ${fmt(d.atk)})${crit}`, 3800);
+        };
         const rb = m.querySelector('#spRollDmg');
         if (rb) rb.onclick = () => {
-          const expr = /\d+d\d+/i.exec(sp.damage)[0];
-          const res = rollFormula(expr, sp.name);
+          const base = /\d+d\d+/i.exec(sp.damage)[0];
+          const addMod = d && /mod/i.test(sp.damage);
+          const expr = addMod ? `${base}${fmt(d.castMod)}` : base;
+          const res = rollFormula(expr, `${sp.name} · Danni`);
           if (res) toast(`${sp.name}: ${res.total} danni (${res.detail})`, 3500);
         };
       },
