@@ -1,11 +1,21 @@
 /* =========================================================
-   foundry-bridge.js — Ponte realtime (Firebase RTDB REST)
+   foundry-bridge.js — Ponte realtime (Firebase RTDB REST + SSE)
                        tra Grimorio mobile e Console GM Foundry
+                       (Azioni/Incantesimi + Token Smart PF/Stati)
    ========================================================= */
 (function () {
   'use strict';
 
   const STORAGE_KEY = 'ww_foundry_bridge_v1';
+  const CLIENT_ID = 'g_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+
+  let tokensSource = null;
+  let tokensReconnectTimer = null;
+  let tokensInitialLoaded = false;
+  const knownRemoteTokens = new Map();
+  const lastAppliedTs = new Map();
+  const lastPushedHash = new Map();
+  const pushTimers = new Map();
 
   function normalizeDbUrl(url) {
     return String(url || '').trim().replace(/\/+$/, '');
@@ -53,6 +63,11 @@
       }
       window.WW?.Store?.save?.(window.App.state);
     }
+    if (cfg.dbUrl && cfg.room && /^https:\/\//i.test(cfg.dbUrl)) {
+      startTokensSync();
+    } else {
+      stopTokensSync();
+    }
     return cfg;
   }
 
@@ -69,6 +84,13 @@
     return `${cfg.dbUrl}/ww_table/${encodeURIComponent(cfg.room)}/queue/${encodeURIComponent(id)}.json`;
   }
 
+  function buildTokenUrl(cfg, pid) {
+    return `${cfg.dbUrl}/ww_table/${encodeURIComponent(cfg.room)}/tokens/${encodeURIComponent(pid)}.json`;
+  }
+
+  // =========================================================
+  // 1. Invio Azioni & Incantesimi -> Console GM Foundry
+  // =========================================================
   async function sendAction(action, { silent = false } = {}) {
     const cfg = getConfig();
     const toast = window.UI?.toast || (() => {});
@@ -129,6 +151,272 @@
     }
   }
 
+  // =========================================================
+  // 2. Token Smart Bidirezionali (PF, Stati, Ispirazione, Cesura)
+  // =========================================================
+  function buildPayloadFromPlayer(player) {
+    if (!player || !player.char) return null;
+    const c = player.char;
+    const hp = c.hp || { cur: 0, max: 1, temp: 0 };
+    const isRobert = player.id === 'p2' || !!c.hasCesura || /robert flint/i.test(c.name || '');
+    return {
+      playerId: player.id,
+      name: c.name || player.label || player.id,
+      hp: {
+        cur: Math.max(0, Number(hp.cur) || 0),
+        max: Math.max(1, Number(hp.max) || 1),
+        temp: Math.max(0, Number(hp.temp) || 0),
+      },
+      conditions: Array.from(new Set(c.conditions || [])).sort((a, b) => a.localeCompare(b, 'it')),
+      inspiration: !!c.inspiration,
+      cesuraActive: isRobert ? !!c.cesuraActive : false,
+      updatedAt: Date.now(),
+      source: 'grimorio',
+      clientId: CLIENT_ID,
+    };
+  }
+
+  function tokenFingerprint(payload) {
+    if (!payload) return '';
+    const hp = payload.hp || {};
+    const conds = Array.isArray(payload.conditions) ? [...payload.conditions].sort().join(',') : '';
+    return `${hp.cur}|${hp.max}|${hp.temp}|${conds}|${payload.cesuraActive ? 1 : 0}|${payload.inspiration ? 1 : 0}`;
+  }
+
+  async function pushTokenState(player, { force = false } = {}) {
+    if (!isConnected() || !player?.char) return false;
+    const cfg = getConfig();
+    const payload = buildPayloadFromPlayer(player);
+    if (!payload) return false;
+    const fp = tokenFingerprint(payload);
+    if (!force && lastPushedHash.get(player.id) === fp) return false;
+
+    lastPushedHash.set(player.id, fp);
+    knownRemoteTokens.set(player.id, payload);
+    try {
+      const res = await fetch(buildTokenUrl(cfg, player.id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return res.ok;
+    } catch (e) {
+      console.warn('[FoundryBridge] Errore push token:', e);
+      return false;
+    }
+  }
+
+  function scheduleTokenPush(player, delayMs = 320) {
+    if (!isConnected() || !player?.char || Bridge._applyingRemote) return;
+    const pid = player.id;
+    clearTimeout(pushTimers.get(pid));
+    pushTimers.set(pid, setTimeout(() => {
+      pushTokenState(player);
+    }, delayMs));
+  }
+
+  function ensurePlayerPublished(player) {
+    if (!isConnected() || !player?.char || !tokensInitialLoaded) return;
+    if (!knownRemoteTokens.has(player.id)) {
+      pushTokenState(player, { force: true });
+    }
+  }
+
+  function canSafelyRerender() {
+    const modal = document.getElementById('modal');
+    if (modal && !modal.classList.contains('hidden')) return false;
+    const active = document.activeElement;
+    if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return false;
+    return true;
+  }
+
+  function applyRemoteToken(pid, data, { isInitial = false } = {}) {
+    if (!pid || !data || typeof data !== 'object') return;
+    knownRemoteTokens.set(pid, data);
+
+    if (data.source === 'grimorio' && data.clientId === CLIENT_ID) return;
+
+    const ts = Number(data.updatedAt) || 0;
+    const prevTs = lastAppliedTs.get(pid) || 0;
+    if (ts && prevTs && ts < prevTs) return;
+
+    const app = window.App;
+    const pl = app?.state?.players?.find(p => p.id === pid);
+    if (!pl || !pl.char) return;
+
+    const c = pl.char;
+    const prevHp = { cur: Number(c.hp?.cur) || 0, max: Number(c.hp?.max) || 1, temp: Number(c.hp?.temp) || 0 };
+    const prevConds = new Set(c.conditions || []);
+    const prevCesura = !!c.cesuraActive;
+    const prevInsp = !!c.inspiration;
+    const isRobert = pid === 'p2' || !!c.hasCesura || /robert flint/i.test(c.name || '');
+
+    const notes = [];
+    let changed = false;
+
+    if (data.hp && typeof data.hp === 'object') {
+      const nCur = Number(data.hp.cur);
+      const nMax = Number(data.hp.max);
+      const nTemp = Number(data.hp.temp) || 0;
+      c.hp = c.hp || { cur: 0, max: 1, temp: 0 };
+      if (!Number.isNaN(nCur) && nCur !== prevHp.cur) {
+        const diff = nCur - prevHp.cur;
+        c.hp.cur = Math.max(0, nCur);
+        if (c.hp.cur > 0 && prevHp.cur <= 0) c.death = { s: 0, f: 0 };
+        notes.push(`PF ${c.hp.cur}/${!Number.isNaN(nMax) ? Math.max(1, nMax) : c.hp.max} (${diff > 0 ? '+' : ''}${diff})`);
+        changed = true;
+      }
+      if (!Number.isNaN(nMax) && nMax >= 1 && nMax !== prevHp.max) {
+        c.hp.max = nMax;
+        if (!notes.length) notes.push(`PF Max ${nMax}`);
+        changed = true;
+      }
+      if (!Number.isNaN(nTemp) && nTemp >= 0 && nTemp !== prevHp.temp) {
+        c.hp.temp = nTemp;
+        notes.push(nTemp > 0 ? `+${nTemp} PF temp` : 'PF temp esauriti');
+        changed = true;
+      }
+    }
+
+    if (Array.isArray(data.conditions)) {
+      const nextConds = Array.from(new Set(data.conditions)).sort((a, b) => a.localeCompare(b, 'it'));
+      const nextSet = new Set(nextConds);
+      const added = nextConds.filter(x => !prevConds.has(x));
+      const removed = Array.from(prevConds).filter(x => !nextSet.has(x));
+      if (added.length || removed.length) {
+        c.conditions = nextConds;
+        added.forEach(x => notes.push(`+${x}`));
+        removed.forEach(x => notes.push(`-${x}`));
+        changed = true;
+      }
+    }
+
+    if (isRobert && typeof data.cesuraActive === 'boolean' && data.cesuraActive !== prevCesura) {
+      c.cesuraActive = data.cesuraActive;
+      notes.push(data.cesuraActive ? 'Cesura ATTIVA!' : 'Cesura ricongiunta');
+      changed = true;
+    }
+
+    if (typeof data.inspiration === 'boolean' && data.inspiration !== prevInsp) {
+      c.inspiration = data.inspiration;
+      notes.push(data.inspiration ? 'Ispirazione attiva' : 'Ispirazione usata');
+      changed = true;
+    }
+
+    if (ts) lastAppliedTs.set(pid, ts);
+    const syncedPayload = buildPayloadFromPlayer(pl);
+    if (syncedPayload) lastPushedHash.set(pid, tokenFingerprint(syncedPayload));
+
+    if (!changed) return;
+
+    Bridge._applyingRemote = true;
+    try {
+      c.updated = Math.max(Date.now(), ts || 0);
+      window.WW?.Store?.save?.(app.state);
+
+      const viewingThisPlayer = app.state.current === pid;
+      const viewingGM = app.state.current === 'gm';
+
+      if (viewingThisPlayer && isRobert) {
+        document.body.classList.toggle('cesura-mode', !!c.cesuraActive);
+      }
+
+      if (!isInitial && notes.length && (viewingThisPlayer || viewingGM)) {
+        const who = viewingGM ? `${(c.name || pl.label || pid).split(/\s+/)[0]}: ` : '';
+        window.UI?.toast?.(`Tavolo · ${who}${notes.join(' · ')}`, 3400);
+      }
+
+      if ((viewingThisPlayer || viewingGM || !app.state.current) && canSafelyRerender()) {
+        app.render();
+      }
+
+      if (app.hasCloudConfig?.() && app.state.cloud?.autoSync !== false) {
+        app.scheduleCloudSync?.();
+      }
+    } finally {
+      Bridge._applyingRemote = false;
+    }
+  }
+
+  function stopTokensSync() {
+    clearTimeout(tokensReconnectTimer);
+    tokensReconnectTimer = null;
+    if (tokensSource) {
+      try { tokensSource.close(); } catch {}
+      tokensSource = null;
+    }
+  }
+
+  function startTokensSync() {
+    stopTokensSync();
+    if (!isConnected() || typeof EventSource !== 'function') return;
+    const cfg = getConfig();
+    const url = `${cfg.dbUrl}/ww_table/${encodeURIComponent(cfg.room)}/tokens.json`;
+
+    try {
+      const es = new EventSource(url);
+      tokensSource = es;
+
+      es.addEventListener('put', (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          const path = msg.path || '/';
+          const data = msg.data;
+          if (path === '/') {
+            tokensInitialLoaded = true;
+            if (data && typeof data === 'object') {
+              for (const [pid, val] of Object.entries(data)) {
+                applyRemoteToken(pid, val, { isInitial: true });
+              }
+            }
+            const curPl = window.App?.currentPlayer?.();
+            if (curPl) ensurePlayerPublished(curPl);
+          } else {
+            const pid = path.replace(/^\/+/, '').split('/')[0];
+            if (data && typeof data === 'object') {
+              applyRemoteToken(pid, data, { isInitial: false });
+            }
+          }
+        } catch (e) {
+          console.warn('[FoundryBridge] Errore SSE tokens put:', e);
+        }
+      });
+
+      es.addEventListener('patch', (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          const path = msg.path || '/';
+          const data = msg.data;
+          if (path === '/' && data && typeof data === 'object') {
+            for (const [pid, val] of Object.entries(data)) {
+              if (val && typeof val === 'object') {
+                applyRemoteToken(pid, val, { isInitial: false });
+              }
+            }
+          } else if (data && typeof data === 'object') {
+            const pid = path.replace(/^\/+/, '').split('/')[0];
+            const merged = { ...(knownRemoteTokens.get(pid) || {}), ...data };
+            applyRemoteToken(pid, merged, { isInitial: false });
+          }
+        } catch (e) {
+          console.warn('[FoundryBridge] Errore SSE tokens patch:', e);
+        }
+      });
+
+      es.addEventListener('error', () => {
+        stopTokensSync();
+        if (isConnected()) {
+          tokensReconnectTimer = setTimeout(startTokensSync, 5000);
+        }
+      });
+    } catch (e) {
+      console.warn('[FoundryBridge] Impossibile aprire SSE tokens:', e);
+    }
+  }
+
+  // =========================================================
+  // 3. Test & Link Invito
+  // =========================================================
   async function testConnection() {
     const cfg = getConfig();
     if (!cfg.dbUrl || !cfg.room) return { ok: false, error: 'Inserisci URL Firebase e Codice Stanza.' };
@@ -141,6 +429,7 @@
         body: JSON.stringify({ at: Date.now(), ok: true }),
       });
       if (!res.ok) return { ok: false, error: `HTTP ${res.status} — verifica l'URL e le regole Firebase.` };
+      startTokensSync();
       return { ok: true };
     } catch (e) {
       return { ok: false, error: e.message || 'Errore di rete' };
@@ -154,12 +443,20 @@
     return `${window.location.origin}${window.location.pathname}#foundry=${encodeURIComponent(b64)}`;
   }
 
-  window.FoundryBridge = {
+  const Bridge = {
+    _applyingRemote: false,
     getConfig,
     setConfig,
     isConnected,
     sendAction,
+    pushTokenState,
+    scheduleTokenPush,
+    ensurePlayerPublished,
+    startTokensSync,
+    stopTokensSync,
     testConnection,
     buildInviteUrl,
   };
+
+  window.FoundryBridge = Bridge;
 })();

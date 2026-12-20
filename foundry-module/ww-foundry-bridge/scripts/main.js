@@ -1,7 +1,8 @@
 /* =========================================================
    ww-foundry-bridge · scripts/main.js
    Ponte realtime (Firebase RTDB SSE) + Console GM flottante
-   + Motore FX (Sequencer / JB2A / Audio custom)
+   + Motore FX (Sequencer / JB2A 142/142 / Audio custom)
+   + Smart Tokens bidirezionali (PF, Stati, Cesura)
    Compatibile con Foundry VTT v11, v12 e v13.
    ========================================================= */
 
@@ -17,21 +18,107 @@ const SCHOOL_IT = {
   Divination: 'Divinazione',
 };
 
+const PARTY_ROSTER = [
+  { id: 'p1', name: 'Vikram Chandalik', short: 'Vikram', house: 'Hufflepuff', color: '#eab308' },
+  { id: 'p2', name: 'Robert Flint', short: 'Robert', house: 'Hufflepuff', color: '#eab308', hasCesura: true },
+  { id: 'p3', name: 'Ennón', short: 'Ennon', house: 'House-elf', color: '#a88963' },
+  { id: 'p4', name: 'Livia Albano', short: 'Livia', house: 'Ravenclaw', color: '#3b82f6' },
+  { id: 'p5', name: 'Cyrus Gryllus Acheta', short: 'Cyrus', house: 'Slytherin', color: '#22c55e' },
+  { id: 'p6', name: 'Alexander Stowok', short: 'Alexander', house: 'Slytherin', color: '#22c55e' },
+];
+
+const WW_CONDITIONS = [
+  'Accecato', 'Affascinato', 'Assordato', 'Spaventato', 'Afferrato',
+  'Incapacitato', 'Invisibile', 'Paralizzato', 'Pietrificato', 'Avvelenato',
+  'Prono', 'Trattenuto', 'Stordito', 'Privo di sensi', 'Esausto',
+  'Dedizione', 'Concentrazione',
+];
+
+const STATUS_TO_WW = {
+  blinded: 'Accecato', blind: 'Accecato',
+  charmed: 'Affascinato',
+  deafened: 'Assordato', deaf: 'Assordato',
+  frightened: 'Spaventato', fear: 'Spaventato',
+  grappled: 'Afferrato',
+  incapacitated: 'Incapacitato',
+  invisible: 'Invisibile',
+  paralyzed: 'Paralizzato', paralysis: 'Paralizzato',
+  petrified: 'Pietrificato',
+  poisoned: 'Avvelenato', poison: 'Avvelenato',
+  prone: 'Prono',
+  restrained: 'Trattenuto', restrain: 'Trattenuto',
+  stunned: 'Stordito', stun: 'Stordito',
+  unconscious: 'Privo di sensi', sleep: 'Privo di sensi',
+  exhaustion: 'Esausto',
+  concentrating: 'Concentrazione', concentration: 'Concentrazione',
+  dedication: 'Dedizione',
+};
+
+const WW_TO_STATUS = {
+  'Accecato': ['blinded', 'blind'],
+  'Affascinato': ['charmed'],
+  'Assordato': ['deafened', 'deaf'],
+  'Spaventato': ['frightened', 'fear'],
+  'Afferrato': ['grappled'],
+  'Incapacitato': ['incapacitated'],
+  'Invisibile': ['invisible'],
+  'Paralizzato': ['paralyzed', 'paralysis'],
+  'Pietrificato': ['petrified'],
+  'Avvelenato': ['poisoned', 'poison'],
+  'Prono': ['prone'],
+  'Trattenuto': ['restrained', 'restrain'],
+  'Stordito': ['stunned', 'stun'],
+  'Privo di sensi': ['unconscious', 'sleep'],
+  'Esausto': ['exhaustion'],
+  'Concentrazione': ['concentrating', 'concentration'],
+  'Dedizione': ['dedication'],
+};
+
+const WW_CONDITION_ICONS = {
+  'Accecato': 'icons/svg/blind.svg',
+  'Affascinato': 'icons/svg/daze.svg',
+  'Assordato': 'icons/svg/deaf.svg',
+  'Spaventato': 'icons/svg/terror.svg',
+  'Afferrato': 'icons/svg/net.svg',
+  'Incapacitato': 'icons/svg/paralysis.svg',
+  'Invisibile': 'icons/svg/invisible.svg',
+  'Paralizzato': 'icons/svg/paralysis.svg',
+  'Pietrificato': 'icons/svg/statue.svg',
+  'Avvelenato': 'icons/svg/poison.svg',
+  'Prono': 'icons/svg/falling.svg',
+  'Trattenuto': 'icons/svg/net.svg',
+  'Stordito': 'icons/svg/daze.svg',
+  'Privo di sensi': 'icons/svg/unconscious.svg',
+  'Esausto': 'icons/svg/downgrade.svg',
+  'Concentrazione': 'icons/svg/aura.svg',
+  'Dedizione': 'icons/svg/sun.svg',
+};
+
 const state = {
   queue: new Map(), // id -> action
+  tokens: new Map(), // pid -> tokenState
   fxMap: null,
-  status: 'idle', // idle | connecting | ok | err
+  status: 'idle', // idle | warn | ok | err
   statusText: 'Non configurato',
-  tab: 'queue', // queue | quick | diag
+  tab: 'queue', // queue | party | quick | diag
   minimized: false,
   visible: true,
   eventSource: null,
+  tokensSource: null,
   reconnectTimer: null,
+  tokensReconnectTimer: null,
   initialLoaded: false,
   quickName: '',
   quickSchool: 'Charm',
   quickMode: 'auto',
   soundExistsCache: new Map(),
+  // Smart Tokens anti-loop & debounce
+  applyingRemote: new Set(),
+  lastRemoteApplyAt: new Map(),
+  lastTokenAppliedTs: new Map(),
+  lastPushedHash: new Map(),
+  pushTimers: new Map(),
+  actorPrevHp: new Map(),
 };
 
 let consoleEl = null;
@@ -88,6 +175,14 @@ function fmtTime(ts) {
   } catch {
     return '';
   }
+}
+
+function cesuraThreshold(level = 3) {
+  const lvl = Number(level) || 3;
+  if (lvl >= 13) return 20;
+  if (lvl >= 9) return 16;
+  if (lvl >= 5) return 12;
+  return 8;
 }
 
 // Piccolo bip sintetico locale (solo GM) via Web Audio API, senza file esterni
@@ -176,6 +271,493 @@ async function checkFileExists(path) {
 }
 
 // =========================================================
+// Smart Tokens — Matching Actor/Token <-> Party ID (p1..p6)
+// =========================================================
+function getPlayerIdForName(name) {
+  const q = norm(name);
+  if (!q) return null;
+  for (const p of PARTY_ROSTER) {
+    if (q === norm(p.name) || q === norm(p.short)) return p.id;
+  }
+  const first = q.split(/\s+/)[0];
+  for (const p of PARTY_ROSTER) {
+    if (first === norm(p.short) || q.includes(norm(p.short))) return p.id;
+  }
+  return null;
+}
+
+function getPlayerIdForActor(actor) {
+  if (!actor) return null;
+  const flagged = actor.getFlag?.(MODULE_ID, 'playerId');
+  if (flagged && PARTY_ROSTER.some(p => p.id === flagged)) return flagged;
+  return getPlayerIdForName(actor.name);
+}
+
+function findTokenForPlayer(pid) {
+  const tokens = canvas?.tokens?.placeables || [];
+  if (!tokens.length) return null;
+  const byFlag = tokens.find(t => t.actor?.getFlag?.(MODULE_ID, 'playerId') === pid);
+  if (byFlag) return byFlag;
+  const roster = PARTY_ROSTER.find(p => p.id === pid);
+  if (!roster) return null;
+  return findTokenByCharacter(roster.name) || findTokenByCharacter(roster.short);
+}
+
+function findActorForPlayer(pid) {
+  const tok = findTokenForPlayer(pid);
+  if (tok?.actor) return tok.actor;
+  const actors = Array.from(game.actors || []);
+  const byFlag = actors.find(a => a.getFlag?.(MODULE_ID, 'playerId') === pid);
+  if (byFlag) return byFlag;
+  const roster = PARTY_ROSTER.find(p => p.id === pid);
+  if (!roster) return null;
+  const qFull = norm(roster.name);
+  const qShort = norm(roster.short);
+  return actors.find(a => norm(a.name) === qFull)
+    || actors.find(a => norm(a.name).startsWith(qShort))
+    || actors.find(a => norm(a.name).includes(qShort))
+    || null;
+}
+
+async function linkSelectedTokenToPlayer(pid) {
+  const tok = canvas?.tokens?.controlled?.[0];
+  if (!tok?.actor) {
+    ui.notifications?.warn('Seleziona prima un token sulla mappa da collegare.');
+    return;
+  }
+  const roster = PARTY_ROSTER.find(p => p.id === pid);
+  // Rimuovi eventuale vecchio collegamento su altri attori
+  for (const a of game.actors || []) {
+    if (a.id !== tok.actor.id && a.getFlag?.(MODULE_ID, 'playerId') === pid) {
+      await a.unsetFlag(MODULE_ID, 'playerId');
+    }
+  }
+  await tok.actor.setFlag(MODULE_ID, 'playerId', pid);
+  ui.notifications?.info(`Token "${tok.name}" collegato a ${roster?.name || pid}.`);
+  schedulePushFromActor(tok.actor, 50);
+  renderConsoleBody();
+}
+
+// =========================================================
+// Smart Tokens — Lettura / Scrittura PF, Condizioni & Cesura
+// =========================================================
+function readActorHp(actor) {
+  const hp = actor?.system?.attributes?.hp;
+  if (!hp) return null;
+  return {
+    cur: Math.max(0, Number(hp.value) || 0),
+    max: Math.max(1, Number(hp.max) || 1),
+    temp: Math.max(0, Number(hp.temp) || 0),
+  };
+}
+
+function readActorConditions(actor) {
+  if (!actor) return [];
+  const out = new Set();
+  if (actor.statuses && typeof actor.statuses[Symbol.iterator] === 'function') {
+    for (const st of actor.statuses) {
+      const mapped = STATUS_TO_WW[String(st).toLowerCase()];
+      if (mapped) out.add(mapped);
+    }
+  }
+  for (const eff of actor.effects || []) {
+    if (eff.disabled) continue;
+    const customName = eff.getFlag?.(MODULE_ID, 'condName');
+    if (customName && WW_CONDITIONS.includes(customName)) {
+      out.add(customName);
+      continue;
+    }
+    if (eff.statuses && typeof eff.statuses[Symbol.iterator] === 'function') {
+      for (const st of eff.statuses) {
+        const mapped = STATUS_TO_WW[String(st).toLowerCase()];
+        if (mapped) out.add(mapped);
+      }
+    }
+    const coreId = eff.flags?.core?.statusId;
+    if (coreId) {
+      const mapped = STATUS_TO_WW[String(coreId).toLowerCase()];
+      if (mapped) out.add(mapped);
+    }
+    const nm = norm(eff.name || eff.label || '');
+    for (const c of WW_CONDITIONS) {
+      if (nm === norm(c)) out.add(c);
+    }
+  }
+  return Array.from(out).sort((a, b) => a.localeCompare(b, 'it'));
+}
+
+function buildTokenPayloadFromActor(pid, actor, overrides = {}) {
+  const roster = PARTY_ROSTER.find(p => p.id === pid);
+  const existing = state.tokens.get(pid) || {};
+  const hp = overrides.hp || readActorHp(actor) || existing.hp || { cur: 20, max: 20, temp: 0 };
+  const conditions = Array.isArray(overrides.conditions)
+    ? overrides.conditions
+    : (actor ? readActorConditions(actor) : (existing.conditions || []));
+  const inspiration = typeof overrides.inspiration === 'boolean'
+    ? overrides.inspiration
+    : (typeof actor?.system?.attributes?.inspiration === 'boolean'
+        ? actor.system.attributes.inspiration
+        : !!existing.inspiration);
+  const cesuraActive = roster?.hasCesura
+    ? (typeof overrides.cesuraActive === 'boolean'
+        ? overrides.cesuraActive
+        : (typeof actor?.getFlag?.(MODULE_ID, 'cesuraActive') === 'boolean'
+            ? actor.getFlag(MODULE_ID, 'cesuraActive')
+            : !!existing.cesuraActive))
+    : false;
+  return {
+    playerId: pid,
+    name: roster?.name || actor?.name || pid,
+    hp: {
+      cur: Math.max(0, Number(hp.cur) || 0),
+      max: Math.max(1, Number(hp.max) || 1),
+      temp: Math.max(0, Number(hp.temp) || 0),
+    },
+    conditions: Array.from(new Set(conditions)).sort((a, b) => a.localeCompare(b, 'it')),
+    inspiration,
+    cesuraActive,
+    updatedAt: Date.now(),
+    source: 'foundry',
+  };
+}
+
+function tokenFingerprint(payload) {
+  if (!payload) return '';
+  const hp = payload.hp || {};
+  const conds = Array.isArray(payload.conditions) ? [...payload.conditions].sort().join(',') : '';
+  return `${hp.cur}|${hp.max}|${hp.temp}|${conds}|${payload.cesuraActive ? 1 : 0}|${payload.inspiration ? 1 : 0}`;
+}
+
+async function pushTokenStateToFirebase(pid, payload, { force = false } = {}) {
+  const { dbUrl, room } = getDbConfig();
+  if (!dbUrl || !room) return false;
+  const fp = tokenFingerprint(payload);
+  if (!force && state.lastPushedHash.get(pid) === fp) return false;
+
+  state.tokens.set(pid, payload);
+  state.lastPushedHash.set(pid, fp);
+  if (state.tab === 'party') renderConsoleBody();
+
+  try {
+    const url = `${dbUrl}/ww_table/${encodeURIComponent(room)}/tokens/${encodeURIComponent(pid)}.json`;
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore push token ${pid}:`, e);
+    return false;
+  }
+}
+
+function schedulePushFromActor(actor, delayMs = 240) {
+  if (!game.user?.isGM || getSetting('smartTokensSync') === false) return;
+  const pid = getPlayerIdForActor(actor);
+  if (!pid) return;
+  if (state.applyingRemote.has(pid)) return;
+  const lastRemote = state.lastRemoteApplyAt.get(pid) || 0;
+  if (Date.now() - lastRemote < 700) return;
+
+  clearTimeout(state.pushTimers.get(pid));
+  state.pushTimers.set(pid, setTimeout(async () => {
+    const freshActor = findActorForPlayer(pid) || actor;
+    const payload = buildTokenPayloadFromActor(pid, freshActor);
+    await pushTokenStateToFirebase(pid, payload);
+  }, delayMs));
+}
+
+function resolveStatusConfig(condName) {
+  const candidates = WW_TO_STATUS[condName] || [];
+  const list = CONFIG.statusEffects || [];
+  for (const id of candidates) {
+    const found = list.find(e => e.id === id);
+    if (found) return found;
+  }
+  const fallbackId = candidates[0] || norm(condName).replace(/\s+/g, '_');
+  return {
+    id: fallbackId,
+    name: condName,
+    label: condName,
+    icon: WW_CONDITION_ICONS[condName] || 'icons/svg/aura.svg',
+  };
+}
+
+async function setActorCondition(actor, condName, wantActive) {
+  if (!actor) return;
+  const candidates = WW_TO_STATUS[condName] || [];
+  const statusCfg = resolveStatusConfig(condName);
+  const existingEffects = Array.from(actor.effects || []).filter(eff => {
+    if (eff.getFlag?.(MODULE_ID, 'condName') === condName) return true;
+    const coreId = eff.flags?.core?.statusId;
+    if (coreId && (coreId === statusCfg.id || candidates.includes(coreId))) return true;
+    if (eff.statuses && typeof eff.statuses[Symbol.iterator] === 'function') {
+      for (const st of eff.statuses) {
+        if (st === statusCfg.id || candidates.includes(st)) return true;
+      }
+    }
+    return norm(eff.name || eff.label || '') === norm(condName);
+  });
+
+  if (wantActive) {
+    if (existingEffects.some(e => !e.disabled)) return;
+    if (typeof actor.toggleStatusEffect === 'function' && (CONFIG.statusEffects || []).some(e => e.id === statusCfg.id)) {
+      try {
+        await actor.toggleStatusEffect(statusCfg.id, { active: true });
+        return;
+      } catch (e) {
+        console.warn(`[${MODULE_ID}] toggleStatusEffect fallback per ${condName}:`, e);
+      }
+    }
+    await actor.createEmbeddedDocuments('ActiveEffect', [{
+      name: condName,
+      label: condName,
+      icon: statusCfg.icon || WW_CONDITION_ICONS[condName] || 'icons/svg/aura.svg',
+      statuses: [statusCfg.id],
+      flags: {
+        core: { statusId: statusCfg.id },
+        [MODULE_ID]: { condName },
+      },
+    }]);
+  } else {
+    if (!existingEffects.length) return;
+    if (typeof actor.toggleStatusEffect === 'function' && (CONFIG.statusEffects || []).some(e => e.id === statusCfg.id)) {
+      try {
+        await actor.toggleStatusEffect(statusCfg.id, { active: false });
+      } catch {}
+    }
+    const stillThere = Array.from(actor.effects || [])
+      .filter(e => existingEffects.some(x => x.id === e.id))
+      .map(e => e.id);
+    if (stillThere.length) {
+      await actor.deleteEmbeddedDocuments('ActiveEffect', stillThere);
+    }
+  }
+}
+
+async function applyCesuraVisual(pid, active) {
+  if (pid !== 'p2' || !hasSequencer()) return;
+  try {
+    await globalThis.Sequencer.EffectManager.endEffects({ name: 'ww_cesura_robert' });
+    if (active) {
+      const tok = findTokenForPlayer('p2');
+      const file = pickFirstValidFile(['jb2a.token_border.circle.spinning.blue.001', 'jb2a.markers.light.loop.blue']);
+      if (tok && file) {
+        new globalThis.Sequence()
+          .effect()
+          .file(file)
+          .attachTo(tok)
+          .scaleToObject(1.55)
+          .tint('#7dd3fc')
+          .opacity(0.8)
+          .persist(true)
+          .name('ww_cesura_robert')
+          .origin(EFFECT_ORIGIN)
+          .play();
+      }
+    }
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore FX Cesura:`, e);
+  }
+}
+
+async function applyTokenStateToActor(pid, data) {
+  if (!data || typeof data !== 'object') return false;
+  const actor = findActorForPlayer(pid);
+  if (!actor) return false;
+
+  state.applyingRemote.add(pid);
+  state.lastRemoteApplyAt.set(pid, Date.now());
+  try {
+    const updateData = {};
+    const curHp = readActorHp(actor);
+    if (data.hp && curHp) {
+      const nCur = Math.max(0, Number(data.hp.cur));
+      const nMax = Math.max(1, Number(data.hp.max));
+      const nTemp = Math.max(0, Number(data.hp.temp) || 0);
+      if (!Number.isNaN(nCur) && nCur !== curHp.cur) updateData['system.attributes.hp.value'] = nCur;
+      if (!Number.isNaN(nMax) && nMax !== curHp.max) updateData['system.attributes.hp.max'] = nMax;
+      if (!Number.isNaN(nTemp) && nTemp !== curHp.temp) updateData['system.attributes.hp.temp'] = nTemp;
+    }
+    if (typeof data.inspiration === 'boolean' && actor.system?.attributes && 'inspiration' in actor.system.attributes) {
+      if (actor.system.attributes.inspiration !== data.inspiration) {
+        updateData['system.attributes.inspiration'] = data.inspiration;
+      }
+    }
+    if (Object.keys(updateData).length) {
+      await actor.update(updateData);
+      if (data.hp && !Number.isNaN(Number(data.hp.cur))) {
+        state.actorPrevHp.set(actor.id, Number(data.hp.cur));
+      }
+    }
+
+    if (Array.isArray(data.conditions)) {
+      const targetSet = new Set(data.conditions);
+      const currentSet = new Set(readActorConditions(actor));
+      for (const c of targetSet) {
+        if (!currentSet.has(c)) await setActorCondition(actor, c, true);
+      }
+      for (const c of currentSet) {
+        if (!targetSet.has(c)) await setActorCondition(actor, c, false);
+      }
+    }
+
+    if (pid === 'p2' && typeof data.cesuraActive === 'boolean') {
+      const prev = !!actor.getFlag?.(MODULE_ID, 'cesuraActive');
+      if (prev !== data.cesuraActive) {
+        await actor.setFlag(MODULE_ID, 'cesuraActive', data.cesuraActive);
+        await applyCesuraVisual('p2', data.cesuraActive);
+      }
+    }
+
+    state.lastPushedHash.set(pid, tokenFingerprint(data));
+    return true;
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore applicazione stato remoto su ${pid}:`, e);
+    return false;
+  } finally {
+    state.lastRemoteApplyAt.set(pid, Date.now());
+    setTimeout(() => state.applyingRemote.delete(pid), 450);
+  }
+}
+
+async function gmModifyPartyHp(pid, delta) {
+  const actor = findActorForPlayer(pid);
+  const current = state.tokens.get(pid) || buildTokenPayloadFromActor(pid, actor);
+  let cur = Number(current.hp?.cur) || 0;
+  const max = Math.max(1, Number(current.hp?.max) || 1);
+  let temp = Math.max(0, Number(current.hp?.temp) || 0);
+
+  if (delta < 0) {
+    let dmg = Math.abs(delta);
+    if (pid === 'p2') {
+      const lvl = Number(actor?.system?.details?.level) || 3;
+      const thr = cesuraThreshold(lvl);
+      if (dmg >= thr) {
+        const dc = Math.max(10, Math.floor(dmg / 2));
+        ui.notifications?.warn(`Cesura di Robert! Subiti ${dmg} danni (soglia ${thr}+): TS su Costituzione CD ${dc}!`);
+      }
+    }
+    if (temp > 0) {
+      const absorbed = Math.min(temp, dmg);
+      temp -= absorbed;
+      dmg -= absorbed;
+    }
+    cur = Math.max(0, cur - dmg);
+  } else {
+    cur = Math.min(max, cur + delta);
+  }
+
+  const nextPayload = buildTokenPayloadFromActor(pid, actor, { hp: { cur, max, temp } });
+  if (actor) {
+    state.applyingRemote.add(pid);
+    state.lastRemoteApplyAt.set(pid, Date.now());
+    try {
+      await actor.update({
+        'system.attributes.hp.value': cur,
+        'system.attributes.hp.max': max,
+        'system.attributes.hp.temp': temp,
+      });
+      state.actorPrevHp.set(actor.id, cur);
+    } finally {
+      state.lastRemoteApplyAt.set(pid, Date.now());
+      setTimeout(() => state.applyingRemote.delete(pid), 450);
+    }
+  }
+  await pushTokenStateToFirebase(pid, nextPayload, { force: true });
+}
+
+async function gmSetPartyTempHp(pid, tempVal) {
+  const actor = findActorForPlayer(pid);
+  const current = state.tokens.get(pid) || buildTokenPayloadFromActor(pid, actor);
+  const cur = Number(current.hp?.cur) || 0;
+  const max = Math.max(1, Number(current.hp?.max) || 1);
+  const temp = Math.max(0, Number(tempVal) || 0);
+
+  const nextPayload = buildTokenPayloadFromActor(pid, actor, { hp: { cur, max, temp } });
+  if (actor) {
+    state.applyingRemote.add(pid);
+    state.lastRemoteApplyAt.set(pid, Date.now());
+    try {
+      await actor.update({ 'system.attributes.hp.temp': temp });
+    } finally {
+      state.lastRemoteApplyAt.set(pid, Date.now());
+      setTimeout(() => state.applyingRemote.delete(pid), 450);
+    }
+  }
+  await pushTokenStateToFirebase(pid, nextPayload, { force: true });
+}
+
+async function gmTogglePartyCondition(pid, condName, wantActive) {
+  const actor = findActorForPlayer(pid);
+  const current = state.tokens.get(pid) || buildTokenPayloadFromActor(pid, actor);
+  const condSet = new Set(current.conditions || []);
+  if (wantActive) condSet.add(condName);
+  else condSet.delete(condName);
+  const nextConds = Array.from(condSet).sort((a, b) => a.localeCompare(b, 'it'));
+
+  if (actor) {
+    state.applyingRemote.add(pid);
+    state.lastRemoteApplyAt.set(pid, Date.now());
+    try {
+      await setActorCondition(actor, condName, wantActive);
+    } finally {
+      state.lastRemoteApplyAt.set(pid, Date.now());
+      setTimeout(() => state.applyingRemote.delete(pid), 450);
+    }
+  }
+  const nextPayload = buildTokenPayloadFromActor(pid, actor, { conditions: nextConds });
+  await pushTokenStateToFirebase(pid, nextPayload, { force: true });
+}
+
+async function gmToggleCesura(pid) {
+  if (pid !== 'p2') return;
+  const actor = findActorForPlayer(pid);
+  const current = state.tokens.get(pid) || buildTokenPayloadFromActor(pid, actor);
+  const nextActive = !current.cesuraActive;
+  if (actor) {
+    state.applyingRemote.add(pid);
+    state.lastRemoteApplyAt.set(pid, Date.now());
+    try {
+      await actor.setFlag(MODULE_ID, 'cesuraActive', nextActive);
+    } finally {
+      state.lastRemoteApplyAt.set(pid, Date.now());
+      setTimeout(() => state.applyingRemote.delete(pid), 450);
+    }
+  }
+  await applyCesuraVisual('p2', nextActive);
+  const nextPayload = buildTokenPayloadFromActor(pid, actor, { cesuraActive: nextActive });
+  await pushTokenStateToFirebase(pid, nextPayload, { force: true });
+  ui.notifications?.info(nextActive ? 'Cesura di Robert ATTIVATA (sincronizzata sul telefono).' : 'Cesura di Robert ricongiunta.');
+}
+
+async function syncAllFromFoundry() {
+  let count = 0;
+  for (const p of PARTY_ROSTER) {
+    const actor = findActorForPlayer(p.id);
+    if (!actor) continue;
+    const payload = buildTokenPayloadFromActor(p.id, actor);
+    await pushTokenStateToFirebase(p.id, payload, { force: true });
+    count++;
+  }
+  ui.notifications?.info(count ? `Sincronizzati ${count} personaggi da Foundry ai telefoni.` : 'Nessun attore del party trovato in Foundry.');
+  renderConsoleBody();
+}
+
+async function applyAllFromFirebase() {
+  let count = 0;
+  for (const p of PARTY_ROSTER) {
+    const data = state.tokens.get(p.id);
+    if (!data) continue;
+    const ok = await applyTokenStateToActor(p.id, data);
+    if (ok) count++;
+  }
+  ui.notifications?.info(count ? `Applicati PF e stati dalle schede a ${count} attori Foundry.` : 'Nessuno stato in Firebase o nessun attore collegato.');
+  renderConsoleBody();
+}
+
+// =========================================================
 // Token helpers & Mirino sulla mappa
 // =========================================================
 function findTokenByCharacter(characterName) {
@@ -184,6 +766,11 @@ function findTokenByCharacter(characterName) {
   const q = norm(characterName);
   const first = q.split(/\s+/)[0];
 
+  const pid = getPlayerIdForName(characterName);
+  if (pid) {
+    const byFlag = tokens.find(t => t.actor?.getFlag?.(MODULE_ID, 'playerId') === pid);
+    if (byFlag) return byFlag;
+  }
   let found = tokens.find(t => norm(t.name) === q || norm(t.actor?.name) === q);
   if (found) return found;
   found = tokens.find(t => norm(t.name).startsWith(first) || norm(t.actor?.name).startsWith(first));
@@ -263,7 +850,6 @@ function pickCanvasPoint(label = 'Clicca sulla mappa per scegliere il bersaglio 
       }
     };
 
-    // Piccolissimo ritardo per non catturare il click del pulsante Console
     setTimeout(() => {
       canvas.stage.on('pointerdown', onDown);
       window.addEventListener('keydown', onKey, true);
@@ -283,7 +869,6 @@ async function playActionFX(action, { missed = false, forceMode = 'auto' } = {})
   const caster = getCasterToken(action.character);
   const targets = getTargetTokens();
 
-  // Risolvi suono (solo se il file esiste davvero o è un entry Sequencer)
   let soundPath = null;
   if (fx.sound) {
     if (hasSequencer() && globalThis.Sequencer.Database?.entryExists?.(fx.sound)) {
@@ -299,12 +884,10 @@ async function playActionFX(action, { missed = false, forceMode = 'auto' } = {})
     }
   }
 
-  // Risolvi file animazione
   const animFile = pickFirstValidFile(fx.customFile || fx.files || fx.file);
   const impactFile = pickFirstValidFile(fx.impactFiles || fx.impact);
 
   if (!hasSequencer() || !animFile) {
-    // Fallback leggero senza Sequencer/JB2A
     if (caster) pingToken(caster);
     for (const t of targets) pingToken(t);
     if (soundPath && volume > 0) {
@@ -399,7 +982,6 @@ async function playActionFX(action, { missed = false, forceMode = 'auto' } = {})
         if (fx.attach && dest.document) eff.attachTo(dest);
       }
     } else {
-      // self
       const loc = caster || point;
       const eff = applyCommon(seq.effect().file(animFile).atLocation(loc));
       if (fx.scaleToObject && loc.document) eff.scaleToObject(fx.scaleToObject);
@@ -450,7 +1032,7 @@ async function postChatCard(action, { missed = false } = {}) {
 }
 
 // =========================================================
-// Firebase RTDB SSE Listener
+// Firebase RTDB SSE Listeners (Queue + Smart Tokens)
 // =========================================================
 function setStatus(status, text) {
   state.status = status;
@@ -464,6 +1046,12 @@ function disconnectBridge() {
   if (state.eventSource) {
     try { state.eventSource.close(); } catch {}
     state.eventSource = null;
+  }
+  clearTimeout(state.tokensReconnectTimer);
+  state.tokensReconnectTimer = null;
+  if (state.tokensSource) {
+    try { state.tokensSource.close(); } catch {}
+    state.tokensSource = null;
   }
 }
 
@@ -480,6 +1068,91 @@ function handleNewIncoming(id, item) {
     if (!state.visible) {
       updateStatusUI();
     }
+  }
+}
+
+async function handleIncomingTokenData(pid, data, { isInitial = false } = {}) {
+  if (!pid || !PARTY_ROSTER.some(p => p.id === pid)) return;
+  if (!data || typeof data !== 'object') return;
+  state.tokens.set(pid, data);
+
+  const ts = Number(data.updatedAt) || 0;
+  const prevTs = state.lastTokenAppliedTs.get(pid) || 0;
+  if (ts > prevTs) state.lastTokenAppliedTs.set(pid, ts);
+
+  // Applica automaticamente al token Foundry quando arriva dal telefono (source === 'grimorio')
+  if (!isInitial && data.source !== 'foundry' && getSetting('smartTokensSync') !== false && ts >= prevTs) {
+    await applyTokenStateToActor(pid, data);
+  }
+  if (state.tab === 'party') renderConsoleBody();
+}
+
+function connectTokensBridge(dbUrl, room) {
+  clearTimeout(state.tokensReconnectTimer);
+  state.tokensReconnectTimer = null;
+  if (state.tokensSource) {
+    try { state.tokensSource.close(); } catch {}
+    state.tokensSource = null;
+  }
+  const url = `${dbUrl}/ww_table/${encodeURIComponent(room)}/tokens.json`;
+  try {
+    const es = new EventSource(url);
+    state.tokensSource = es;
+
+    es.addEventListener('put', async (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        const path = msg.path || '/';
+        const data = msg.data;
+        if (path === '/') {
+          if (data && typeof data === 'object') {
+            for (const [pid, val] of Object.entries(data)) {
+              await handleIncomingTokenData(pid, val, { isInitial: true });
+            }
+          }
+          if (state.tab === 'party') renderConsoleBody();
+        } else {
+          const pid = path.replace(/^\/+/, '').split('/')[0];
+          if (data && typeof data === 'object') {
+            await handleIncomingTokenData(pid, data, { isInitial: false });
+          }
+        }
+      } catch (e) {
+        console.warn(`[${MODULE_ID}] Errore parsing SSE tokens put:`, e);
+      }
+    });
+
+    es.addEventListener('patch', async (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        const path = msg.path || '/';
+        const data = msg.data;
+        if (path === '/' && data && typeof data === 'object') {
+          for (const [pid, val] of Object.entries(data)) {
+            if (val && typeof val === 'object') {
+              await handleIncomingTokenData(pid, val, { isInitial: false });
+            }
+          }
+        } else if (data && typeof data === 'object') {
+          const pid = path.replace(/^\/+/, '').split('/')[0];
+          const merged = { ...(state.tokens.get(pid) || {}), ...data };
+          await handleIncomingTokenData(pid, merged, { isInitial: false });
+        }
+      } catch (e) {
+        console.warn(`[${MODULE_ID}] Errore parsing SSE tokens patch:`, e);
+      }
+    });
+
+    es.addEventListener('error', () => {
+      try { es.close(); } catch {}
+      state.tokensSource = null;
+      state.tokensReconnectTimer = setTimeout(() => {
+        const cfg = getDbConfig();
+        if (cfg.dbUrl && cfg.room) connectTokensBridge(cfg.dbUrl, cfg.room);
+      }, 5000);
+    });
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore EventSource tokens:`, e);
   }
 }
 
@@ -558,6 +1231,8 @@ function connectBridge() {
       disconnectBridge();
       state.reconnectTimer = setTimeout(connectBridge, 4000);
     });
+
+    connectTokensBridge(dbUrl, room);
   } catch (e) {
     console.error(`[${MODULE_ID}] Errore EventSource:`, e);
     setStatus('err', 'Errore connessione');
@@ -626,6 +1301,112 @@ function toggleConsole() {
   setConsoleVisible(!state.visible);
 }
 
+function renderPartyTab(body) {
+  const { dbUrl, room } = getDbConfig();
+  if (!dbUrl || !room) {
+    body.innerHTML = `
+      <div class="ww-empty">
+        <b>Collega prima Firebase</b> nelle Impostazioni per attivare i Token Smart sincronizzati con i telefoni.
+      </div>`;
+    return;
+  }
+
+  body.innerHTML = `
+    <div class="ww-btn-row" style="margin-top:0">
+      <button class="ww-btn primary" style="flex:1" id="ww-p-push-all" title="Invia PF e stati di tutti i token Foundry ai telefoni">Invia da Foundry</button>
+      <button class="ww-btn" style="flex:1" id="ww-p-pull-all" title="Applica PF e stati dai telefoni ai token Foundry">Applica da Schede</button>
+    </div>
+    ${PARTY_ROSTER.map(p => {
+      const actor = findActorForPlayer(p.id);
+      const tok = findTokenForPlayer(p.id);
+      const live = state.tokens.get(p.id) || buildTokenPayloadFromActor(p.id, actor);
+      const hp = (actor && readActorHp(actor)) || live.hp || { cur: 0, max: 1, temp: 0 };
+      const conds = actor ? readActorConditions(actor) : (live.conditions || []);
+      const cesuraOn = !!(p.hasCesura && (actor?.getFlag?.(MODULE_ID, 'cesuraActive') ?? live.cesuraActive));
+      const pct = Math.max(0, Math.min(100, Math.round((hp.cur / Math.max(1, hp.max)) * 100)));
+      const availConds = WW_CONDITIONS.filter(c => !conds.includes(c));
+      return `
+        <div class="ww-token-card ${cesuraOn ? 'cesura-on' : ''}" data-pid="${p.id}" style="border-left-color:${cesuraOn ? '#7dd3fc' : p.color}">
+          <div class="ww-token-top">
+            <span class="ww-who">${esc(p.name)}</span>
+            <span class="ww-link-pill ${actor ? 'linked' : 'unlinked'}">${tok ? 'Su mappa' : actor ? 'Attore OK' : 'Solo Cloud'}</span>
+          </div>
+          <div class="ww-hp-row">
+            <span class="ww-hp-val">PF ${hp.cur}/${hp.max}${hp.temp ? `<small>+${hp.temp}t</small>` : ''}</span>
+            <div class="ww-hp-btns">
+              <button class="ww-btn danger" data-hp="-5">-5</button>
+              <button class="ww-btn danger" data-hp="-1">-1</button>
+              <button class="ww-btn" data-hp="1">+1</button>
+              <button class="ww-btn" data-hp="5">+5</button>
+              <button class="ww-btn" data-temp="1" title="Imposta PF temporanei">T</button>
+            </div>
+          </div>
+          <div class="ww-hp-bar"><div style="width:${pct}%"></div></div>
+          <div class="ww-cond-wrap">
+            ${conds.map(c => `<button class="ww-cond-chip" data-rm-cond="${esc(c)}" title="Rimuovi condizione">${esc(c)} ✕</button>`).join('')}
+            ${availConds.length ? `
+              <select class="ww-cond-select" data-add-cond="1">
+                <option value="">+ Stato...</option>
+                ${availConds.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+              </select>` : ''}
+          </div>
+          <div class="ww-btn-row">
+            ${tok ? `<button class="ww-btn" data-p-act="ping">Ping</button>` : ''}
+            <button class="ww-btn" data-p-act="link" title="Collega il token attualmente selezionato sulla mappa a ${esc(p.short)}">Collega Token</button>
+            ${p.hasCesura ? `<button class="ww-btn ${cesuraOn ? 'cesura-active' : ''}" data-p-act="cesura">Cesura: ${cesuraOn ? 'ATTIVA' : 'Off'}</button>` : ''}
+          </div>
+        </div>`;
+    }).join('')}
+    <div class="ww-meta" style="opacity:.8">
+      Qualsiasi modifica a PF o stati fatta direttamente sulla barra del token Foundry si aggiorna in tempo reale sul telefono del giocatore (e viceversa).
+    </div>
+  `;
+
+  body.querySelector('#ww-p-push-all').onclick = () => syncAllFromFoundry();
+  body.querySelector('#ww-p-pull-all').onclick = () => applyAllFromFirebase();
+
+  body.querySelectorAll('.ww-token-card').forEach(card => {
+    const pid = card.dataset.pid;
+    card.querySelectorAll('[data-hp]').forEach(btn => {
+      btn.onclick = () => gmModifyPartyHp(pid, Number(btn.dataset.hp));
+    });
+    const tBtn = card.querySelector('[data-temp]');
+    if (tBtn) {
+      tBtn.onclick = () => {
+        const actor = findActorForPlayer(pid);
+        const curTemp = (actor && readActorHp(actor)?.temp) ?? state.tokens.get(pid)?.hp?.temp ?? 0;
+        const val = prompt('Punti Ferita Temporanei:', String(curTemp));
+        if (val !== null) gmSetPartyTempHp(pid, Number(val) || 0);
+      };
+    }
+    card.querySelectorAll('[data-rm-cond]').forEach(chip => {
+      chip.onclick = () => gmTogglePartyCondition(pid, chip.dataset.rmCond, false);
+    });
+    const addSel = card.querySelector('[data-add-cond]');
+    if (addSel) {
+      addSel.onchange = () => {
+        const val = addSel.value;
+        if (!val) return;
+        addSel.value = '';
+        gmTogglePartyCondition(pid, val, true);
+      };
+    }
+    card.querySelectorAll('[data-p-act]').forEach(btn => {
+      btn.onclick = () => {
+        const act = btn.dataset.pAct;
+        if (act === 'ping') {
+          const tok = findTokenForPlayer(pid);
+          if (tok) pingToken(tok, { select: true });
+        } else if (act === 'link') {
+          linkSelectedTokenToPlayer(pid);
+        } else if (act === 'cesura') {
+          gmToggleCesura(pid);
+        }
+      };
+    });
+  });
+}
+
 function renderConsoleBody() {
   updateStatusUI();
   if (!consoleEl) return;
@@ -636,6 +1417,11 @@ function renderConsoleBody() {
 
   const body = consoleEl.querySelector('.ww-body');
   if (!body) return;
+
+  if (state.tab === 'party') {
+    renderPartyTab(body);
+    return;
+  }
 
   if (state.tab === 'queue') {
     const { dbUrl, room } = getDbConfig();
@@ -787,10 +1573,16 @@ function renderConsoleBody() {
   const seqOk = hasSequencer();
   const jbOk = hasJB2A();
   const count = Object.keys(state.fxMap?.spells || {}).length;
+  const linkedCount = PARTY_ROSTER.filter(p => !!findActorForPlayer(p.id)).length;
+  const syncOn = getSetting('smartTokensSync') !== false;
   body.innerHTML = `
     <div class="ww-diag-row">
       <span>Firebase Realtime</span>
       <b>${state.status === 'ok' ? '● Connesso' : esc(state.statusText)}</b>
+    </div>
+    <div class="ww-diag-row">
+      <span>Token Smart Sync</span>
+      <b style="color:${syncOn ? '#4ade80' : '#fbbf24'}">${syncOn ? `Attivo (${linkedCount}/6 PG)` : 'Disattivo'}</b>
     </div>
     <div class="ww-diag-row">
       <span>Modulo Sequencer</span>
@@ -802,7 +1594,7 @@ function renderConsoleBody() {
     </div>
     <div class="ww-diag-row">
       <span>Incantesimi mappati</span>
-      <b>${count}</b>
+      <b>${count} / 142</b>
     </div>
     <div class="ww-btn-row" style="margin-top:6px">
       <button class="ww-btn primary" style="flex:1" id="ww-d-settings">Impostazioni</button>
@@ -921,6 +1713,7 @@ function mountConsole() {
     </header>
     <nav class="ww-tabs">
       <button class="ww-tab active" data-tab="queue">Coda <span class="ww-badge" id="ww-q-badge" style="display:none">0</span></button>
+      <button class="ww-tab" data-tab="party">Party</button>
       <button class="ww-tab" data-tab="quick">Rapido</button>
       <button class="ww-tab" data-tab="diag">Stato</button>
     </nav>
@@ -954,7 +1747,7 @@ function mountConsole() {
 }
 
 // =========================================================
-// Hooks Foundry
+// Hooks Foundry (Init, Ready, Smart Tokens Live Hooks)
 // =========================================================
 Hooks.once('init', () => {
   game.settings.register(MODULE_ID, 'dbUrl', {
@@ -975,6 +1768,16 @@ Hooks.once('init', () => {
     type: String,
     default: 'hogwarts-tavolo',
     onChange: () => { if (game.user?.isGM) connectBridge(); },
+  });
+
+  game.settings.register(MODULE_ID, 'smartTokensSync', {
+    name: 'Token Smart (Sync PF, Stati & Cesura)',
+    hint: 'Sincronizza automaticamente Punti Ferita, Condizioni e Cesura tra i token Foundry e le schede sui telefoni via Firebase.',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+    onChange: () => { if (game.user?.isGM) renderConsoleBody(); },
   });
 
   game.settings.register(MODULE_ID, 'autoOpen', {
@@ -1047,9 +1850,68 @@ Hooks.on('getSceneControlButtons', (controls) => {
   }
 });
 
+// Hook Smart Tokens: aggiorna Firebase quando il GM modifica PF o Ispirazione su un token/attore Foundry
+Hooks.on('updateActor', (actor, changes) => {
+  if (!game.user?.isGM || getSetting('smartTokensSync') === false) return;
+  const pid = getPlayerIdForActor(actor);
+  if (!pid) return;
+
+  const hpChanged = !!(changes?.system?.attributes?.hp);
+  const inspChanged = changes?.system?.attributes && ('inspiration' in changes.system.attributes);
+  if (!hpChanged && !inspChanged) return;
+
+  // Controllo soglia Cesura di Robert Flint su singolo colpo
+  if (pid === 'p2' && hpChanged && !state.applyingRemote.has('p2')) {
+    const newCur = Number(actor.system?.attributes?.hp?.value);
+    const prevCur = state.actorPrevHp.get(actor.id);
+    if (typeof prevCur === 'number' && !Number.isNaN(newCur) && newCur < prevCur) {
+      const dmg = prevCur - newCur;
+      const lvl = Number(actor.system?.details?.level) || 3;
+      const thr = cesuraThreshold(lvl);
+      if (dmg >= thr) {
+        const dc = Math.max(10, Math.floor(dmg / 2));
+        ui.notifications?.warn(`Cesura di Robert! Subiti ${dmg} danni (soglia ${thr}+): TS su Costituzione CD ${dc}!`);
+      }
+    }
+    if (!Number.isNaN(newCur)) state.actorPrevHp.set(actor.id, newCur);
+  } else if (hpChanged) {
+    const newCur = Number(actor.system?.attributes?.hp?.value);
+    if (!Number.isNaN(newCur)) state.actorPrevHp.set(actor.id, newCur);
+  }
+
+  schedulePushFromActor(actor);
+});
+
+// Hook Smart Tokens: aggiorna Firebase quando il GM attiva/disattiva stati sul token HUD
+const onEffectMutated = (effect) => {
+  if (!game.user?.isGM || getSetting('smartTokensSync') === false) return;
+  const parent = effect?.parent;
+  if (!parent || parent.documentName !== 'Actor') return;
+  schedulePushFromActor(parent);
+};
+Hooks.on('createActiveEffect', onEffectMutated);
+Hooks.on('deleteActiveEffect', onEffectMutated);
+Hooks.on('updateActiveEffect', onEffectMutated);
+
+// Rinfresca stato collegamento token quando si cambia scena
+Hooks.on('canvasReady', () => {
+  if (!game.user?.isGM) return;
+  for (const p of PARTY_ROSTER) {
+    const a = findActorForPlayer(p.id);
+    const hp = a && readActorHp(a);
+    if (a && hp) state.actorPrevHp.set(a.id, hp.cur);
+  }
+  if (state.tab === 'party' || state.tab === 'diag') renderConsoleBody();
+});
+
 Hooks.once('ready', async () => {
   if (!game.user?.isGM) return;
   await loadFxMap();
+  for (const p of PARTY_ROSTER) {
+    const a = findActorForPlayer(p.id);
+    const hp = a && readActorHp(a);
+    if (a && hp) state.actorPrevHp.set(a.id, hp.cur);
+  }
   mountConsole();
   connectBridge();
 });

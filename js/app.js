@@ -43,6 +43,9 @@
       fab.onclick = () => openDiceModal();
       this.checkImportHash();
       this.render();
+      if (window.FoundryBridge?.isConnected?.()) {
+        window.FoundryBridge.startTokensSync();
+      }
       if (this.hasCloudConfig() && this.state.cloud?.autoSync !== false) {
         this.cloudPull(true);
       }
@@ -222,6 +225,9 @@
       if (p && p.char) p.char.updated = Date.now();
       Store.save(this.state);
       if (rerender) this.render();
+      if (p && p.char && !window.FoundryBridge?._applyingRemote && window.FoundryBridge?.isConnected?.()) {
+        window.FoundryBridge.scheduleTokenPush(p);
+      }
       if (syncCloud && this.hasCloudConfig() && this.state.cloud?.autoSync !== false) {
         this.scheduleCloudSync();
       }
@@ -399,6 +405,9 @@
       this.state.current = id;
       this.tab = id === 'gm' ? 'party' : 'sheet';
       this.save();
+      if (id && id !== 'gm') {
+        window.FoundryBridge?.ensurePlayerPublished?.(this.currentPlayer());
+      }
     },
 
     logout() {

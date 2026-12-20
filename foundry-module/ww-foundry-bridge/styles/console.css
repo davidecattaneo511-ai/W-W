@@ -6,8 +6,8 @@
   position: fixed;
   top: 70px;
   right: 320px;
-  width: 340px;
-  max-height: 76vh;
+  width: 360px;
+  max-height: 78vh;
   z-index: 95;
   display: flex;
   flex-direction: column;
@@ -318,4 +318,114 @@
   font-size: 11px;
   color: #4a4033;
   line-height: 1.35;
+}
+
+/* Smart Tokens / Party Tab */
+.ww-token-card {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-left: 3px solid #d4af37;
+  border-radius: 7px;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ww-token-card.cesura-on {
+  border-color: rgba(125, 211, 252, 0.65);
+  border-left-color: #7dd3fc;
+  background: rgba(14, 30, 56, 0.55);
+}
+.ww-token-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ww-link-pill {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+.ww-link-pill.linked {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.4);
+  background: rgba(74, 222, 128, 0.1);
+}
+.ww-link-pill.unlinked {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.1);
+}
+.ww-hp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ww-hp-val {
+  font-weight: 700;
+  font-size: 13px;
+  color: #f5ebd6;
+}
+.ww-hp-val small {
+  color: #7dd3fc;
+  font-weight: 600;
+  margin-left: 4px;
+}
+.ww-hp-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.ww-hp-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, #dc2626, #22c55e);
+  transition: width 0.2s ease;
+}
+.ww-hp-btns {
+  display: flex;
+  gap: 3px;
+}
+.ww-hp-btns .ww-btn {
+  padding: 2px 6px;
+  font-size: 10px;
+  min-width: 24px;
+}
+.ww-cond-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.ww-cond-chip {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(185, 28, 28, 0.35);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+  cursor: pointer;
+  line-height: 1.2;
+}
+.ww-cond-chip:hover {
+  background: rgba(220, 38, 38, 0.55);
+}
+.ww-cond-select {
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: rgba(0, 0, 0, 0.45);
+  color: #efe6d2;
+  font-size: 11px;
+  max-width: 130px;
+}
+.ww-btn.cesura-active {
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+  border-color: #7dd3fc;
+  color: #e0f2fe;
 }
