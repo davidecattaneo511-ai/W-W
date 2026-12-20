@@ -1171,18 +1171,32 @@ function connectTokensBridge(dbUrl, room) {
         const msg = JSON.parse(ev.data);
         const path = msg.path || '/';
         const data = msg.data;
-        if (path === '/') {
+        const parts = path.replace(/^\/+/, '').split('/').filter(Boolean);
+        if (parts.length === 0) {
           if (data && typeof data === 'object') {
             for (const [pid, val] of Object.entries(data)) {
               await handleIncomingTokenData(pid, val, { isInitial: true });
             }
           }
           if (state.tab === 'party') renderConsoleBody();
-        } else {
-          const pid = path.replace(/^\/+/, '').split('/')[0];
+        } else if (parts.length === 1) {
+          const pid = parts[0];
           if (data && typeof data === 'object') {
             await handleIncomingTokenData(pid, data, { isInitial: false });
           }
+        } else {
+          const pid = parts[0];
+          const base = { ...(state.tokens.get(pid) || {}) };
+          let cur = base;
+          for (let i = 1; i < parts.length - 1; i++) {
+            const k = parts[i];
+            cur[k] = (cur[k] && typeof cur[k] === 'object') ? { ...cur[k] } : {};
+            cur = cur[k];
+          }
+          const leaf = parts[parts.length - 1];
+          if (data === null) delete cur[leaf];
+          else cur[leaf] = data;
+          await handleIncomingTokenData(pid, base, { isInitial: false });
         }
       } catch (e) {
         console.warn(`[${MODULE_ID}] Errore parsing SSE tokens put:`, e);
@@ -1194,16 +1208,27 @@ function connectTokensBridge(dbUrl, room) {
         const msg = JSON.parse(ev.data);
         const path = msg.path || '/';
         const data = msg.data;
-        if (path === '/' && data && typeof data === 'object') {
+        const parts = path.replace(/^\/+/, '').split('/').filter(Boolean);
+        if (parts.length === 0 && data && typeof data === 'object') {
           for (const [pid, val] of Object.entries(data)) {
             if (val && typeof val === 'object') {
               await handleIncomingTokenData(pid, val, { isInitial: false });
             }
           }
-        } else if (data && typeof data === 'object') {
-          const pid = path.replace(/^\/+/, '').split('/')[0];
-          const merged = { ...(state.tokens.get(pid) || {}), ...data };
-          await handleIncomingTokenData(pid, merged, { isInitial: false });
+        } else if (parts.length >= 1 && data && typeof data === 'object') {
+          const pid = parts[0];
+          const base = { ...(state.tokens.get(pid) || {}) };
+          let target = base;
+          for (let i = 1; i < parts.length; i++) {
+            const k = parts[i];
+            target[k] = (target[k] && typeof target[k] === 'object') ? { ...target[k] } : {};
+            target = target[k];
+          }
+          for (const [k, v] of Object.entries(data)) {
+            if (v === null) delete target[k];
+            else target[k] = v;
+          }
+          await handleIncomingTokenData(pid, base, { isInitial: false });
         }
       } catch (e) {
         console.warn(`[${MODULE_ID}] Errore parsing SSE tokens patch:`, e);

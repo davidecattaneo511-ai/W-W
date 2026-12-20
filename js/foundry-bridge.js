@@ -366,7 +366,8 @@
           const msg = JSON.parse(ev.data);
           const path = msg.path || '/';
           const data = msg.data;
-          if (path === '/') {
+          const parts = path.replace(/^\/+/, '').split('/').filter(Boolean);
+          if (parts.length === 0) {
             tokensInitialLoaded = true;
             if (data && typeof data === 'object') {
               for (const [pid, val] of Object.entries(data)) {
@@ -375,11 +376,25 @@
             }
             const curPl = window.App?.currentPlayer?.();
             if (curPl) ensurePlayerPublished(curPl);
-          } else {
-            const pid = path.replace(/^\/+/, '').split('/')[0];
+          } else if (parts.length === 1) {
+            const pid = parts[0];
             if (data && typeof data === 'object') {
               applyRemoteToken(pid, data, { isInitial: false });
             }
+          } else {
+            // Sub-path SSE da Firebase (es. /p1/conditions = null, /p1/hp/temp = 5)
+            const pid = parts[0];
+            const base = { ...(knownRemoteTokens.get(pid) || {}) };
+            let cur = base;
+            for (let i = 1; i < parts.length - 1; i++) {
+              const k = parts[i];
+              cur[k] = (cur[k] && typeof cur[k] === 'object') ? { ...cur[k] } : {};
+              cur = cur[k];
+            }
+            const leaf = parts[parts.length - 1];
+            if (data === null) delete cur[leaf];
+            else cur[leaf] = data;
+            applyRemoteToken(pid, base, { isInitial: false });
           }
         } catch (e) {
           console.warn('[FoundryBridge] Errore SSE tokens put:', e);
@@ -391,16 +406,27 @@
           const msg = JSON.parse(ev.data);
           const path = msg.path || '/';
           const data = msg.data;
-          if (path === '/' && data && typeof data === 'object') {
+          const parts = path.replace(/^\/+/, '').split('/').filter(Boolean);
+          if (parts.length === 0 && data && typeof data === 'object') {
             for (const [pid, val] of Object.entries(data)) {
               if (val && typeof val === 'object') {
                 applyRemoteToken(pid, val, { isInitial: false });
               }
             }
-          } else if (data && typeof data === 'object') {
-            const pid = path.replace(/^\/+/, '').split('/')[0];
-            const merged = { ...(knownRemoteTokens.get(pid) || {}), ...data };
-            applyRemoteToken(pid, merged, { isInitial: false });
+          } else if (parts.length >= 1 && data && typeof data === 'object') {
+            const pid = parts[0];
+            const base = { ...(knownRemoteTokens.get(pid) || {}) };
+            let target = base;
+            for (let i = 1; i < parts.length; i++) {
+              const k = parts[i];
+              target[k] = (target[k] && typeof target[k] === 'object') ? { ...target[k] } : {};
+              target = target[k];
+            }
+            for (const [k, v] of Object.entries(data)) {
+              if (v === null) delete target[k];
+              else target[k] = v;
+            }
+            applyRemoteToken(pid, base, { isInitial: false });
           }
         } catch (e) {
           console.warn('[FoundryBridge] Errore SSE tokens patch:', e);
