@@ -767,6 +767,7 @@
     const selfHasBag = (c.inventory || []).some(x => /valigia espandibile/i.test(x.name) && x.id !== it.id);
     const isBagSelf = /valigia espandibile/i.test(it.name || '');
     const isLute = /^liuto di beda/i.test(it.name || '');
+    const isViolin = /^violino di beda/i.test(it.name || '');
     const qtyNum = +it.qty || 1;
     const wNum = +it.w || 0;
     const wTxt = wNum > 0
@@ -780,6 +781,20 @@
 
     const body = `
       ${imgSrc ? `<img class="pot-hero" src="${esc(imgSrc)}" alt="${esc(it.name)}">` : ''}
+      ${isLute && window.FoundryBridge?.isConnected?.() ? `
+        <button class="btn house block sm" id="dtPlayLute" style="margin:6px 0 10px">
+          Suona il Liuto al Tavolo (Ricongiungi Cesura)
+        </button>` : ''}
+      ${isViolin && window.FoundryBridge?.isConnected?.() ? `
+        <button class="btn house block sm" id="dtPlayViolin" style="margin:6px 0 10px">
+          Suona il Violino al Tavolo (Ammalia · 9 m)
+        </button>` : ''}
+      ${isDelum && window.FoundryBridge?.isConnected?.() ? `
+        <div class="divider">Usa Deluminatore sulla Mappa</div>
+        <div class="grid2" style="margin:6px 0 10px">
+          <button class="btn sm ghost" id="dtDelumAbsorb">Assorbi Luce</button>
+          <button class="btn sm house" id="dtDelumRelease">Rilascia Luce</button>
+        </div>` : ''}
       <dl class="kv">
         <dt>Categoria</dt><dd>${esc(it.cat || 'Oggetto')}</dd>
         <dt>Quantità</dt><dd>${qtyNum}</dd>
@@ -804,10 +819,6 @@
       ${selfHasBag && !isBagSelf ? `
         <button class="btn ghost block sm" id="dtQuickBag" style="margin:8px 0">
           ${it.container ? 'Estrai dalla Valigia Espandibile' : 'Riponi nella Valigia Espandibile'}
-        </button>` : ''}
-      ${isLute && window.FoundryBridge?.isConnected?.() ? `
-        <button class="btn house block sm" id="dtPlayLute" style="margin:8px 0">
-          Suona il Liuto al Tavolo (Ricongiungi Cesura)
         </button>` : ''}
       <div id="delumBox">${renderDelumSlots()}</div>
     `;
@@ -844,7 +855,7 @@
                   name: 'Deluminatore',
                   sub: `${fl.active ? 'Rilascia' : 'Assorbi'}: ${fl.name}`,
                   note: fl.desc || '',
-                }, { silent: true });
+                });
               }
             }
           });
@@ -873,6 +884,47 @@
               name: 'Liuto di Beda il Bardo',
               sub: 'Ricongiungimento dell\'Anima',
               note: 'Melodia del Liuto: ricongiunge la Cesura di Robert sul tavolo.',
+            });
+            closeModal();
+          };
+        }
+        const violinBtn = m.querySelector('#dtPlayViolin');
+        if (violinBtn) {
+          violinBtn.onclick = () => {
+            window.FoundryBridge?.sendAction?.({
+              type: 'violin',
+              category: 'Vessillo dell\'Anima',
+              name: 'Violino di Beda il Bardo',
+              sub: 'Melodia Ammaliante (TS SAG CD 13, 9 m)',
+              range: '9 metri',
+              save: 'SAG CD 13',
+              note: 'Ammalia fino a 3 creature o persone entro 9 metri.',
+            });
+            closeModal();
+          };
+        }
+        const delAbs = m.querySelector('#dtDelumAbsorb');
+        if (delAbs) {
+          delAbs.onclick = () => {
+            window.FoundryBridge?.sendAction?.({
+              type: 'deluminator',
+              category: 'Oggetto',
+              name: 'Deluminatore',
+              sub: 'Assorbi luce dalla mappa',
+              note: 'Assorbe la fonte di luce più vicina sulla scena.',
+            });
+            closeModal();
+          };
+        }
+        const delRel = m.querySelector('#dtDelumRelease');
+        if (delRel) {
+          delRel.onclick = () => {
+            window.FoundryBridge?.sendAction?.({
+              type: 'deluminator',
+              category: 'Oggetto',
+              name: 'Deluminatore',
+              sub: 'Rilascia luce sulla mappa',
+              note: 'Rilascia la luce custodita sulla scena.',
             });
             closeModal();
           };
@@ -1301,6 +1353,11 @@
       return false;
     };
     const tabSpells = mySpells.filter(sp => matchTime(sp, uiState.actionTab));
+    const inv = c.inventory || [];
+    const hasLute = inv.some(i => /^liuto di beda/i.test(i.name || ''));
+    const hasViolin = inv.some(i => /^violino di beda/i.test(i.name || ''));
+    const hasDelum = inv.some(i => i.isDeluminator || /deluminatore|spegnino/i.test(i.name || ''));
+    const showSpecialItems = window.FoundryBridge?.isConnected?.() && (hasLute || hasViolin || hasDelum);
 
     root.innerHTML = `
       <div class="seg">
@@ -1309,6 +1366,38 @@
         <button class="${uiState.actionTab === 'reaction' ? 'on' : ''}" data-at="reaction">Reazione</button>
         <button class="${uiState.actionTab === 'free' ? 'on' : ''}" data-at="free">Movimento</button>
       </div>
+
+      ${showSpecialItems ? `
+        <section class="card house">
+          <h2>Oggetti Speciali · Tavolo Live</h2>
+          ${hasLute ? `
+            <div class="item">
+              <div class="main">
+                <b>Liuto di Beda il Bardo</b>
+                <div class="sub">Ricongiunge la Cesura di Robert (9 m · 1/riposo lungo)</div>
+              </div>
+              <button class="btn sm house" id="actPlayLute">Suona</button>
+            </div>` : ''}
+          ${hasViolin ? `
+            <div class="item">
+              <div class="main">
+                <b>Violino di Beda il Bardo</b>
+                <div class="sub">Ammalia fino a 3 creature entro 9 m (TS SAG CD 13)</div>
+              </div>
+              <button class="btn sm house" id="actPlayViolin">Suona</button>
+            </div>` : ''}
+          ${hasDelum ? `
+            <div class="item">
+              <div class="main">
+                <b>Deluminatore (Spegnino)</b>
+                <div class="sub">Assorbi o rilascia una fonte di luce sulla mappa</div>
+              </div>
+              <div class="row nowrap" style="gap:4px">
+                <button class="btn sm ghost" id="actDelumAbs">Assorbi</button>
+                <button class="btn sm house" id="actDelumRel">Rilascia</button>
+              </div>
+            </div>` : ''}
+        </section>` : ''}
 
       ${d.spMax > 0 ? `
         <section class="card house">
@@ -1362,6 +1451,48 @@
     `;
 
     root.querySelectorAll('[data-at]').forEach(b => b.onclick = () => { uiState.actionTab = b.dataset.at; app.render(); });
+    const actLute = root.querySelector('#actPlayLute');
+    if (actLute) actLute.onclick = () => {
+      window.FoundryBridge?.sendAction?.({
+        type: 'lute',
+        category: 'Vessillo dell\'Anima',
+        name: 'Liuto di Beda il Bardo',
+        sub: 'Ricongiungimento dell\'Anima',
+        note: 'Melodia del Liuto: ricongiunge la Cesura di Robert sul tavolo.',
+      });
+    };
+    const actViolin = root.querySelector('#actPlayViolin');
+    if (actViolin) actViolin.onclick = () => {
+      window.FoundryBridge?.sendAction?.({
+        type: 'violin',
+        category: 'Vessillo dell\'Anima',
+        name: 'Violino di Beda il Bardo',
+        sub: 'Melodia Ammaliante (TS SAG CD 13, 9 m)',
+        range: '9 metri',
+        save: 'SAG CD 13',
+        note: 'Ammalia fino a 3 creature o persone entro 9 metri.',
+      });
+    };
+    const actDA = root.querySelector('#actDelumAbs');
+    if (actDA) actDA.onclick = () => {
+      window.FoundryBridge?.sendAction?.({
+        type: 'deluminator',
+        category: 'Oggetto',
+        name: 'Deluminatore',
+        sub: 'Assorbi luce dalla mappa',
+        note: 'Assorbe la fonte di luce più vicina sulla scena.',
+      });
+    };
+    const actDR = root.querySelector('#actDelumRel');
+    if (actDR) actDR.onclick = () => {
+      window.FoundryBridge?.sendAction?.({
+        type: 'deluminator',
+        category: 'Oggetto',
+        name: 'Deluminatore',
+        sub: 'Rilascia luce sulla mappa',
+        note: 'Rilascia la luce custodita sulla scena.',
+      });
+    };
     const spM = root.querySelector('#spMinus');
     if (spM) spM.onclick = () => { c.spUsed = Math.min(d.spMax, (c.spUsed || 0) + 1); app.save(); };
     const spP = root.querySelector('#spPlus');
@@ -1457,8 +1588,18 @@
   // ==========================================================
   // 3. INCANTESIMI & SLOT
   // ==========================================================
-  function declareSpell(sp, spentSlot = false) {
+  function declareSpell(sp, spentSlot = false, charObj = null) {
     if (!window.FoundryBridge?.isConnected()) return;
+    if (/^lumos\/nox$/i.test(sp.name || '')) {
+      const ch = charObj || window.App?.currentPlayer?.()?.char;
+      const known = !!(ch?.spells?.known || []).includes('Lumos/Nox');
+      if (!known) {
+        toast('Non conosci Lumos/Nox: non puoi usarlo sulla mappa!');
+        return;
+      }
+      window.FoundryBridge.sendInstantLumos({ knowsLumos: true });
+      return;
+    }
     window.FoundryBridge.sendAction({
       type: 'spell',
       category: 'Incantesimo',
@@ -1478,7 +1619,7 @@
   function castSpell(sp, c, app) {
     if (sp.level === 0) {
       if (window.FoundryBridge?.isConnected()) {
-        declareSpell(sp, false);
+        declareSpell(sp, false, c);
       } else {
         toast(`Lanciato trucchetto ${sp.name}.`);
       }
@@ -1532,7 +1673,9 @@
         app.save();
       },
       onCast: isKnown ? () => castSpell(sp, c, app) : (sp.level > 0 ? () => castSpell(sp, c, app) : null),
-      onDeclare: window.FoundryBridge?.isConnected() ? () => declareSpell(sp, false) : null,
+      onDeclare: (window.FoundryBridge?.isConnected() && (isKnown || !/^lumos\/nox$/i.test(sp.name || '')))
+        ? () => declareSpell(sp, false, c)
+        : null,
     });
   }
 

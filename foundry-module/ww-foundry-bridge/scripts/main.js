@@ -147,8 +147,9 @@ const state = {
   quickSchool: 'Charm',
   quickMode: 'auto',
   fogActive: false,
-  customHandoutUrl: '',
-  customHandoutTitle: '',
+  overlayDuration: 10,
+  overlayTitle: '',
+  overlayAudio: true,
   soundExistsCache: new Map(),
   // Smart Tokens anti-loop & debounce
   applyingRemote: new Set(),
@@ -640,7 +641,7 @@ async function applyCesuraVisual(pid, active) {
           name: 'Anima di Robert',
           actorId: bodyTok.actor?.id || null,
           actorLink: false,
-          x: bodyTok.document.x + grid,
+          x: bodyTok.document.x,
           y: bodyTok.document.y,
           elevation: bodyTok.document.elevation ?? 0,
           width: bodyTok.document.width || 1,
@@ -1376,6 +1377,28 @@ async function runLuteAction(action) {
   return true;
 }
 
+async function runViolinAction(action) {
+  const caster = getCasterToken(action.character);
+  if (hasSequencer() && caster) {
+    const seq = new globalThis.Sequence();
+    const musicFile = pickFirstValidFile(['jb2a.markers.music.greenorange', 'jb2a.bardic_inspiration.greenorange']);
+    const waveFile = pickFirstValidFile(['jb2a.soundwave.01.blue', 'jb2a.soundwave.02.blue']);
+    const circleFile = pickFirstValidFile(['jb2a.magic_signs.circle.02.enchantment.complete.pink', 'jb2a.magic_signs.circle.02.illusion.complete.purple']);
+    if (musicFile) {
+      seq.effect().file(musicFile).atLocation(caster).scaleToObject(1.7).tint('#ffd97d').origin(EFFECT_ORIGIN);
+    }
+    if (waveFile) {
+      seq.effect().file(waveFile).atLocation(caster).size(12, { gridUnits: true }).tint('#f472b6').opacity(0.6).origin(EFFECT_ORIGIN);
+    }
+    if (circleFile) {
+      seq.effect().file(circleFile).atLocation(caster).size(12, { gridUnits: true }).tint('#f472b6').opacity(0.55).delay(180).origin(EFFECT_ORIGIN);
+    }
+    await seq.play();
+  }
+  ui.notifications?.info('Melodia del Violino di Beda il Bardo eseguita (9 m · TS SAG CD 13).');
+  return true;
+}
+
 async function partyLongRest() {
   const now = Date.now();
   for (const p of PARTY_ROSTER) {
@@ -1586,19 +1609,127 @@ async function setSceneDarkness(level) {
 }
 
 function showHandoutOnTV(imgPath, title = 'Handout') {
-  if (!imgPath) {
-    ui.notifications?.warn('Inserisci un percorso immagine valido.');
+  broadcastOverlay({
+    url: imgPath,
+    isVideo: /\.(mp4|webm|ogg|mov)$/i.test(String(imgPath || '')),
+    title,
+    durationSec: Number(state.overlayDuration ?? 10),
+    withAudio: !!state.overlayAudio,
+  });
+}
+
+// =========================================================
+// Fullscreen TV Media Overlay (Immagini & Video · Socket Sync)
+// =========================================================
+let wwSocket = null;
+let overlayHideTimer = null;
+
+function hideOverlayLocally() {
+  clearTimeout(overlayHideTimer);
+  overlayHideTimer = null;
+  const el = document.getElementById('ww-tv-overlay');
+  if (!el) return;
+  el.classList.remove('visible');
+  setTimeout(() => {
+    const cur = document.getElementById('ww-tv-overlay');
+    if (cur && !cur.classList.contains('visible')) {
+      const vid = cur.querySelector('video');
+      if (vid) { try { vid.pause(); } catch {} }
+      cur.remove();
+    }
+  }, 420);
+}
+
+function showOverlayLocally({ url, isVideo = false, title = '', durationSec = 10, withAudio = true } = {}) {
+  if (!url) return;
+  clearTimeout(overlayHideTimer);
+  overlayHideTimer = null;
+  const old = document.getElementById('ww-tv-overlay');
+  if (old) old.remove();
+
+  const el = document.createElement('div');
+  el.id = 'ww-tv-overlay';
+  const muteAttr = (!withAudio || game.user?.isGM) ? 'muted' : '';
+  const mediaHtml = isVideo
+    ? `<video src="${esc(url)}" autoplay playsinline ${durationSec > 0 ? 'loop' : ''} ${muteAttr}></video>`
+    : `<img src="${esc(url)}" alt="${esc(title || 'Overlay')}">`;
+  el.innerHTML = `${mediaHtml}${title ? `<div class="ww-ov-cap">${esc(title)}</div>` : ''}`;
+  document.body.appendChild(el);
+
+  requestAnimationFrame(() => el.classList.add('visible'));
+
+  if (isVideo) {
+    const vid = el.querySelector('video');
+    if (vid) {
+      vid.play().catch(() => {
+        vid.muted = true;
+        vid.play().catch(() => {});
+      });
+      if (!durationSec || durationSec <= 0) {
+        vid.onended = () => hideOverlayLocally();
+      }
+    }
+  }
+
+  if (durationSec > 0) {
+    overlayHideTimer = setTimeout(() => hideOverlayLocally(), durationSec * 1000);
+  }
+}
+
+function broadcastOverlay(payload) {
+  if (wwSocket) {
+    wwSocket.executeForEveryone('showOverlay', payload);
+    return;
+  }
+  showOverlayLocally(payload);
+  try {
+    game.socket?.emit(`module.${MODULE_ID}`, { type: 'overlay', payload });
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore socket overlay:`, e);
+  }
+}
+
+function broadcastHideOverlay() {
+  if (wwSocket) {
+    wwSocket.executeForEveryone('hideOverlay');
+    return;
+  }
+  hideOverlayLocally();
+  try {
+    game.socket?.emit(`module.${MODULE_ID}`, { type: 'overlay_close' });
+  } catch {}
+}
+
+async function uploadAndProjectMediaFile(file) {
+  if (!file) return;
+  const isVideo = file.type?.startsWith('video/') || /\.(mp4|webm|ogg|mov)$/i.test(file.name || '');
+  const isImage = file.type?.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg)$/i.test(file.name || '');
+  if (!isVideo && !isImage) {
+    ui.notifications?.warn('Formato non supportato. Usa un\'immagine (.png, .jpg, .webp, .gif) o un video (.mp4, .webm).');
     return;
   }
   try {
-    const pop = new ImagePopout(imgPath, { title, shareable: true });
-    pop.render(true);
-    setTimeout(() => {
-      try { pop.shareImage(); } catch (e) { console.warn(e); }
-    }, 150);
-    ui.notifications?.info(`Handout proiettato sulla TV: ${title}`);
+    const safeName = `${Date.now()}_${String(file.name || 'media').replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const renamed = new File([file], safeName, { type: file.type });
+    const FP = globalThis.foundry?.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
+    const res = await FP.upload('data', `modules/${MODULE_ID}/assets/handouts`, renamed, {}, { notify: false });
+    const path = res?.path;
+    if (!path) {
+      ui.notifications?.error('Upload fallito su Foundry.');
+      return;
+    }
+    const dur = Number(state.overlayDuration ?? 10);
+    broadcastOverlay({
+      url: path,
+      isVideo,
+      title: (state.overlayTitle || '').trim(),
+      durationSec: dur,
+      withAudio: !!state.overlayAudio,
+    });
+    ui.notifications?.info(`Proiettato su TV${dur > 0 ? ` per ${dur}s` : ' (manuale)'}: ${file.name}`);
   } catch (e) {
-    console.warn(`[${MODULE_ID}] Errore ImagePopout:`, e);
+    console.error(`[${MODULE_ID}] Errore upload media overlay:`, e);
+    ui.notifications?.error('Errore durante il caricamento del file (controlla F12).');
   }
 }
 
@@ -1766,6 +1897,9 @@ async function playActionFX(action, { missed = false, forceMode = 'auto' } = {})
   }
   if (action.type === 'lute') {
     return runLuteAction(action);
+  }
+  if (action.type === 'violin') {
+    return runViolinAction(action);
   }
   if (action.type === 'spell' && norm(action.name) === 'lumos/nox') {
     const casterTok = getCasterToken(action.character);
@@ -2281,7 +2415,22 @@ function connectPingsBridge(dbUrl, room) {
         }
         if (loaded && data && typeof data === 'object') {
           const id = path.replace(/^\/+/, '').split('/')[0];
-          if (data.type === 'range') await showRangePreview(data);
+          if (data.type === 'range') {
+            await showRangePreview(data);
+          } else if (data.type === 'lumos' && data.knowsLumos) {
+            const tok = (data.playerId && findTokenForPlayer(data.playerId)) || findTokenByCharacter(data.character);
+            if (tok) {
+              const isOn = await toggleLumosOnToken(tok);
+              await postChatCard({
+                type: 'spell',
+                name: isOn ? 'Lumos' : 'Nox',
+                sub: isOn ? 'Luce intensa 4,5 m · Luce fioca 9 m' : 'Luce della bacchetta spenta',
+                character: data.character || tok.name,
+                level: 0,
+                school: 'Charm',
+              });
+            }
+          }
           fetch(`${dbUrl}/ww_table/${encodeURIComponent(room)}/pings/${encodeURIComponent(id)}.json`, { method: 'DELETE' }).catch(() => {});
         }
       } catch {}
@@ -2414,7 +2563,6 @@ function renderPartyTab(body) {
           </div>
           <div class="ww-btn-row">
             ${tok ? `<button class="ww-btn" data-p-act="ping">Ping</button>` : ''}
-            ${tok ? `<button class="ww-btn ${isTokenLumosOn(tok) ? 'primary' : ''}" data-p-act="lumos" title="Accendi/Spegni luce dinamica Lumos (4,5m / 9m)">${isTokenLumosOn(tok) ? 'Nox' : 'Lumos'}</button>` : ''}
             <button class="ww-btn" data-p-act="link" title="Collega il token attualmente selezionato sulla mappa a ${esc(p.short)}">Collega</button>
             ${p.hasCesura ? `<button class="ww-btn ${cesuraOn ? 'cesura-active' : ''}" data-p-act="cesura">Cesura: ${cesuraOn ? 'ATTIVA' : 'Off'}</button>` : ''}
           </div>
@@ -2457,9 +2605,6 @@ function renderPartyTab(body) {
         if (act === 'ping') {
           const tok = findTokenForPlayer(pid);
           if (tok) pingToken(tok, { select: true });
-        } else if (act === 'lumos') {
-          const tok = findTokenForPlayer(pid);
-          if (tok) toggleLumosOnToken(tok);
         } else if (act === 'link') {
           linkSelectedTokenToPlayer(pid);
         } else if (act === 'cesura') {
@@ -2485,17 +2630,30 @@ function renderRegiaTab(body) {
     </div>
 
     <div class="ww-regia-sec">
-      <div class="ww-regia-lbl">Handout a Schermo Intero sulla TV</div>
-      <button class="ww-btn primary block" id="ww-r-profezia">Mostra Profezia di Fortloch su TV</button>
-      <div class="ww-grid2" style="margin-top:6px">
-        <label class="ww-field">Titolo Handout
-          <input id="ww-r-htitle" value="${esc(state.customHandoutTitle)}" placeholder="es. Lettera / Boss">
+      <div class="ww-regia-lbl">Sovraimpressione Immagine / Video su TV</div>
+      <div class="ww-dropzone" id="ww-dropzone">
+        <b>Trascina qui immagine o video</b>
+        <span>oppure clicca per scegliere (.png, .jpg, .webp, .gif, .mp4, .webm)</span>
+        <input type="file" id="ww-drop-file" accept="image/*,video/*" style="display:none">
+      </div>
+      <div class="ww-btn-row" style="margin-top:4px">
+        ${[
+          [5, '5s'],
+          [10, '10s'],
+          [15, '15s'],
+          [30, '30s'],
+          [0, 'Manuale'],
+        ].map(([sec, lbl]) => `<button class="ww-btn ${Number(state.overlayDuration) === sec ? 'primary' : ''}" style="flex:1" data-ov-dur="${sec}">${lbl}</button>`).join('')}
+      </div>
+      <div class="ww-grid2" style="margin-top:4px;align-items:end">
+        <label class="ww-field">Didascalia (opzionale)
+          <input id="ww-r-ovtitle" value="${esc(state.overlayTitle)}" placeholder="Lascia vuoto per nessuna">
         </label>
-        <label class="ww-field">Percorso immagine
-          <input id="ww-r-hurl" value="${esc(state.customHandoutUrl)}" placeholder="modules/... o https://...">
+        <label style="display:flex;align-items:center;gap:5px;font-size:11px;color:#cfc4ad;padding-bottom:6px;cursor:pointer">
+          <input type="checkbox" id="ww-r-ovaudio" ${state.overlayAudio ? 'checked' : ''}> Audio video su TV
         </label>
       </div>
-      <button class="ww-btn block" id="ww-r-hshow" style="margin-top:5px">Proietta Immagine su TV</button>
+      <button class="ww-btn danger block" id="ww-r-ovclose" style="margin-top:4px">Chiudi Sovraimpressione su TV</button>
     </div>
 
     <div class="ww-regia-sec">
@@ -2516,13 +2674,37 @@ function renderRegiaTab(body) {
     };
   });
   body.querySelector('#ww-r-nox-all').onclick = () => extinguishAllLumos();
-  body.querySelector('#ww-r-profezia').onclick = () => showHandoutOnTV(`modules/${MODULE_ID}/assets/handouts/profezia_fortloch.webp`, 'Profezia di Fortloch');
 
-  const hTitle = body.querySelector('#ww-r-htitle');
-  const hUrl = body.querySelector('#ww-r-hurl');
-  hTitle.oninput = () => { state.customHandoutTitle = hTitle.value; };
-  hUrl.oninput = () => { state.customHandoutUrl = hUrl.value; };
-  body.querySelector('#ww-r-hshow').onclick = () => showHandoutOnTV(hUrl.value.trim(), hTitle.value.trim() || 'Handout');
+  const dz = body.querySelector('#ww-dropzone');
+  const df = body.querySelector('#ww-drop-file');
+  if (dz && df) {
+    dz.onclick = () => df.click();
+    df.onchange = () => {
+      const f = df.files?.[0];
+      if (f) uploadAndProjectMediaFile(f);
+      df.value = '';
+    };
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('dragover'); };
+    dz.ondragleave = () => dz.classList.remove('dragover');
+    dz.ondrop = (e) => {
+      e.preventDefault();
+      dz.classList.remove('dragover');
+      const f = e.dataTransfer?.files?.[0];
+      if (f) uploadAndProjectMediaFile(f);
+    };
+  }
+  body.querySelectorAll('[data-ov-dur]').forEach(b => {
+    b.onclick = () => {
+      state.overlayDuration = Number(b.dataset.ovDur);
+      renderConsoleBody();
+    };
+  });
+  const ovTitle = body.querySelector('#ww-r-ovtitle');
+  if (ovTitle) ovTitle.oninput = () => { state.overlayTitle = ovTitle.value; };
+  const ovAudio = body.querySelector('#ww-r-ovaudio');
+  if (ovAudio) ovAudio.onchange = () => { state.overlayAudio = ovAudio.checked; };
+  const ovClose = body.querySelector('#ww-r-ovclose');
+  if (ovClose) ovClose.onclick = () => broadcastHideOverlay();
 
   body.querySelector('#ww-r-quake').onclick = () => triggerSceneFx('quake');
   body.querySelector('#ww-r-bolt').onclick = () => triggerSceneFx('lightning');
@@ -3070,7 +3252,26 @@ Hooks.on('canvasReady', () => {
   if (state.tab === 'party' || state.tab === 'diag') renderConsoleBody();
 });
 
+Hooks.once('socketlib.ready', () => {
+  try {
+    wwSocket = globalThis.socketlib.registerModule(MODULE_ID);
+    wwSocket.register('showOverlay', showOverlayLocally);
+    wwSocket.register('hideOverlay', hideOverlayLocally);
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore registrazione socketlib:`, e);
+  }
+});
+
 Hooks.once('ready', async () => {
+  // Listener overlay attivo per TUTTI i client (incluso l'utente TV non-GM!)
+  try {
+    game.socket?.on(`module.${MODULE_ID}`, (msg) => {
+      if (!msg) return;
+      if (msg.type === 'overlay') showOverlayLocally(msg.payload);
+      else if (msg.type === 'overlay_close') hideOverlayLocally();
+    });
+  } catch {}
+
   if (!game.user?.isGM) return;
   await loadFxMap();
   for (const p of PARTY_ROSTER) {

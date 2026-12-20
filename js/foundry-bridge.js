@@ -492,6 +492,39 @@
     }
   }
 
+  async function sendInstantLumos({ knowsLumos = false } = {}) {
+    if (!isConnected()) return false;
+    if (!knowsLumos) {
+      window.UI?.toast?.('Non conosci Lumos/Nox: non puoi usarlo sulla mappa!');
+      return false;
+    }
+    const cfg = getConfig();
+    const app = window.App;
+    const pl = app?.currentPlayer?.();
+    const id = 'l_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const payload = {
+      id,
+      type: 'lumos',
+      knowsLumos: true,
+      playerId: pl?.id || '',
+      character: pl?.char?.name || pl?.label || 'Giocatore',
+      timestamp: Date.now(),
+    };
+    try {
+      const res = await fetch(`${cfg.dbUrl}/ww_table/${encodeURIComponent(cfg.room)}/pings/${encodeURIComponent(id)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        window.UI?.toast?.('Lumos / Nox attivato direttamente sulla mappa!', 2200);
+      }
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
   function stopTokensSync() {
     clearTimeout(tokensReconnectTimer);
     tokensReconnectTimer = null;
@@ -633,6 +666,7 @@
     sendAction,
     sendRoll,
     sendRangePing,
+    sendInstantLumos,
     refreshTurnBanner,
     pushTokenState,
     scheduleTokenPush,
