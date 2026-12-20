@@ -23,38 +23,38 @@ const PARTY_ROSTER = [
     id: 'p1', name: 'Vikram Chandalik', short: 'Vikram', house: 'Hufflepuff', color: '#eab308',
     level: 3, hpMax: 22, speedFt: 30,
     abilities: { str: 8, dex: 14, con: 14, int: 16, wis: 14, cha: 9 },
-    img: `modules/${MODULE_ID}/assets/tokens/vikram.webp`,
+    img: `modules/${MODULE_ID}/assets/tokens/vikram_framed.png`,
   },
   {
     id: 'p2', name: 'Robert Flint', short: 'Robert', house: 'Hufflepuff', color: '#eab308', hasCesura: true,
     level: 3, hpMax: 20, speedFt: 30,
     abilities: { str: 8, dex: 16, con: 14, int: 10, wis: 16, cha: 10 },
-    img: `modules/${MODULE_ID}/assets/tokens/robert.webp`,
-    ghostImg: `modules/${MODULE_ID}/assets/tokens/robert_ghost.webp`,
+    img: `modules/${MODULE_ID}/assets/tokens/robert_framed.png`,
+    ghostImg: `modules/${MODULE_ID}/assets/tokens/robert_ghost_framed.png`,
   },
   {
     id: 'p3', name: 'Ennón', short: 'Ennon', house: 'House-elf', color: '#a88963',
     level: 3, hpMax: 28, speedFt: 25,
     abilities: { str: 6, dex: 14, con: 10, int: 13, wis: 12, cha: 14 },
-    img: `modules/${MODULE_ID}/assets/tokens/ennon.webp`,
+    img: `modules/${MODULE_ID}/assets/tokens/ennon_framed.png`,
   },
   {
     id: 'p4', name: 'Livia Albano', short: 'Livia', house: 'Ravenclaw', color: '#3b82f6',
     level: 3, hpMax: 21, speedFt: 30,
     abilities: { str: 8, dex: 12, con: 13, int: 16, wis: 14, cha: 12 },
-    img: `modules/${MODULE_ID}/assets/tokens/livia.webp`,
+    img: `modules/${MODULE_ID}/assets/tokens/livia_framed.png`,
   },
   {
     id: 'p5', name: 'Cyrus Gryllus Acheta', short: 'Cyrus', house: 'Slytherin', color: '#22c55e',
     level: 1, hpMax: 10, speedFt: 30,
     abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
-    img: `modules/${MODULE_ID}/assets/tokens/cyrus.webp`,
+    img: `modules/${MODULE_ID}/assets/tokens/cyrus_framed.png`,
   },
   {
     id: 'p6', name: 'Alexander Stowok', short: 'Alexander', house: 'Slytherin', color: '#22c55e',
     level: 3, hpMax: 21, speedFt: 30,
     abilities: { str: 11, dex: 13, con: 12, int: 16, wis: 11, cha: 13 },
-    img: `modules/${MODULE_ID}/assets/tokens/alexander.webp`,
+    img: `modules/${MODULE_ID}/assets/tokens/alexander_framed.png`,
   },
 ];
 
@@ -1530,7 +1530,7 @@ function slugifyToken(str) {
 
 function isAlreadyFramedSrc(src) {
   const s = String(src || '');
-  return !s || s.startsWith(`${FRAMED_TOKENS_DIR}/`) || s.includes(`/${FRAMED_TOKENS_DIR}/`) || s.includes('monster_frame_gold.svg') || s.startsWith('data:');
+  return !s || s.includes('_framed.png') || s.startsWith(`${FRAMED_TOKENS_DIR}/`) || s.includes(`/${FRAMED_TOKENS_DIR}/`) || s.includes('monster_frame_gold.svg') || s.startsWith('data:');
 }
 
 function isDefaultPlaceholderSrc(src) {
@@ -1864,18 +1864,20 @@ async function frameActorAndToken(actor, tokenDoc = null, { force = false, style
 }
 
 async function framePartyTokens({ force = true, silent = false } = {}) {
-  if (!silent) ui.notifications?.info('Applicazione cornice quadrata dorata ai 6 token del Party...');
   let count = 0;
   for (const p of PARTY_ROSTER) {
     const actor = findActorForPlayer(p.id);
-    const framed = await frameImageToCircularToken(p.img, { style: 'gold', slug: `${p.id}_${p.short}` });
-    if (!framed) continue;
+    const framed = p.img;
     if (actor) {
       state.framingInProgress.add(actor.id);
       try {
         await actor.update({
+          img: framed,
           'prototypeToken.texture.src': framed,
-          [`flags.${MODULE_ID}.origImg`]: p.img,
+          'prototypeToken.texture.scaleX': 1,
+          'prototypeToken.texture.scaleY': 1,
+          'prototypeToken.width': 1,
+          'prototypeToken.height': 1,
           [`flags.${MODULE_ID}.framedSrc`]: framed,
         });
       } finally {
@@ -1889,24 +1891,25 @@ async function framePartyTokens({ force = true, silent = false } = {}) {
         return tpid === p.id;
       });
       for (const td of toks) {
-        await td.update({ 'texture.src': framed });
+        await td.update({
+          'texture.src': framed,
+          'texture.scaleX': 1,
+          'texture.scaleY': 1,
+          width: 1,
+          height: 1,
+        });
       }
     }
     count++;
   }
-  // Pre-incornicia anche l'Anima di Robert con bordo spettrale argento-azzurro
   const robert = PARTY_ROSTER.find(p => p.id === 'p2');
   if (robert?.ghostImg) {
-    const gf = await frameImageToCircularToken(robert.ghostImg, { style: 'ghost', slug: 'p2_robert_ghost' });
-    if (gf) {
-      state.robertGhostFramed = gf;
-      const soulTok = findRobertSoulToken();
-      if (soulTok?.document) await soulTok.document.update({ 'texture.src': gf });
-    }
+    state.robertGhostFramed = robert.ghostImg;
+    const soulTok = findRobertSoulToken();
+    if (soulTok?.document) await soulTok.document.update({ 'texture.src': robert.ghostImg });
   }
   if (!silent) {
-    if (count > 0) ui.notifications?.info(`Cornice quadrata dorata applicata a ${count}/6 token del Party!`);
-    else ui.notifications?.error('Errore salvataggio cornice dorata (controlla F12).');
+    ui.notifications?.info(`Cornice quadrata dorata applicata a ${count}/6 token del Party!`);
   }
 }
 
@@ -4040,16 +4043,15 @@ Hooks.once('ready', async () => {
   }
   mountConsole();
   connectBridge();
-  // Applica automaticamente la cornice quadrata dorata ai 6 PG se non ancora aggiornati
+  // Applica automaticamente i 6 nuovi token quadrati dorati ai PG se non ancora aggiornati
   setTimeout(() => {
-    if (getSetting('autoFrameTokens') === false) return;
     const needsFrame = PARTY_ROSTER.some(p => {
       const a = findActorForPlayer(p.id);
       const t = findTokenForPlayer(p.id);
       const aSrc = a?.prototypeToken?.texture?.src || '';
       const tSrc = t?.document?.texture?.src || '';
-      return (a && !aSrc.includes('_sq_gold.webp')) || (t && !tSrc.includes('_sq_gold.webp'));
+      return (a && !aSrc.includes('_framed.png')) || (t && !tSrc.includes('_framed.png'));
     });
     if (needsFrame) framePartyTokens({ force: true, silent: false });
-  }, 1200);
+  }, 1000);
 });
