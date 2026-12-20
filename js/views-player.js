@@ -779,22 +779,23 @@
     const isPotCat = /pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico/i.test(`${it.cat || ''} ${it.name || ''}`);
     const potRef = isPotCat ? findPotion(it.name) : null;
 
+    const isSpecialHero = isLute || isViolin || isDelum;
     const body = `
-      ${imgSrc ? `<img class="pot-hero" src="${esc(imgSrc)}" alt="${esc(it.name)}">` : ''}
-      ${isLute && window.FoundryBridge?.isConnected?.() ? `
+      ${imgSrc ? `<img class="pot-hero ${isSpecialHero ? 'centered' : ''}" src="${esc(imgSrc)}" alt="${esc(it.name)}">` : ''}
+      ${isLute && window.FoundryBridge?.isConnected?.() ? (it.equipped ? `
         <button class="btn house block sm" id="dtPlayLute" style="margin:6px 0 10px">
           Suona il Liuto al Tavolo (Ricongiungi Cesura)
-        </button>` : ''}
-      ${isViolin && window.FoundryBridge?.isConnected?.() ? `
+        </button>` : `<div class="small muted center" style="margin:4px 0 10px">Equipaggia il Liuto per suonarlo sul tavolo.</div>`) : ''}
+      ${isViolin && window.FoundryBridge?.isConnected?.() ? (it.equipped ? `
         <button class="btn house block sm" id="dtPlayViolin" style="margin:6px 0 10px">
           Suona il Violino al Tavolo (Ammalia · 9 m)
-        </button>` : ''}
-      ${isDelum && window.FoundryBridge?.isConnected?.() ? `
+        </button>` : `<div class="small muted center" style="margin:4px 0 10px">Equipaggia il Violino per suonarlo sul tavolo.</div>`) : ''}
+      ${isDelum && window.FoundryBridge?.isConnected?.() ? (it.equipped ? `
         <div class="divider">Usa Deluminatore sulla Mappa</div>
         <div class="grid2" style="margin:6px 0 10px">
           <button class="btn sm ghost" id="dtDelumAbsorb">Assorbi Luce</button>
           <button class="btn sm house" id="dtDelumRelease">Rilascia Luce</button>
-        </div>` : ''}
+        </div>` : `<div class="small muted center" style="margin:4px 0 10px">Equipaggia il Deluminatore per usarlo sulla mappa.</div>`) : ''}
       <dl class="kv">
         <dt>Categoria</dt><dd>${esc(it.cat || 'Oggetto')}</dd>
         <dt>Quantità</dt><dd>${qtyNum}</dd>
@@ -848,13 +849,10 @@
               fl.active = !fl.active;
               updateDelumUI();
               toast(fl.active ? `Rilasciata: ${fl.name}` : `Assorbita: ${fl.name}`);
-              if (window.FoundryBridge?.isConnected?.()) {
-                window.FoundryBridge.sendAction({
-                  type: 'deluminator',
-                  category: 'Oggetto',
-                  name: 'Deluminatore',
-                  sub: `${fl.active ? 'Rilascia' : 'Assorbi'}: ${fl.name}`,
-                  note: fl.desc || '',
+              if (it.equipped && window.FoundryBridge?.isConnected?.()) {
+                window.FoundryBridge.sendInstantDeluminator({
+                  mode: fl.active ? 'release' : 'absorb',
+                  flameName: fl.name,
                 });
               }
             }
@@ -906,26 +904,14 @@
         const delAbs = m.querySelector('#dtDelumAbsorb');
         if (delAbs) {
           delAbs.onclick = () => {
-            window.FoundryBridge?.sendAction?.({
-              type: 'deluminator',
-              category: 'Oggetto',
-              name: 'Deluminatore',
-              sub: 'Assorbi luce dalla mappa',
-              note: 'Assorbe la fonte di luce più vicina sulla scena.',
-            });
+            window.FoundryBridge?.sendInstantDeluminator?.({ mode: 'absorb' });
             closeModal();
           };
         }
         const delRel = m.querySelector('#dtDelumRelease');
         if (delRel) {
           delRel.onclick = () => {
-            window.FoundryBridge?.sendAction?.({
-              type: 'deluminator',
-              category: 'Oggetto',
-              name: 'Deluminatore',
-              sub: 'Rilascia luce sulla mappa',
-              note: 'Rilascia la luce custodita sulla scena.',
-            });
+            window.FoundryBridge?.sendInstantDeluminator?.({ mode: 'release' });
             closeModal();
           };
         }
@@ -1354,9 +1340,9 @@
     };
     const tabSpells = mySpells.filter(sp => matchTime(sp, uiState.actionTab));
     const inv = c.inventory || [];
-    const hasLute = inv.some(i => /^liuto di beda/i.test(i.name || ''));
-    const hasViolin = inv.some(i => /^violino di beda/i.test(i.name || ''));
-    const hasDelum = inv.some(i => i.isDeluminator || /deluminatore|spegnino/i.test(i.name || ''));
+    const hasLute = inv.some(i => i.equipped && /^liuto di beda/i.test(i.name || ''));
+    const hasViolin = inv.some(i => i.equipped && /^violino di beda/i.test(i.name || ''));
+    const hasDelum = inv.some(i => i.equipped && (i.isDeluminator || /deluminatore|spegnino/i.test(i.name || '')));
     const showSpecialItems = window.FoundryBridge?.isConnected?.() && (hasLute || hasViolin || hasDelum);
 
     root.innerHTML = `
@@ -1475,23 +1461,11 @@
     };
     const actDA = root.querySelector('#actDelumAbs');
     if (actDA) actDA.onclick = () => {
-      window.FoundryBridge?.sendAction?.({
-        type: 'deluminator',
-        category: 'Oggetto',
-        name: 'Deluminatore',
-        sub: 'Assorbi luce dalla mappa',
-        note: 'Assorbe la fonte di luce più vicina sulla scena.',
-      });
+      window.FoundryBridge?.sendInstantDeluminator?.({ mode: 'absorb' });
     };
     const actDR = root.querySelector('#actDelumRel');
     if (actDR) actDR.onclick = () => {
-      window.FoundryBridge?.sendAction?.({
-        type: 'deluminator',
-        category: 'Oggetto',
-        name: 'Deluminatore',
-        sub: 'Rilascia luce sulla mappa',
-        note: 'Rilascia la luce custodita sulla scena.',
-      });
+      window.FoundryBridge?.sendInstantDeluminator?.({ mode: 'release' });
     };
     const spM = root.querySelector('#spMinus');
     if (spM) spM.onclick = () => { c.spUsed = Math.min(d.spMax, (c.spUsed || 0) + 1); app.save(); };

@@ -147,6 +147,7 @@ const state = {
   quickSchool: 'Charm',
   quickMode: 'auto',
   fogActive: false,
+  absorbedLights: [],
   overlayDuration: 10,
   overlayTitle: '',
   overlayAudio: true,
@@ -602,12 +603,13 @@ async function applyCesuraVisual(pid, active) {
   }
 
   if (active) {
-    // 1. Corpo fisico: resta sul posto, bloccato (immobile) e leggermente attenuato
+    // 1. Corpo fisico: resta sul posto, bloccato (immobile), sotto all'Anima (sort: 0)
     if (bodyTok?.document) {
       try {
         await bodyTok.document.update({
           locked: true,
           alpha: 0.72,
+          sort: 0,
           'texture.src': robert?.img || bodyTok.document.texture?.src,
         });
       } catch (e) {
@@ -650,7 +652,8 @@ async function applyCesuraVisual(pid, active) {
           displayName: displayAlways,
           displayBars: displayNone,
           locked: false,
-          alpha: 0.88,
+          sort: 100,
+          alpha: 0.9,
           sight: { enabled: true },
           texture: { src: robert?.ghostImg || robert?.img },
           flags: {
@@ -662,6 +665,17 @@ async function applyCesuraVisual(pid, active) {
       } catch (e) {
         console.warn(`[${MODULE_ID}] Errore creazione token Anima di Robert:`, e);
       }
+    }
+
+    // Seleziona subito l'Anima e portala in cima al corpo così è pronta da trascinare
+    if (soulTok) {
+      try {
+        if (soulTok.document && soulTok.document.sort < 100) {
+          await soulTok.document.update({ sort: 100 });
+        }
+        if (soulTok.mesh) soulTok.mesh.zIndex = 9999;
+        soulTok.control({ releaseOthers: true });
+      } catch {}
     }
 
     // 4. Aura spettrale persistente sul token dell'Anima
@@ -1267,22 +1281,40 @@ async function extinguishAllLumos() {
 }
 
 async function runDeluminatorAction(action) {
-  const caster = getCasterToken(action.character);
-  const isRelease = /rilasc/i.test(`${action.name} ${action.sub || ''} ${action.note || ''}`);
+  const caster = getCasterToken(action.character) || findTokenForPlayer('p2');
+  const isRelease = action.mode === 'release' || /rilasc/i.test(`${action.name} ${action.sub || ''} ${action.note || ''}`);
 
-  // Trova la luce ambientale più vicina al token (o usa un punto vicino / oscurità della scena)
+  // Trova la luce ambientale da spegnere (Assorbi) o da riaccendere (Rilascia)
   const lights = canvas?.lighting?.placeables || [];
   let targetLight = null;
   if (lights.length) {
-    if (caster) {
-      const sorted = [...lights].sort((a, b) => {
-        const da = Math.hypot(a.x - caster.center.x, a.y - caster.center.y);
-        const db = Math.hypot(b.x - caster.center.x, b.y - caster.center.y);
-        return da - db;
-      });
-      targetLight = sorted.find(l => (isRelease ? l.document.hidden : !l.document.hidden)) || sorted[0];
+    if (!isRelease) {
+      // ASSORBI: scegli la luce attualmente ACCESA (!hidden) più vicina a Robert
+      const lit = lights.filter(l => !l.document.hidden);
+      if (lit.length) {
+        lit.sort((a, b) => {
+          if (!caster) return 0;
+          return Math.hypot(a.x - caster.center.x, a.y - caster.center.y) - Math.hypot(b.x - caster.center.x, b.y - caster.center.y);
+        });
+        targetLight = lit[0];
+      }
     } else {
-      targetLight = lights.find(l => (isRelease ? l.document.hidden : !l.document.hidden)) || lights[0];
+      // RILASCIA: riprendi l'ultima luce assorbita (o la luce spenta più vicina)
+      while (state.absorbedLights.length && !targetLight) {
+        const lastId = state.absorbedLights.pop();
+        const found = lights.find(l => l.id === lastId && l.document.hidden);
+        if (found) targetLight = found;
+      }
+      if (!targetLight) {
+        const hiddenLights = lights.filter(l => l.document.hidden);
+        if (hiddenLights.length) {
+          hiddenLights.sort((a, b) => {
+            if (!caster) return 0;
+            return Math.hypot(a.x - caster.center.x, a.y - caster.center.y) - Math.hypot(b.x - caster.center.x, b.y - caster.center.y);
+          });
+          targetLight = hiddenLights[0];
+        }
+      }
     }
   }
 
@@ -1299,7 +1331,6 @@ async function runDeluminatorAction(action) {
     const outFile = pickFirstValidFile(['jb2a.particles.outward.greenyellow.01', 'jb2a.glint.yellow.many']);
 
     if (!isRelease) {
-      // ASSORBI: la luce parte dalla lampada e viene risucchiata nel Deluminatore di Robert
       if (lightPos && inFile) {
         seq.effect().file(inFile).atLocation(lightPos).scale(0.85).tint('#ffd97d').origin(EFFECT_ORIGIN);
       }
@@ -1310,7 +1341,6 @@ async function runDeluminatorAction(action) {
         seq.effect().file(orbFile).atLocation(caster).scaleToObject(1.45).tint('#ffd97d').delay(360).origin(EFFECT_ORIGIN);
       }
     } else {
-      // RILASCIA: la sfera dorata parte dal Deluminatore e vola verso la lampada riaccendendola
       if (orbFile) {
         seq.effect().file(orbFile).atLocation(caster).scaleToObject(1.35).tint('#ffd97d').origin(EFFECT_ORIGIN);
       }
@@ -1324,13 +1354,15 @@ async function runDeluminatorAction(action) {
     seq.play();
   }
 
-  // Applica il cambio luce sincronizzato con l'arrivo dell'animazione (~420ms)
   await new Promise(r => setTimeout(r, 420));
 
   if (targetLight?.document) {
-    const nextHidden = isRelease ? false : true;
+    const nextHidden = !isRelease;
     await targetLight.document.update({ hidden: nextHidden });
-    ui.notifications?.info(nextHidden ? 'Deluminatore: luce ambientale assorbita.' : 'Deluminatore: luce ambientale rilasciata.');
+    if (nextHidden && !state.absorbedLights.includes(targetLight.id)) {
+      state.absorbedLights.push(targetLight.id);
+    }
+    ui.notifications?.info(nextHidden ? 'Deluminatore: luce ambientale spenta e assorbita!' : 'Deluminatore: luce ambientale riaccesa!');
     return true;
   }
 
@@ -1837,9 +1869,24 @@ function getTargetTokens() {
   return Array.from(game.user?.targets || []);
 }
 
-function pickCanvasPoint(label = 'Clicca sulla mappa per scegliere il bersaglio (ESC per annullare)') {
+function findTokenAtPoint(pos) {
+  if (!pos) return null;
+  const tokens = canvas?.tokens?.placeables || [];
+  // Preferisci token visibili e con sort più alto (es. Anima sopra il Corpo)
+  const hits = tokens.filter(t => {
+    if (!t.visible) return false;
+    const x0 = t.x, y0 = t.y, x1 = t.x + t.w, y1 = t.y + t.h;
+    return pos.x >= x0 && pos.x <= x1 && pos.y >= y0 && pos.y <= y1;
+  });
+  if (!hits.length) return null;
+  hits.sort((a, b) => (b.document?.sort || 0) - (a.document?.sort || 0));
+  return hits[0];
+}
+
+function pickCanvasPoint(label = 'Clicca su un token o sulla mappa per scegliere il bersaglio (ESC annulla)') {
   return new Promise((resolve) => {
-    if (!canvas?.ready || !canvas.stage) {
+    const board = document.getElementById('board');
+    if (!canvas?.ready || !canvas.stage || !board) {
       resolve(null);
       return;
     }
@@ -1856,18 +1903,25 @@ function pickCanvasPoint(label = 'Clicca sulla mappa per scegliere il bersaglio 
     const cleanup = () => {
       banner.remove();
       document.body.style.cursor = prevCursor;
-      canvas.stage.off('pointerdown', onDown);
+      window.removeEventListener('pointerdown', onDomDown, true);
       window.removeEventListener('keydown', onKey, true);
     };
 
-    const onDown = (event) => {
-      const btn = event.data?.button ?? event.button ?? 0;
-      if (btn !== 0) return;
-      const pos = typeof event.getLocalPosition === 'function'
-        ? event.getLocalPosition(canvas.stage)
-        : event.data?.getLocalPosition?.(canvas.stage);
+    const onDomDown = (event) => {
+      if (event.button !== 0) return;
+      // Ignora click sulla Console GM
+      if (event.target?.closest?.('#ww-gm-console, #ww-reopen-pill')) return;
+      if (event.target !== board) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = board.getBoundingClientRect();
+      const sx = event.clientX - rect.left;
+      const sy = event.clientY - rect.top;
+      const local = canvas.stage.toLocal(new globalThis.PIXI.Point(sx, sy));
       cleanup();
-      resolve(pos ? { x: pos.x, y: pos.y } : null);
+      if (!local) { resolve(null); return; }
+      const hitTok = findTokenAtPoint(local);
+      resolve(hitTok || { x: local.x, y: local.y });
     };
 
     const onKey = (event) => {
@@ -1879,7 +1933,7 @@ function pickCanvasPoint(label = 'Clicca sulla mappa per scegliere il bersaglio 
     };
 
     setTimeout(() => {
-      canvas.stage.on('pointerdown', onDown);
+      window.addEventListener('pointerdown', onDomDown, true);
       window.addEventListener('keydown', onKey, true);
     }, 60);
   });
@@ -2430,6 +2484,15 @@ function connectPingsBridge(dbUrl, room) {
                 school: 'Charm',
               });
             }
+          } else if (data.type === 'deluminator') {
+            await runDeluminatorAction(data);
+            await postChatCard({
+              type: 'action',
+              category: 'Oggetto',
+              name: data.name || 'Deluminatore',
+              sub: data.sub || (data.mode === 'release' ? 'Rilascia luce' : 'Assorbi luce'),
+              character: data.character || 'Robert Flint',
+            });
           }
           fetch(`${dbUrl}/ww_table/${encodeURIComponent(room)}/pings/${encodeURIComponent(id)}.json`, { method: 'DELETE' }).catch(() => {});
         }

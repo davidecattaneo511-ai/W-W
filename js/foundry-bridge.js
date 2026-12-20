@@ -525,6 +525,38 @@
     }
   }
 
+  async function sendInstantDeluminator({ mode = 'absorb', flameName = '' } = {}) {
+    if (!isConnected()) return false;
+    const cfg = getConfig();
+    const app = window.App;
+    const pl = app?.currentPlayer?.();
+    const id = 'd_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const isRelease = mode === 'release';
+    const payload = {
+      id,
+      type: 'deluminator',
+      mode: isRelease ? 'release' : 'absorb',
+      name: 'Deluminatore',
+      sub: flameName ? `${isRelease ? 'Rilascia' : 'Assorbi'}: ${flameName}` : (isRelease ? 'Rilascia luce' : 'Assorbi luce'),
+      playerId: pl?.id || '',
+      character: pl?.char?.name || pl?.label || 'Robert Flint',
+      timestamp: Date.now(),
+    };
+    try {
+      const res = await fetch(`${cfg.dbUrl}/ww_table/${encodeURIComponent(cfg.room)}/pings/${encodeURIComponent(id)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        window.UI?.toast?.(isRelease ? 'Deluminatore: luce rilasciata sulla mappa!' : 'Deluminatore: luce assorbita dalla mappa!', 2400);
+      }
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
   function stopTokensSync() {
     clearTimeout(tokensReconnectTimer);
     tokensReconnectTimer = null;
@@ -667,6 +699,7 @@
     sendRoll,
     sendRangePing,
     sendInstantLumos,
+    sendInstantDeluminator,
     refreshTurnBanner,
     pushTokenState,
     scheduleTokenPush,
