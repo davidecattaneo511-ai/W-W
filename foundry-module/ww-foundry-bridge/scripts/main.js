@@ -19,12 +19,43 @@ const SCHOOL_IT = {
 };
 
 const PARTY_ROSTER = [
-  { id: 'p1', name: 'Vikram Chandalik', short: 'Vikram', house: 'Hufflepuff', color: '#eab308' },
-  { id: 'p2', name: 'Robert Flint', short: 'Robert', house: 'Hufflepuff', color: '#eab308', hasCesura: true },
-  { id: 'p3', name: 'Ennón', short: 'Ennon', house: 'House-elf', color: '#a88963' },
-  { id: 'p4', name: 'Livia Albano', short: 'Livia', house: 'Ravenclaw', color: '#3b82f6' },
-  { id: 'p5', name: 'Cyrus Gryllus Acheta', short: 'Cyrus', house: 'Slytherin', color: '#22c55e' },
-  { id: 'p6', name: 'Alexander Stowok', short: 'Alexander', house: 'Slytherin', color: '#22c55e' },
+  {
+    id: 'p1', name: 'Vikram Chandalik', short: 'Vikram', house: 'Hufflepuff', color: '#eab308',
+    level: 3, hpMax: 22, speedFt: 30,
+    abilities: { str: 8, dex: 14, con: 14, int: 16, wis: 14, cha: 9 },
+    img: `modules/${MODULE_ID}/assets/tokens/vikram.webp`,
+  },
+  {
+    id: 'p2', name: 'Robert Flint', short: 'Robert', house: 'Hufflepuff', color: '#eab308', hasCesura: true,
+    level: 3, hpMax: 20, speedFt: 30,
+    abilities: { str: 8, dex: 16, con: 14, int: 10, wis: 16, cha: 10 },
+    img: `modules/${MODULE_ID}/assets/tokens/robert.webp`,
+    ghostImg: `modules/${MODULE_ID}/assets/tokens/robert_ghost.webp`,
+  },
+  {
+    id: 'p3', name: 'Ennón', short: 'Ennon', house: 'House-elf', color: '#a88963',
+    level: 3, hpMax: 28, speedFt: 25,
+    abilities: { str: 6, dex: 14, con: 10, int: 13, wis: 12, cha: 14 },
+    img: `modules/${MODULE_ID}/assets/tokens/ennon.webp`,
+  },
+  {
+    id: 'p4', name: 'Livia Albano', short: 'Livia', house: 'Ravenclaw', color: '#3b82f6',
+    level: 3, hpMax: 21, speedFt: 30,
+    abilities: { str: 8, dex: 12, con: 13, int: 16, wis: 14, cha: 12 },
+    img: `modules/${MODULE_ID}/assets/tokens/livia.webp`,
+  },
+  {
+    id: 'p5', name: 'Cyrus Gryllus Acheta', short: 'Cyrus', house: 'Slytherin', color: '#22c55e',
+    level: 1, hpMax: 10, speedFt: 30,
+    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    img: `modules/${MODULE_ID}/assets/tokens/cyrus.webp`,
+  },
+  {
+    id: 'p6', name: 'Alexander Stowok', short: 'Alexander', house: 'Slytherin', color: '#22c55e',
+    level: 3, hpMax: 21, speedFt: 30,
+    abilities: { str: 11, dex: 13, con: 12, int: 16, wis: 11, cha: 13 },
+    img: `modules/${MODULE_ID}/assets/tokens/alexander.webp`,
+  },
 ];
 
 const WW_CONDITIONS = [
@@ -542,11 +573,21 @@ async function setActorCondition(actor, condName, wantActive) {
 }
 
 async function applyCesuraVisual(pid, active) {
-  if (pid !== 'p2' || !hasSequencer()) return;
+  if (pid !== 'p2') return;
+  const robert = PARTY_ROSTER.find(p => p.id === 'p2');
+  const targetImg = active ? robert?.ghostImg : robert?.img;
+  const tok = findTokenForPlayer('p2');
+  if (tok?.document && targetImg) {
+    try {
+      await tok.document.update({ 'texture.src': targetImg });
+    } catch (e) {
+      console.warn(`[${MODULE_ID}] Errore cambio ritratto Cesura:`, e);
+    }
+  }
+  if (!hasSequencer()) return;
   try {
     await globalThis.Sequencer.EffectManager.endEffects({ name: 'ww_cesura_robert' });
     if (active) {
-      const tok = findTokenForPlayer('p2');
       const file = pickFirstValidFile(['jb2a.token_border.circle.spinning.blue.001', 'jb2a.markers.light.loop.blue']);
       if (tok && file) {
         new globalThis.Sequence()
@@ -822,6 +863,183 @@ async function applyAllFromFirebase() {
   }
   ui.notifications?.info(count ? `Applicati PF e stati dalle schede a ${count} attori Foundry.` : 'Nessuno stato in Firebase o nessun attore collegato.');
   renderConsoleBody();
+}
+
+async function rebuildPartyActorsAndTokens({ deleteOld = true, placeOnScene = true, resetFirebase = true } = {}) {
+  for (const p of PARTY_ROSTER) {
+    state.applyingRemote.add(p.id);
+    state.lastRemoteApplyAt.set(p.id, Date.now());
+  }
+  try {
+    // 1. Elimina vecchi token/attori del party (lascia intatti PNG e mostri!)
+    if (deleteOld) {
+      if (canvas?.scene) {
+        const oldTokIds = (canvas.scene.tokens || [])
+          .filter(td => {
+            const pid = td.actor?.getFlag?.(MODULE_ID, 'playerId') || getPlayerIdForName(td.name) || getPlayerIdForName(td.actor?.name);
+            return !!pid;
+          })
+          .map(td => td.id);
+        if (oldTokIds.length) {
+          await canvas.scene.deleteEmbeddedDocuments('Token', oldTokIds);
+        }
+      }
+      const oldActorIds = Array.from(game.actors || [])
+        .filter(a => !!getPlayerIdForActor(a))
+        .map(a => a.id);
+      if (oldActorIds.length) {
+        await Actor.deleteDocuments(oldActorIds);
+      }
+    }
+
+    // 2. Trova o crea la cartella "Party W&W" negli Attori
+    let folder = Array.from(game.folders || []).find(f => f.type === 'Actor' && f.name === 'Party W&W');
+    if (!folder) {
+      folder = await Folder.create({ name: 'Party W&W', type: 'Actor', color: '#8a6c2f' });
+    }
+
+    // 3. Crea i 6 nuovi Attori puliti e collegati (actorLink: true)
+    const displayAlways = globalThis.CONST?.TOKEN_DISPLAY_MODES?.ALWAYS ?? 50;
+    const actorDocs = PARTY_ROSTER.map(p => ({
+      name: p.name,
+      type: 'character',
+      img: p.img,
+      folder: folder?.id || null,
+      flags: {
+        [MODULE_ID]: {
+          playerId: p.id,
+          cesuraActive: false,
+        },
+      },
+      system: {
+        attributes: {
+          hp: { value: p.hpMax, max: p.hpMax, temp: 0 },
+          movement: { walk: p.speedFt || 30, units: 'ft' },
+          inspiration: false,
+        },
+        abilities: {
+          str: { value: p.abilities.str },
+          dex: { value: p.abilities.dex },
+          con: { value: p.abilities.con },
+          int: { value: p.abilities.int },
+          wis: { value: p.abilities.wis },
+          cha: { value: p.abilities.cha },
+        },
+        details: {
+          level: p.level,
+        },
+      },
+      prototypeToken: {
+        name: p.short,
+        actorLink: true,
+        disposition: 1,
+        displayName: displayAlways,
+        displayBars: displayAlways,
+        bar1: { attribute: 'attributes.hp' },
+        sight: { enabled: true },
+        texture: { src: p.img },
+        width: 1,
+        height: 1,
+      },
+    }));
+
+    const createdActors = await Actor.createDocuments(actorDocs);
+    for (const a of createdActors) {
+      const hp = readActorHp(a);
+      if (hp) state.actorPrevHp.set(a.id, hp.cur);
+    }
+
+    // 4. Posiziona i 6 token sulla scena attuale
+    if (placeOnScene && canvas?.scene && createdActors.length) {
+      const grid = canvas.grid?.size || canvas.scene.grid?.size || 100;
+      const pivot = canvas.stage?.pivot;
+      const rect = canvas.dimensions?.sceneRect;
+      const cx = (pivot && Number.isFinite(pivot.x)) ? pivot.x : (rect ? rect.x + rect.width / 2 : grid * 5);
+      const cy = (pivot && Number.isFinite(pivot.y)) ? pivot.y : (rect ? rect.y + rect.height / 2 : grid * 5);
+      const startX = Math.max(0, Math.round((cx - (createdActors.length * grid) / 2) / grid) * grid);
+      const startY = Math.max(0, Math.round(cy / grid) * grid);
+
+      const tokenPayloads = [];
+      for (let i = 0; i < createdActors.length; i++) {
+        const a = createdActors[i];
+        const td = await a.getTokenDocument({ x: startX + i * grid, y: startY });
+        tokenPayloads.push(td.toObject());
+      }
+      await canvas.scene.createEmbeddedDocuments('Token', tokenPayloads);
+    }
+
+    // 5. Reimposta PF e stati puliti su Firebase (aggiorna subito i telefoni, inclusa Livia 21/21!)
+    if (resetFirebase) {
+      for (const p of PARTY_ROSTER) {
+        const payload = {
+          playerId: p.id,
+          name: p.name,
+          hp: { cur: p.hpMax, max: p.hpMax, temp: 0 },
+          conditions: [],
+          inspiration: false,
+          cesuraActive: false,
+          updatedAt: Date.now(),
+          source: 'foundry',
+        };
+        await pushTokenStateToFirebase(p.id, payload, { force: true });
+      }
+    }
+
+    ui.notifications?.info('Party W&W rigenerato! 6 Attori + Token Smart pronti e sincronizzati.');
+  } catch (e) {
+    console.error(`[${MODULE_ID}] Errore rigenerazione Party:`, e);
+    ui.notifications?.error('Errore durante la rigenerazione del Party (controlla F12).');
+  } finally {
+    for (const p of PARTY_ROSTER) {
+      state.lastRemoteApplyAt.set(p.id, Date.now());
+      setTimeout(() => state.applyingRemote.delete(p.id), 600);
+    }
+    renderConsoleBody();
+  }
+}
+
+function openRebuildPartyDialog() {
+  if (typeof globalThis.Dialog !== 'function') {
+    rebuildPartyActorsAndTokens();
+    return;
+  }
+  const summaryRows = PARTY_ROSTER.map(p => `<li><b>${esc(p.name)}</b> · Lv.${p.level} · PF ${p.hpMax}/${p.hpMax}</li>`).join('');
+  new globalThis.Dialog({
+    title: 'Rigenera Schede & Token Smart del Party',
+    content: `
+      <form style="display:flex;flex-direction:column;gap:8px;font-size:12px">
+        <p style="margin:0">Crea 6 nuovi Attori puliti nella cartella <b>Party W&amp;W</b> (con ritratti, <code>actorLink</code> attivo e barre PF sempre visibili):</p>
+        <ul style="margin:2px 0 4px 18px;padding:0;line-height:1.45">${summaryRows}</ul>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" name="deleteOld" checked> Elimina vecchi attori/token del party (PNG e mostri restano intatti)
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" name="placeOnScene" checked> Posiziona subito i 6 token al centro della scena attuale
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" name="resetFirebase" checked> Reimposta PF e stati puliti su Firebase e telefoni
+        </label>
+      </form>
+    `,
+    buttons: {
+      go: {
+        icon: '<i class="fas fa-magic"></i>',
+        label: 'Rigenera Party',
+        callback: (html) => {
+          const root = html[0] || html;
+          const deleteOld = !!root.querySelector?.('input[name="deleteOld"]')?.checked;
+          const placeOnScene = !!root.querySelector?.('input[name="placeOnScene"]')?.checked;
+          const resetFirebase = !!root.querySelector?.('input[name="resetFirebase"]')?.checked;
+          rebuildPartyActorsAndTokens({ deleteOld, placeOnScene, resetFirebase });
+        },
+      },
+      cancel: {
+        icon: '<i class="fas fa-times"></i>',
+        label: 'Annulla',
+      },
+    },
+    default: 'go',
+  }).render(true);
 }
 
 // =========================================================
@@ -1408,6 +1626,7 @@ function renderPartyTab(body) {
       <button class="ww-btn primary" style="flex:1" id="ww-p-push-all" title="Invia PF e stati di tutti i token Foundry ai telefoni">Invia da Foundry</button>
       <button class="ww-btn" style="flex:1" id="ww-p-pull-all" title="Applica PF e stati dai telefoni ai token Foundry">Applica da Schede</button>
     </div>
+    <button class="ww-btn block" id="ww-p-rebuild" title="Elimina i vecchi attori/token del party e crea i 6 nuovi Token Smart puliti con ritratti e PF corretti">Rigenera Token Party (Pulizia + Crea 6 PG)</button>
     ${PARTY_ROSTER.map(p => {
       const actor = findActorForPlayer(p.id);
       const tok = findTokenForPlayer(p.id);
@@ -1456,6 +1675,7 @@ function renderPartyTab(body) {
 
   body.querySelector('#ww-p-push-all').onclick = () => syncAllFromFoundry();
   body.querySelector('#ww-p-pull-all').onclick = () => applyAllFromFirebase();
+  body.querySelector('#ww-p-rebuild').onclick = () => openRebuildPartyDialog();
 
   body.querySelectorAll('.ww-token-card').forEach(card => {
     const pid = card.dataset.pid;
