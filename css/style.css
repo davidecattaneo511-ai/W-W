@@ -900,3 +900,30 @@ body.cesura-mode .wand-bar {
   letter-spacing: .02em;
   text-shadow: 0 0 6px rgba(94, 230, 138, .45);
 }
+
+/* Banner turno combattimento live (Foundry VTT) */
+.turn-banner {
+  position: sticky;
+  top: 56px;
+  z-index: 25;
+  text-align: center;
+  padding: 6px 12px;
+  font-family: var(--font-head, 'Cinzel', serif);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, rgba(20, 14, 34, .95), rgba(38, 26, 62, .95), rgba(20, 14, 34, .95));
+  color: #e8d9b5;
+  border-bottom: 1px solid rgba(212, 175, 55, .45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .4);
+}
+.turn-banner.my-turn {
+  background: linear-gradient(90deg, #7c560d, #c9972b, #7c560d);
+  color: #fffaf0;
+  border-bottom-color: #fde68a;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .55);
+}
+.turn-banner.hidden {
+  display: none !important;
+}

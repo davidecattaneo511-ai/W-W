@@ -766,6 +766,7 @@
 
     const selfHasBag = (c.inventory || []).some(x => /valigia espandibile/i.test(x.name) && x.id !== it.id);
     const isBagSelf = /valigia espandibile/i.test(it.name || '');
+    const isLute = /^liuto di beda/i.test(it.name || '');
     const qtyNum = +it.qty || 1;
     const wNum = +it.w || 0;
     const wTxt = wNum > 0
@@ -804,6 +805,10 @@
         <button class="btn ghost block sm" id="dtQuickBag" style="margin:8px 0">
           ${it.container ? 'Estrai dalla Valigia Espandibile' : 'Riponi nella Valigia Espandibile'}
         </button>` : ''}
+      ${isLute && window.FoundryBridge?.isConnected?.() ? `
+        <button class="btn house block sm" id="dtPlayLute" style="margin:8px 0">
+          Suona il Liuto al Tavolo (Ricongiungi Cesura)
+        </button>` : ''}
       <div id="delumBox">${renderDelumSlots()}</div>
     `;
 
@@ -832,6 +837,15 @@
               fl.active = !fl.active;
               updateDelumUI();
               toast(fl.active ? `Rilasciata: ${fl.name}` : `Assorbita: ${fl.name}`);
+              if (window.FoundryBridge?.isConnected?.()) {
+                window.FoundryBridge.sendAction({
+                  type: 'deluminator',
+                  category: 'Oggetto',
+                  name: 'Deluminatore',
+                  sub: `${fl.active ? 'Rilascia' : 'Assorbi'}: ${fl.name}`,
+                  note: fl.desc || '',
+                }, { silent: true });
+              }
             }
           });
           m.querySelectorAll('[data-fl-del]').forEach(b => b.onclick = () => {
@@ -849,6 +863,20 @@
           });
         };
         if (isDelum) bindDelum();
+
+        const luteBtn = m.querySelector('#dtPlayLute');
+        if (luteBtn) {
+          luteBtn.onclick = () => {
+            window.FoundryBridge?.sendAction?.({
+              type: 'lute',
+              category: 'Vessillo dell\'Anima',
+              name: 'Liuto di Beda il Bardo',
+              sub: 'Ricongiungimento dell\'Anima',
+              note: 'Melodia del Liuto: ricongiunge la Cesura di Robert sul tavolo.',
+            });
+            closeModal();
+          };
+        }
 
         const quickBag = m.querySelector('#dtQuickBag');
         if (quickBag) {

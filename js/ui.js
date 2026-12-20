@@ -87,6 +87,9 @@
     st.rollLog.unshift({ ...entry, who, at: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) });
     if (st.rollLog.length > 30) st.rollLog.length = 30;
     window.App.save(false);
+    if (window.FoundryBridge?.isConnected?.()) {
+      window.FoundryBridge.sendRoll({ ...entry, who });
+    }
   }
 
   function openDiceModal(preset) {
@@ -210,6 +213,11 @@
     if (opts.onDeclare) {
       footBtns.push(`<button class="btn house" id="spDeclareBtn">Dichiara al tavolo</button>`);
     }
+    const rangeMatch = String(sp.range || '').match(/(\d+(?:[.,]\d+)?)\s*metr/i);
+    const rangeMeters = rangeMatch ? parseFloat(rangeMatch[1].replace(',', '.')) : 0;
+    if (rangeMeters > 0 && window.FoundryBridge?.isConnected?.()) {
+      footBtns.push(`<button class="btn ghost" id="spRangeBtn">Gittata (${rangeMeters} m)</button>`);
+    }
     if (sp.damage && /\d+d\d+/i.test(sp.damage)) {
       const m = /\d+d\d+/i.exec(sp.damage);
       footBtns.push(`<button class="btn ghost" id="spRollDmg">${icoDice()} Tira ${esc(m[0])}</button>`);
@@ -226,6 +234,16 @@
         if (cb && opts.onCast) cb.onclick = () => { opts.onCast(); closeModal(); };
         const db = m.querySelector('#spDeclareBtn');
         if (db && opts.onDeclare) db.onclick = () => { opts.onDeclare(); closeModal(); };
+        const rg = m.querySelector('#spRangeBtn');
+        if (rg && rangeMeters > 0) {
+          rg.onclick = () => {
+            window.FoundryBridge?.sendRangePing?.({
+              name: sp.name,
+              meters: rangeMeters,
+              shape: /cono/i.test(sp.range || '') ? 'cone' : 'circle',
+            });
+          };
+        }
         const rb = m.querySelector('#spRollDmg');
         if (rb) rb.onclick = () => {
           const expr = /\d+d\d+/i.exec(sp.damage)[0];

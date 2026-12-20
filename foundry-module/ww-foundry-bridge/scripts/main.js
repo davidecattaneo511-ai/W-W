@@ -136,12 +136,19 @@ const state = {
   visible: true,
   eventSource: null,
   tokensSource: null,
+  rollsSource: null,
+  pingsSource: null,
   reconnectTimer: null,
   tokensReconnectTimer: null,
+  rollsReconnectTimer: null,
+  pingsReconnectTimer: null,
   initialLoaded: false,
   quickName: '',
   quickSchool: 'Charm',
   quickMode: 'auto',
+  fogActive: false,
+  customHandoutUrl: '',
+  customHandoutTitle: '',
   soundExistsCache: new Map(),
   // Smart Tokens anti-loop & debounce
   applyingRemote: new Set(),
@@ -324,8 +331,17 @@ function getPlayerIdForActor(actor) {
   return getPlayerIdForName(actor.name);
 }
 
-function findTokenForPlayer(pid) {
+function isSoulToken(tok) {
+  return !!tok?.document?.getFlag?.(MODULE_ID, 'isRobertSoul');
+}
+
+function findRobertSoulToken() {
   const tokens = canvas?.tokens?.placeables || [];
+  return tokens.find(t => isSoulToken(t)) || null;
+}
+
+function findTokenForPlayer(pid) {
+  const tokens = (canvas?.tokens?.placeables || []).filter(t => !isSoulToken(t));
   if (!tokens.length) return null;
   const byFlag = tokens.find(t => t.actor?.getFlag?.(MODULE_ID, 'playerId') === pid);
   if (byFlag) return byFlag;
@@ -575,36 +591,147 @@ async function setActorCondition(actor, condName, wantActive) {
 async function applyCesuraVisual(pid, active) {
   if (pid !== 'p2') return;
   const robert = PARTY_ROSTER.find(p => p.id === 'p2');
-  const targetImg = active ? robert?.ghostImg : robert?.img;
-  const tok = findTokenForPlayer('p2');
-  if (tok?.document && targetImg) {
+  const bodyTok = findTokenForPlayer('p2');
+  const existingSoul = findRobertSoulToken();
+
+  if (hasSequencer()) {
     try {
-      await tok.document.update({ 'texture.src': targetImg });
-    } catch (e) {
-      console.warn(`[${MODULE_ID}] Errore cambio ritratto Cesura:`, e);
-    }
+      await globalThis.Sequencer.EffectManager.endEffects({ name: 'ww_cesura_robert' });
+    } catch {}
   }
-  if (!hasSequencer()) return;
-  try {
-    await globalThis.Sequencer.EffectManager.endEffects({ name: 'ww_cesura_robert' });
-    if (active) {
-      const file = pickFirstValidFile(['jb2a.token_border.circle.spinning.blue.001', 'jb2a.markers.light.loop.blue']);
-      if (tok && file) {
+
+  if (active) {
+    // 1. Corpo fisico: resta sul posto, bloccato (immobile) e leggermente attenuato
+    if (bodyTok?.document) {
+      try {
+        await bodyTok.document.update({
+          locked: true,
+          alpha: 0.72,
+          'texture.src': robert?.img || bodyTok.document.texture?.src,
+        });
+      } catch (e) {
+        console.warn(`[${MODULE_ID}] Errore blocco corpo Cesura:`, e);
+      }
+    }
+
+    // 2. Effetto separazione sul corpo
+    if (hasSequencer() && bodyTok) {
+      const splitFile = pickFirstValidFile(['jb2a.misty_step.01.blue', 'jb2a.particles.outward.greenyellow.01']);
+      if (splitFile) {
         new globalThis.Sequence()
           .effect()
-          .file(file)
-          .attachTo(tok)
+          .file(splitFile)
+          .atLocation(bodyTok)
+          .scaleToObject(1.9)
+          .tint('#7dd3fc')
+          .origin(EFFECT_ORIGIN)
+          .play();
+      }
+    }
+
+    // 3. Crea il secondo token mobile "Anima di Robert" accanto al corpo (se non esiste già)
+    let soulTok = existingSoul;
+    if (!soulTok && bodyTok && canvas?.scene) {
+      try {
+        const grid = canvas.grid?.size || canvas.scene.grid?.size || 100;
+        const displayAlways = globalThis.CONST?.TOKEN_DISPLAY_MODES?.ALWAYS ?? 50;
+        const displayNone = globalThis.CONST?.TOKEN_DISPLAY_MODES?.NONE ?? 0;
+        const soulData = {
+          name: 'Anima di Robert',
+          actorId: bodyTok.actor?.id || null,
+          actorLink: false,
+          x: bodyTok.document.x + grid,
+          y: bodyTok.document.y,
+          elevation: bodyTok.document.elevation ?? 0,
+          width: bodyTok.document.width || 1,
+          height: bodyTok.document.height || 1,
+          disposition: 1,
+          displayName: displayAlways,
+          displayBars: displayNone,
+          locked: false,
+          alpha: 0.88,
+          sight: { enabled: true },
+          texture: { src: robert?.ghostImg || robert?.img },
+          flags: {
+            [MODULE_ID]: { isRobertSoul: true },
+          },
+        };
+        const created = await canvas.scene.createEmbeddedDocuments('Token', [soulData]);
+        soulTok = created?.[0]?.object || findRobertSoulToken();
+      } catch (e) {
+        console.warn(`[${MODULE_ID}] Errore creazione token Anima di Robert:`, e);
+      }
+    }
+
+    // 4. Aura spettrale persistente sul token dell'Anima
+    if (hasSequencer() && soulTok) {
+      const auraFile = pickFirstValidFile(['jb2a.token_border.circle.spinning.blue.001', 'jb2a.markers.light.loop.blue']);
+      if (auraFile) {
+        new globalThis.Sequence()
+          .effect()
+          .file(auraFile)
+          .attachTo(soulTok)
           .scaleToObject(1.55)
           .tint('#7dd3fc')
-          .opacity(0.8)
+          .opacity(0.85)
           .persist(true)
           .name('ww_cesura_robert')
           .origin(EFFECT_ORIGIN)
           .play();
       }
     }
-  } catch (e) {
-    console.warn(`[${MODULE_ID}] Errore FX Cesura:`, e);
+  } else {
+    // RICONGIUNGIMENTO: l'anima vola nella posizione del corpo con animazione e scompare
+    if (existingSoul && bodyTok) {
+      if (hasSequencer()) {
+        try {
+          const seq = new globalThis.Sequence();
+          const strandFile = pickFirstValidFile(['jb2a.energy_strands.range.standard.purple.01', 'jb2a.guiding_bolt.01.blueyellow']);
+          const inFile = pickFirstValidFile(['jb2a.particles.inward.greenyellow.01', 'jb2a.healing_generic.400px.yellow']);
+          const burstFile = pickFirstValidFile(['jb2a.healing_generic.400px.yellow', 'jb2a.cure_wounds.400px.blue']);
+          if (strandFile) {
+            seq.effect().file(strandFile).atLocation(existingSoul).stretchTo(bodyTok).tint('#7dd3fc').origin(EFFECT_ORIGIN);
+          }
+          if (inFile) {
+            seq.effect().file(inFile).atLocation(bodyTok).scaleToObject(1.8).tint('#7dd3fc').delay(150).origin(EFFECT_ORIGIN);
+          }
+          if (burstFile) {
+            seq.effect().file(burstFile).atLocation(bodyTok).scaleToObject(2.0).tint('#ffd97d').delay(320).origin(EFFECT_ORIGIN);
+          }
+          seq.play();
+        } catch (e) {
+          console.warn(`[${MODULE_ID}] Errore FX ricongiungimento Cesura:`, e);
+        }
+      }
+      // Scivola il token dell'anima nella posizione esatta del corpo e poi lo elimina
+      try {
+        await existingSoul.document.update({ x: bodyTok.document.x, y: bodyTok.document.y, alpha: 0.25 });
+      } catch {}
+      setTimeout(async () => {
+        try {
+          if (canvas?.scene?.tokens?.get(existingSoul.id)) {
+            await canvas.scene.deleteEmbeddedDocuments('Token', [existingSoul.id]);
+          }
+        } catch {}
+      }, 520);
+    } else if (existingSoul && canvas?.scene) {
+      try {
+        await canvas.scene.deleteEmbeddedDocuments('Token', [existingSoul.id]);
+      } catch {}
+    }
+
+    // Sblocca il corpo fisico e ripristina opacità e ritratto normale
+    if (bodyTok?.document) {
+      try {
+        await bodyTok.document.update({
+          locked: false,
+          alpha: 1,
+          'texture.src': robert?.img || bodyTok.document.texture?.src,
+        });
+      } catch (e) {
+        console.warn(`[${MODULE_ID}] Errore sblocco corpo Cesura:`, e);
+      }
+    }
   }
 }
 
@@ -819,11 +946,9 @@ async function gmTogglePartyCondition(pid, condName, wantActive) {
   await pushTokenStateToFirebase(pid, nextPayload, { force: true });
 }
 
-async function gmToggleCesura(pid) {
+async function gmSetCesura(pid, nextActive) {
   if (pid !== 'p2') return;
   const actor = findActorForPlayer(pid);
-  const current = state.tokens.get(pid) || buildTokenPayloadFromActor(pid, actor);
-  const nextActive = !current.cesuraActive;
   if (actor) {
     state.applyingRemote.add(pid);
     state.lastRemoteApplyAt.set(pid, Date.now());
@@ -838,6 +963,13 @@ async function gmToggleCesura(pid) {
   const nextPayload = buildTokenPayloadFromActor(pid, actor, { cesuraActive: nextActive });
   await pushTokenStateToFirebase(pid, nextPayload, { force: true });
   ui.notifications?.info(nextActive ? 'Cesura di Robert ATTIVATA (sincronizzata sul telefono).' : 'Cesura di Robert ricongiunta.');
+}
+
+async function gmToggleCesura(pid) {
+  if (pid !== 'p2') return;
+  const actor = findActorForPlayer(pid);
+  const current = state.tokens.get(pid) || buildTokenPayloadFromActor(pid, actor);
+  await gmSetCesura(pid, !current.cesuraActive);
 }
 
 async function syncAllFromFoundry() {
@@ -876,6 +1008,7 @@ async function rebuildPartyActorsAndTokens({ deleteOld = true, placeOnScene = tr
       if (canvas?.scene) {
         const oldTokIds = (canvas.scene.tokens || [])
           .filter(td => {
+            if (td.getFlag?.(MODULE_ID, 'isRobertSoul')) return true;
             const pid = td.actor?.getFlag?.(MODULE_ID, 'playerId') || getPlayerIdForName(td.name) || getPlayerIdForName(td.actor?.name);
             return !!pid;
           })
@@ -1043,10 +1176,489 @@ function openRebuildPartyDialog() {
 }
 
 // =========================================================
+// Feature 1: Lumos/Nox (Luce Dinamica) & Deluminatore
+// =========================================================
+function isTokenLumosOn(tok) {
+  if (!tok?.document) return false;
+  if (tok.document.getFlag?.(MODULE_ID, 'lumosOn')) return true;
+  return Number(tok.document.light?.bright) > 0;
+}
+
+async function toggleLumosOnToken(tok, forceState = null) {
+  if (!tok?.document) {
+    ui.notifications?.warn('Nessun token trovato sulla scena per Lumos/Nox.');
+    return false;
+  }
+  const currentlyOn = isTokenLumosOn(tok);
+  const turnOn = typeof forceState === 'boolean' ? forceState : !currentlyOn;
+  const units = String(canvas?.scene?.grid?.units || 'ft');
+  const isMeters = /\bm\b|metr/i.test(units);
+  const bright = isMeters ? 4.5 : 15;
+  const dim = isMeters ? 9 : 30;
+
+  try {
+    if (turnOn) {
+      await tok.document.update({
+        light: {
+          bright,
+          dim,
+          angle: 360,
+          color: '#eef6ff',
+          alpha: 0.35,
+          luminosity: 0.55,
+          animation: { type: 'pulse', speed: 3, intensity: 2 },
+        },
+      });
+      await tok.document.setFlag(MODULE_ID, 'lumosOn', true);
+      if (hasSequencer()) {
+        await globalThis.Sequencer.EffectManager.endEffects({ name: `ww_lumos_${tok.id}` });
+        const orbFile = pickFirstValidFile(['jb2a.markers.light_orb.loop.blue', 'jb2a.markers.light.loop.blue']);
+        if (orbFile) {
+          new globalThis.Sequence()
+            .effect()
+            .file(orbFile)
+            .attachTo(tok)
+            .scaleToObject(1.45)
+            .tint('#eef6ff')
+            .opacity(0.65)
+            .persist(true)
+            .fadeIn(250)
+            .fadeOut(350)
+            .name(`ww_lumos_${tok.id}`)
+            .origin(EFFECT_ORIGIN)
+            .play();
+        }
+      }
+      ui.notifications?.info(`Lumos acceso su ${tok.name} (4,5 m intensa / 9 m fioca).`);
+    } else {
+      await tok.document.update({
+        light: {
+          bright: 0,
+          dim: 0,
+          animation: { type: '', speed: 5, intensity: 5 },
+        },
+      });
+      await tok.document.setFlag(MODULE_ID, 'lumosOn', false);
+      if (hasSequencer()) {
+        await globalThis.Sequencer.EffectManager.endEffects({ name: `ww_lumos_${tok.id}` });
+        await globalThis.Sequencer.EffectManager.endEffects({ name: 'ww_lumos/nox' });
+      }
+      ui.notifications?.info(`Nox: luce spenta su ${tok.name}.`);
+    }
+    if (state.tab === 'party') renderConsoleBody();
+    return turnOn;
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore Lumos/Nox:`, e);
+    return false;
+  }
+}
+
+async function extinguishAllLumos() {
+  const tokens = canvas?.tokens?.placeables || [];
+  let count = 0;
+  for (const t of tokens) {
+    if (isTokenLumosOn(t)) {
+      await toggleLumosOnToken(t, false);
+      count++;
+    }
+  }
+  ui.notifications?.info(count ? `Nox: spente ${count} bacchette luminose.` : 'Nessuna luce Lumos attiva sulla scena.');
+}
+
+async function runDeluminatorAction(action) {
+  const caster = getCasterToken(action.character);
+  const isRelease = /rilasc/i.test(`${action.name} ${action.sub || ''} ${action.note || ''}`);
+
+  // Trova la luce ambientale più vicina al token (o usa un punto vicino / oscurità della scena)
+  const lights = canvas?.lighting?.placeables || [];
+  let targetLight = null;
+  if (lights.length) {
+    if (caster) {
+      const sorted = [...lights].sort((a, b) => {
+        const da = Math.hypot(a.x - caster.center.x, a.y - caster.center.y);
+        const db = Math.hypot(b.x - caster.center.x, b.y - caster.center.y);
+        return da - db;
+      });
+      targetLight = sorted.find(l => (isRelease ? l.document.hidden : !l.document.hidden)) || sorted[0];
+    } else {
+      targetLight = lights.find(l => (isRelease ? l.document.hidden : !l.document.hidden)) || lights[0];
+    }
+  }
+
+  const lightPos = targetLight
+    ? { x: targetLight.x, y: targetLight.y }
+    : (caster ? { x: caster.center.x, y: caster.center.y - (canvas.grid?.size || 100) * 1.5 } : null);
+
+  // Animazione cinematica della luce che vola tra lampada e Deluminatore
+  if (hasSequencer() && caster) {
+    const seq = new globalThis.Sequence();
+    const streamFile = pickFirstValidFile(['jb2a.energy_strands.range.standard.purple.01', 'jb2a.guiding_bolt.01.blueyellow']);
+    const orbFile = pickFirstValidFile(['jb2a.markers.light_orb.complete.blue', 'jb2a.glint.yellow.many']);
+    const inFile = pickFirstValidFile(['jb2a.particles.inward.greenyellow.01', 'jb2a.glint.yellow.many']);
+    const outFile = pickFirstValidFile(['jb2a.particles.outward.greenyellow.01', 'jb2a.glint.yellow.many']);
+
+    if (!isRelease) {
+      // ASSORBI: la luce parte dalla lampada e viene risucchiata nel Deluminatore di Robert
+      if (lightPos && inFile) {
+        seq.effect().file(inFile).atLocation(lightPos).scale(0.85).tint('#ffd97d').origin(EFFECT_ORIGIN);
+      }
+      if (lightPos && streamFile) {
+        seq.effect().file(streamFile).atLocation(lightPos).stretchTo(caster).tint('#ffd97d').delay(120).origin(EFFECT_ORIGIN);
+      }
+      if (orbFile) {
+        seq.effect().file(orbFile).atLocation(caster).scaleToObject(1.45).tint('#ffd97d').delay(360).origin(EFFECT_ORIGIN);
+      }
+    } else {
+      // RILASCIA: la sfera dorata parte dal Deluminatore e vola verso la lampada riaccendendola
+      if (orbFile) {
+        seq.effect().file(orbFile).atLocation(caster).scaleToObject(1.35).tint('#ffd97d').origin(EFFECT_ORIGIN);
+      }
+      if (lightPos && streamFile) {
+        seq.effect().file(streamFile).atLocation(caster).stretchTo(lightPos).tint('#ffd97d').delay(120).origin(EFFECT_ORIGIN);
+      }
+      if (lightPos && outFile) {
+        seq.effect().file(outFile).atLocation(lightPos).scale(1.0).tint('#ffd97d').delay(360).origin(EFFECT_ORIGIN);
+      }
+    }
+    seq.play();
+  }
+
+  // Applica il cambio luce sincronizzato con l'arrivo dell'animazione (~420ms)
+  await new Promise(r => setTimeout(r, 420));
+
+  if (targetLight?.document) {
+    const nextHidden = isRelease ? false : true;
+    await targetLight.document.update({ hidden: nextHidden });
+    ui.notifications?.info(nextHidden ? 'Deluminatore: luce ambientale assorbita.' : 'Deluminatore: luce ambientale rilasciata.');
+    return true;
+  }
+
+  if (canvas?.scene) {
+    const nextDark = isRelease ? 0.0 : 0.85;
+    await canvas.scene.update({ darkness: nextDark }, { animateDarkness: 900 });
+    ui.notifications?.info(isRelease ? 'Deluminatore: luce rilasciata nella stanza.' : 'Deluminatore: la stanza piomba nel buio.');
+  }
+  return true;
+}
+
+// =========================================================
+// Feature 6: Liuto di Beda il Bardo & Riposo Lungo Party
+// =========================================================
+async function runLuteAction(action) {
+  const caster = getCasterToken(action.character);
+  const bodyTok = findTokenForPlayer('p2');
+  const soulTok = findRobertSoulToken();
+  if (hasSequencer()) {
+    const seq = new globalThis.Sequence();
+    const musicFile = pickFirstValidFile(['jb2a.markers.music.greenorange', 'jb2a.bardic_inspiration.greenorange']);
+    const beamFile = pickFirstValidFile(['jb2a.energy_beam.normal.blue.01', 'jb2a.guiding_bolt.01.blueyellow']);
+    const healFile = pickFirstValidFile(['jb2a.healing_generic.400px.yellow', 'jb2a.cure_wounds.400px.blue']);
+    if (caster && musicFile) {
+      seq.effect().file(musicFile).atLocation(caster).scaleToObject(1.7).tint('#ffd97d').origin(EFFECT_ORIGIN);
+    }
+    if (caster && soulTok && beamFile) {
+      seq.effect().file(beamFile).atLocation(caster).stretchTo(soulTok).tint('#ffd97d').delay(120).origin(EFFECT_ORIGIN);
+    } else if (caster && bodyTok && beamFile) {
+      seq.effect().file(beamFile).atLocation(caster).stretchTo(bodyTok).tint('#ffd97d').delay(120).origin(EFFECT_ORIGIN);
+    }
+    if (bodyTok && !soulTok && healFile) {
+      seq.effect().file(healFile).atLocation(bodyTok).scaleToObject(2.0).tint('#ffd97d').delay(250).origin(EFFECT_ORIGIN);
+    }
+    await seq.play();
+  }
+  const robertActor = findActorForPlayer('p2');
+  const isCesura = !!(robertActor?.getFlag?.(MODULE_ID, 'cesuraActive') ?? state.tokens.get('p2')?.cesuraActive);
+  if (isCesura || soulTok) {
+    await gmSetCesura('p2', false);
+  } else {
+    ui.notifications?.info('Melodia del Liuto di Beda il Bardo eseguita.');
+  }
+  return true;
+}
+
+async function partyLongRest() {
+  const now = Date.now();
+  for (const p of PARTY_ROSTER) {
+    const actor = findActorForPlayer(p.id);
+    const curHp = (actor && readActorHp(actor)) || state.tokens.get(p.id)?.hp || { cur: p.hpMax, max: p.hpMax, temp: 0 };
+    const maxHp = Math.max(1, Number(curHp.max) || p.hpMax);
+
+    if (actor) {
+      state.applyingRemote.add(p.id);
+      state.lastRemoteApplyAt.set(p.id, now);
+      try {
+        await actor.update({
+          'system.attributes.hp.value': maxHp,
+          'system.attributes.hp.temp': 0,
+        });
+        state.actorPrevHp.set(actor.id, maxHp);
+        const existingConds = readActorConditions(actor);
+        for (const c of existingConds) {
+          await setActorCondition(actor, c, false);
+        }
+        if (p.id === 'p2') {
+          await actor.setFlag(MODULE_ID, 'cesuraActive', false);
+          await applyCesuraVisual('p2', false);
+        }
+      } finally {
+        state.lastRemoteApplyAt.set(p.id, Date.now());
+        setTimeout(() => state.applyingRemote.delete(p.id), 600);
+      }
+    }
+
+    const payload = {
+      playerId: p.id,
+      name: p.name,
+      hp: { cur: maxHp, max: maxHp, temp: 0 },
+      conditions: [],
+      inspiration: !!(actor?.system?.attributes?.inspiration ?? state.tokens.get(p.id)?.inspiration),
+      cesuraActive: false,
+      longRestAt: now,
+      updatedAt: now,
+      source: 'foundry',
+    };
+    await pushTokenStateToFirebase(p.id, payload, { force: true });
+  }
+  ui.notifications?.info('Riposo Lungo completato per tutto il Party (PF, condizioni, slot e Cesura ripristinati!).');
+  renderConsoleBody();
+}
+
+function openPartyLongRestDialog() {
+  if (typeof globalThis.Dialog !== 'function') {
+    partyLongRest();
+    return;
+  }
+  new globalThis.Dialog({
+    title: 'Riposo Lungo · Tutto il Party',
+    content: '<p style="font-size:12px">Ripristinare <b>PF al massimo</b>, azzerare <b>PF temp</b>, rimuovere tutte le <b>condizioni</b>, ricongiungere eventuale <b>Cesura</b> e ricaricare <b>slot incantesimo / Punti Stregoneria / metà Dadi Vita</b> su tutti i 6 telefoni?</p>',
+    buttons: {
+      yes: {
+        icon: '<i class="fas fa-moon"></i>',
+        label: 'Esegui Riposo Lungo',
+        callback: () => partyLongRest(),
+      },
+      no: {
+        icon: '<i class="fas fa-times"></i>',
+        label: 'Annulla',
+      },
+    },
+    default: 'yes',
+  }).render(true);
+}
+
+// =========================================================
+// Feature 2: Combat / Turn Tracker Sync + Anello di Turno TV
+// =========================================================
+async function updateTurnRing(combat) {
+  if (!hasSequencer()) return;
+  try {
+    await globalThis.Sequencer.EffectManager.endEffects({ name: 'ww_turn_ring' });
+    if (!combat?.started) return;
+    const tok = combat.combatant?.token?.object || (combat.combatant?.actor && findTokenByCharacter(combat.combatant.name));
+    const file = pickFirstValidFile(['jb2a.token_border.circle.spinning.blue.001']);
+    if (tok && file) {
+      new globalThis.Sequence()
+        .effect()
+        .file(file)
+        .attachTo(tok)
+        .scaleToObject(1.45)
+        .tint('#ffd97d')
+        .opacity(0.75)
+        .persist(true)
+        .fadeIn(200)
+        .fadeOut(250)
+        .name('ww_turn_ring')
+        .origin(EFFECT_ORIGIN)
+        .play();
+    }
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore anello turno:`, e);
+  }
+}
+
+async function pushCombatState(combat = game.combat) {
+  if (!game.user?.isGM || getSetting('syncCombat') === false) return;
+  const { dbUrl, room } = getDbConfig();
+  if (!dbUrl || !room) return;
+
+  await updateTurnRing(combat);
+
+  const active = !!(combat && combat.started);
+  const currentComb = active ? combat.combatant : null;
+  const currentPid = currentComb ? (getPlayerIdForActor(currentComb.actor) || getPlayerIdForName(currentComb.name)) : null;
+
+  const order = active
+    ? Array.from(combat.turns || []).map(c => ({
+        name: c.name || c.actor?.name || 'Combattente',
+        playerId: getPlayerIdForActor(c.actor) || getPlayerIdForName(c.name) || '',
+        init: typeof c.initiative === 'number' ? c.initiative : null,
+        active: c.id === currentComb?.id,
+        defeated: !!c.isDefeated,
+      }))
+    : [];
+
+  const payload = {
+    active,
+    round: active ? (combat.round || 1) : 0,
+    turn: active ? (combat.turn ?? 0) : 0,
+    current: currentComb ? {
+      name: currentComb.name || currentComb.actor?.name || '',
+      playerId: currentPid || '',
+      isNpc: !currentPid,
+    } : null,
+    order,
+    updatedAt: Date.now(),
+  };
+
+  try {
+    await fetch(`${dbUrl}/ww_table/${encodeURIComponent(room)}/combat.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore sync combat:`, e);
+  }
+}
+
+// =========================================================
+// Feature 4: Cerchio / Cono di Gittata Istantaneo sulla TV
+// =========================================================
+async function showRangePreview(ping) {
+  if (!ping || !canvas?.ready) return;
+  const tok = findTokenByCharacter(ping.character) || (ping.playerId && findTokenForPlayer(ping.playerId));
+  if (!tok) {
+    ui.notifications?.info(`Gittata ${ping.name}: ${ping.meters} m (token di ${ping.character} non in scena).`);
+    return;
+  }
+  const meters = Math.max(1.5, Math.min(60, Number(ping.meters) || 9));
+  const radiusSquares = meters / 1.5;
+  const diameterSquares = radiusSquares * 2;
+  const isCone = ping.shape === 'cone';
+
+  pingToken(tok);
+
+  if (hasSequencer()) {
+    const seq = new globalThis.Sequence();
+    if (isCone) {
+      const coneFile = pickFirstValidFile(['jb2a.detect_magic.cone.blue.30ft', 'jb2a.template_cone_5e.001.001.purplered']);
+      if (coneFile) {
+        seq.effect()
+          .file(coneFile)
+          .atLocation(tok)
+          .size(radiusSquares, { gridUnits: true })
+          .tint('#ffd97d')
+          .opacity(0.48)
+          .duration(4000)
+          .fadeIn(200)
+          .fadeOut(600)
+          .origin(EFFECT_ORIGIN);
+      }
+    } else {
+      const ringFile = pickFirstValidFile(['jb2a.token_border.circle.static.blue.001', 'jb2a.magic_signs.circle.02.divination.complete.blue']);
+      if (ringFile) {
+        seq.effect()
+          .file(ringFile)
+          .atLocation(tok)
+          .size(diameterSquares, { gridUnits: true })
+          .tint('#ffd97d')
+          .opacity(0.55)
+          .duration(4000)
+          .fadeIn(200)
+          .fadeOut(600)
+          .origin(EFFECT_ORIGIN);
+      }
+    }
+    await seq.play();
+  }
+  ui.notifications?.info(`Gittata ${ping.name} (${ping.character}): ${meters} m (${Math.round(radiusSquares)} quadretti).`);
+}
+
+// =========================================================
+// Feature 5: Regia Finale (Luci Scena, Handout TV, Atmosfera)
+// =========================================================
+async function setSceneDarkness(level) {
+  if (!canvas?.scene) {
+    ui.notifications?.warn('Nessuna scena attiva.');
+    return;
+  }
+  await canvas.scene.update({ darkness: Math.max(0, Math.min(1, Number(level))) }, { animateDarkness: 1200 });
+}
+
+function showHandoutOnTV(imgPath, title = 'Handout') {
+  if (!imgPath) {
+    ui.notifications?.warn('Inserisci un percorso immagine valido.');
+    return;
+  }
+  try {
+    const pop = new ImagePopout(imgPath, { title, shareable: true });
+    pop.render(true);
+    setTimeout(() => {
+      try { pop.shareImage(); } catch (e) { console.warn(e); }
+    }, 150);
+    ui.notifications?.info(`Handout proiettato sulla TV: ${title}`);
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore ImagePopout:`, e);
+  }
+}
+
+async function triggerSceneFx(kind) {
+  if (!hasSequencer() || !canvas?.ready) {
+    ui.notifications?.warn('Sequencer o scena non disponibili.');
+    return;
+  }
+  const rect = canvas.dimensions?.sceneRect;
+  const pivot = canvas.stage?.pivot;
+  const center = (pivot && Number.isFinite(pivot.x))
+    ? { x: pivot.x, y: pivot.y }
+    : (rect ? { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 } : { x: 1000, y: 1000 });
+
+  if (kind === 'quake') {
+    await new globalThis.Sequence()
+      .canvasPan()
+      .shake({ duration: 900, strength: 22, frequency: 24, fadeOutDuration: 350 })
+      .play();
+  } else if (kind === 'lightning') {
+    const file = pickFirstValidFile(['jb2a.lightning_strike.blue', 'jb2a.call_lightning.high_res.blue']);
+    const seq = new globalThis.Sequence();
+    if (file) {
+      seq.effect().file(file).atLocation(center).scale(1.6).origin(EFFECT_ORIGIN);
+    }
+    seq.canvasPan().shake({ duration: 450, strength: 16, frequency: 22 });
+    await seq.play();
+  } else if (kind === 'fog') {
+    if (state.fogActive) {
+      await globalThis.Sequencer.EffectManager.endEffects({ name: 'ww_scene_fog' });
+      state.fogActive = false;
+      ui.notifications?.info('Nebbia scenica rimossa.');
+    } else {
+      const file = pickFirstValidFile(['jb2a.ambient_fog.001.loop.large.white', 'jb2a.fog_cloud.01.white']);
+      if (file) {
+        new globalThis.Sequence()
+          .effect()
+          .file(file)
+          .atLocation(center)
+          .scale(3.0)
+          .opacity(0.55)
+          .persist(true)
+          .fadeIn(800)
+          .fadeOut(800)
+          .name('ww_scene_fog')
+          .origin(EFFECT_ORIGIN)
+          .play();
+        state.fogActive = true;
+        ui.notifications?.info('Nebbia fitta attivata sulla TV.');
+      }
+    }
+    if (state.tab === 'regia') renderConsoleBody();
+  }
+}
+
+// =========================================================
 // Token helpers & Mirino sulla mappa
 // =========================================================
 function findTokenByCharacter(characterName) {
-  const tokens = canvas?.tokens?.placeables || [];
+  const tokens = (canvas?.tokens?.placeables || []).filter(t => !isSoulToken(t));
   if (!characterName || !tokens.length) return null;
   const q = norm(characterName);
   const first = q.split(/\s+/)[0];
@@ -1147,6 +1759,22 @@ function pickCanvasPoint(label = 'Clicca sulla mappa per scegliere il bersaglio 
 // =========================================================
 async function playActionFX(action, { missed = false, forceMode = 'auto' } = {}) {
   await loadFxMap();
+
+  // Azioni speciali integrate: Deluminatore, Liuto di Beda, Lumos/Nox dinamico
+  if (action.type === 'deluminator') {
+    return runDeluminatorAction(action);
+  }
+  if (action.type === 'lute') {
+    return runLuteAction(action);
+  }
+  if (action.type === 'spell' && norm(action.name) === 'lumos/nox') {
+    const casterTok = getCasterToken(action.character);
+    if (casterTok) {
+      await toggleLumosOnToken(casterTok);
+      return true;
+    }
+  }
+
   const fx = resolveFxEntry(action.name, action.school, action.type);
   const mode = forceMode !== 'auto' ? forceMode : (fx.type || 'projectile');
   const volume = Number(getSetting('soundVolume') ?? 0.8);
@@ -1337,6 +1965,18 @@ function disconnectBridge() {
   if (state.tokensSource) {
     try { state.tokensSource.close(); } catch {}
     state.tokensSource = null;
+  }
+  clearTimeout(state.rollsReconnectTimer);
+  state.rollsReconnectTimer = null;
+  if (state.rollsSource) {
+    try { state.rollsSource.close(); } catch {}
+    state.rollsSource = null;
+  }
+  clearTimeout(state.pingsReconnectTimer);
+  state.pingsReconnectTimer = null;
+  if (state.pingsSource) {
+    try { state.pingsSource.close(); } catch {}
+    state.pingsSource = null;
   }
 }
 
@@ -1543,10 +2183,118 @@ function connectBridge() {
     });
 
     connectTokensBridge(dbUrl, room);
+    connectRollsBridge(dbUrl, room);
+    connectPingsBridge(dbUrl, room);
+    pushCombatState(game.combat);
   } catch (e) {
     console.error(`[${MODULE_ID}] Errore EventSource:`, e);
     setStatus('err', 'Errore connessione');
   }
+}
+
+async function postPhoneRollToChat(id, roll) {
+  if (!roll || typeof roll !== 'object') return;
+  if (getSetting('syncPhoneRolls') !== false) {
+    const alias = roll.character || roll.who || 'Giocatore';
+    const badge = roll.crit
+      ? ' <span style="color:#15803d;font-weight:700">· CRITICO!</span>'
+      : roll.fail
+        ? ' <span style="color:#b91c1c;font-weight:700">· FALLIMENTO!</span>'
+        : '';
+    const content = `
+      <div class="ww-chat-card">
+        <div class="ww-cc-title">${esc(roll.label || 'Tiro')}${badge}</div>
+        <div class="ww-cc-meta" style="font-size:16px;font-weight:700;color:#5c3d0e;margin:2px 0">${esc(roll.total)}</div>
+        <div class="ww-cc-meta">${esc(roll.detail || '')} <i>(dal Grimorio)</i></div>
+      </div>
+    `;
+    try {
+      await ChatMessage.create({ speaker: { alias }, content });
+    } catch (e) {
+      console.warn(`[${MODULE_ID}] Errore chat tiro telefono:`, e);
+    }
+  }
+  const { dbUrl, room } = getDbConfig();
+  if (dbUrl && room && id) {
+    fetch(`${dbUrl}/ww_table/${encodeURIComponent(room)}/rolls/${encodeURIComponent(id)}.json`, { method: 'DELETE' }).catch(() => {});
+  }
+}
+
+function connectRollsBridge(dbUrl, room) {
+  clearTimeout(state.rollsReconnectTimer);
+  state.rollsReconnectTimer = null;
+  if (state.rollsSource) {
+    try { state.rollsSource.close(); } catch {}
+    state.rollsSource = null;
+  }
+  const url = `${dbUrl}/ww_table/${encodeURIComponent(room)}/rolls.json`;
+  let loaded = false;
+  try {
+    const es = new EventSource(url);
+    state.rollsSource = es;
+    es.addEventListener('put', async (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        const path = msg.path || '/';
+        const data = msg.data;
+        if (path === '/') {
+          loaded = true;
+          return;
+        }
+        if (loaded && data && typeof data === 'object') {
+          const id = path.replace(/^\/+/, '').split('/')[0];
+          await postPhoneRollToChat(id, data);
+        }
+      } catch {}
+    });
+    es.addEventListener('error', () => {
+      try { es.close(); } catch {}
+      state.rollsSource = null;
+      state.rollsReconnectTimer = setTimeout(() => {
+        const cfg = getDbConfig();
+        if (cfg.dbUrl && cfg.room) connectRollsBridge(cfg.dbUrl, cfg.room);
+      }, 6000);
+    });
+  } catch {}
+}
+
+function connectPingsBridge(dbUrl, room) {
+  clearTimeout(state.pingsReconnectTimer);
+  state.pingsReconnectTimer = null;
+  if (state.pingsSource) {
+    try { state.pingsSource.close(); } catch {}
+    state.pingsSource = null;
+  }
+  const url = `${dbUrl}/ww_table/${encodeURIComponent(room)}/pings.json`;
+  let loaded = false;
+  try {
+    const es = new EventSource(url);
+    state.pingsSource = es;
+    es.addEventListener('put', async (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        const path = msg.path || '/';
+        const data = msg.data;
+        if (path === '/') {
+          loaded = true;
+          return;
+        }
+        if (loaded && data && typeof data === 'object') {
+          const id = path.replace(/^\/+/, '').split('/')[0];
+          if (data.type === 'range') await showRangePreview(data);
+          fetch(`${dbUrl}/ww_table/${encodeURIComponent(room)}/pings/${encodeURIComponent(id)}.json`, { method: 'DELETE' }).catch(() => {});
+        }
+      } catch {}
+    });
+    es.addEventListener('error', () => {
+      try { es.close(); } catch {}
+      state.pingsSource = null;
+      state.pingsReconnectTimer = setTimeout(() => {
+        const cfg = getDbConfig();
+        if (cfg.dbUrl && cfg.room) connectPingsBridge(cfg.dbUrl, cfg.room);
+      }, 6000);
+    });
+  } catch {}
 }
 
 async function deleteQueueItem(id) {
@@ -1626,7 +2374,10 @@ function renderPartyTab(body) {
       <button class="ww-btn primary" style="flex:1" id="ww-p-push-all" title="Invia PF e stati di tutti i token Foundry ai telefoni">Invia da Foundry</button>
       <button class="ww-btn" style="flex:1" id="ww-p-pull-all" title="Applica PF e stati dai telefoni ai token Foundry">Applica da Schede</button>
     </div>
-    <button class="ww-btn block" id="ww-p-rebuild" title="Elimina i vecchi attori/token del party e crea i 6 nuovi Token Smart puliti con ritratti e PF corretti">Rigenera Token Party (Pulizia + Crea 6 PG)</button>
+    <div class="ww-btn-row" style="margin-top:0">
+      <button class="ww-btn" style="flex:1" id="ww-p-longrest" title="Ripristina PF, condizioni e slot su tutto il party">Riposo Lungo Party</button>
+      <button class="ww-btn" style="flex:1" id="ww-p-rebuild" title="Elimina i vecchi attori/token del party e crea i 6 nuovi Token Smart puliti">Rigenera 6 PG</button>
+    </div>
     ${PARTY_ROSTER.map(p => {
       const actor = findActorForPlayer(p.id);
       const tok = findTokenForPlayer(p.id);
@@ -1663,7 +2414,8 @@ function renderPartyTab(body) {
           </div>
           <div class="ww-btn-row">
             ${tok ? `<button class="ww-btn" data-p-act="ping">Ping</button>` : ''}
-            <button class="ww-btn" data-p-act="link" title="Collega il token attualmente selezionato sulla mappa a ${esc(p.short)}">Collega Token</button>
+            ${tok ? `<button class="ww-btn ${isTokenLumosOn(tok) ? 'primary' : ''}" data-p-act="lumos" title="Accendi/Spegni luce dinamica Lumos (4,5m / 9m)">${isTokenLumosOn(tok) ? 'Nox' : 'Lumos'}</button>` : ''}
+            <button class="ww-btn" data-p-act="link" title="Collega il token attualmente selezionato sulla mappa a ${esc(p.short)}">Collega</button>
             ${p.hasCesura ? `<button class="ww-btn ${cesuraOn ? 'cesura-active' : ''}" data-p-act="cesura">Cesura: ${cesuraOn ? 'ATTIVA' : 'Off'}</button>` : ''}
           </div>
         </div>`;
@@ -1675,6 +2427,7 @@ function renderPartyTab(body) {
 
   body.querySelector('#ww-p-push-all').onclick = () => syncAllFromFoundry();
   body.querySelector('#ww-p-pull-all').onclick = () => applyAllFromFirebase();
+  body.querySelector('#ww-p-longrest').onclick = () => openPartyLongRestDialog();
   body.querySelector('#ww-p-rebuild').onclick = () => openRebuildPartyDialog();
 
   body.querySelectorAll('.ww-token-card').forEach(card => {
@@ -1704,6 +2457,9 @@ function renderPartyTab(body) {
         if (act === 'ping') {
           const tok = findTokenForPlayer(pid);
           if (tok) pingToken(tok, { select: true });
+        } else if (act === 'lumos') {
+          const tok = findTokenForPlayer(pid);
+          if (tok) toggleLumosOnToken(tok);
         } else if (act === 'link') {
           linkSelectedTokenToPlayer(pid);
         } else if (act === 'cesura') {
@@ -1712,6 +2468,73 @@ function renderPartyTab(body) {
       };
     });
   });
+}
+
+function renderRegiaTab(body) {
+  const darkPct = Math.round(((canvas?.scene?.darkness ?? 0) * 100));
+  body.innerHTML = `
+    <div class="ww-regia-sec">
+      <div class="ww-regia-lbl">Illuminazione Scena (attuale: ${darkPct}% buio)</div>
+      <div class="ww-btn-row">
+        <button class="ww-btn" style="flex:1" data-dark="0">Giorno</button>
+        <button class="ww-btn" style="flex:1" data-dark="0.5">Crepuscolo</button>
+        <button class="ww-btn" style="flex:1" data-dark="0.85">Notte</button>
+        <button class="ww-btn danger" style="flex:1" data-dark="1">Buio 100%</button>
+      </div>
+      <button class="ww-btn block" id="ww-r-nox-all" style="margin-top:5px">Spegni tutti i Lumos (Nox globale)</button>
+    </div>
+
+    <div class="ww-regia-sec">
+      <div class="ww-regia-lbl">Handout a Schermo Intero sulla TV</div>
+      <button class="ww-btn primary block" id="ww-r-profezia">Mostra Profezia di Fortloch su TV</button>
+      <div class="ww-grid2" style="margin-top:6px">
+        <label class="ww-field">Titolo Handout
+          <input id="ww-r-htitle" value="${esc(state.customHandoutTitle)}" placeholder="es. Lettera / Boss">
+        </label>
+        <label class="ww-field">Percorso immagine
+          <input id="ww-r-hurl" value="${esc(state.customHandoutUrl)}" placeholder="modules/... o https://...">
+        </label>
+      </div>
+      <button class="ww-btn block" id="ww-r-hshow" style="margin-top:5px">Proietta Immagine su TV</button>
+    </div>
+
+    <div class="ww-regia-sec">
+      <div class="ww-regia-lbl">Atmosfera &amp; Effetti Scenici</div>
+      <div class="ww-btn-row">
+        <button class="ww-btn" style="flex:1" id="ww-r-quake">Terremoto</button>
+        <button class="ww-btn" style="flex:1" id="ww-r-bolt">Lampo</button>
+        <button class="ww-btn ${state.fogActive ? 'primary' : ''}" style="flex:1" id="ww-r-fog">Nebbia: ${state.fogActive ? 'ON' : 'Off'}</button>
+      </div>
+      <button class="ww-btn danger block" id="ww-r-stopfx" style="margin-top:5px">Ferma Tutti gli FX Persistenti</button>
+    </div>
+  `;
+
+  body.querySelectorAll('[data-dark]').forEach(b => {
+    b.onclick = async () => {
+      await setSceneDarkness(Number(b.dataset.dark));
+      renderConsoleBody();
+    };
+  });
+  body.querySelector('#ww-r-nox-all').onclick = () => extinguishAllLumos();
+  body.querySelector('#ww-r-profezia').onclick = () => showHandoutOnTV(`modules/${MODULE_ID}/assets/handouts/profezia_fortloch.webp`, 'Profezia di Fortloch');
+
+  const hTitle = body.querySelector('#ww-r-htitle');
+  const hUrl = body.querySelector('#ww-r-hurl');
+  hTitle.oninput = () => { state.customHandoutTitle = hTitle.value; };
+  hUrl.oninput = () => { state.customHandoutUrl = hUrl.value; };
+  body.querySelector('#ww-r-hshow').onclick = () => showHandoutOnTV(hUrl.value.trim(), hTitle.value.trim() || 'Handout');
+
+  body.querySelector('#ww-r-quake').onclick = () => triggerSceneFx('quake');
+  body.querySelector('#ww-r-bolt').onclick = () => triggerSceneFx('lightning');
+  body.querySelector('#ww-r-fog').onclick = () => triggerSceneFx('fog');
+  body.querySelector('#ww-r-stopfx').onclick = async () => {
+    if (hasSequencer()) {
+      await globalThis.Sequencer.EffectManager.endEffects({ origin: EFFECT_ORIGIN });
+      state.fogActive = false;
+      ui.notifications?.info('Tutti gli effetti persistenti W&W rimossi.');
+      renderConsoleBody();
+    }
+  };
 }
 
 function renderConsoleBody() {
@@ -1727,6 +2550,11 @@ function renderConsoleBody() {
 
   if (state.tab === 'party') {
     renderPartyTab(body);
+    return;
+  }
+
+  if (state.tab === 'regia') {
+    renderRegiaTab(body);
     return;
   }
 
@@ -2022,6 +2850,7 @@ function mountConsole() {
       <button class="ww-tab active" data-tab="queue">Coda <span class="ww-badge" id="ww-q-badge" style="display:none">0</span></button>
       <button class="ww-tab" data-tab="party">Party</button>
       <button class="ww-tab" data-tab="quick">Rapido</button>
+      <button class="ww-tab" data-tab="regia">Regia</button>
       <button class="ww-tab" data-tab="diag">Stato</button>
     </nav>
     <div class="ww-body"></div>
@@ -2085,6 +2914,24 @@ Hooks.once('init', () => {
     type: Boolean,
     default: true,
     onChange: () => { if (game.user?.isGM) renderConsoleBody(); },
+  });
+
+  game.settings.register(MODULE_ID, 'syncCombat', {
+    name: 'Sincronizza Turno & Iniziativa sui telefoni',
+    hint: 'Mostra il banner del turno sui telefoni dei giocatori e l\'anello dorato sul token attivo sulla TV.',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
+
+  game.settings.register(MODULE_ID, 'syncPhoneRolls', {
+    name: 'Invia tiri di dado dal telefono alla Chat Foundry',
+    hint: 'Pubblica automaticamente in chat i tiri fatti sul Grimorio mobile (opzionale se usi dadi fisici).',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
   });
 
   game.settings.register(MODULE_ID, 'autoOpen', {
@@ -2199,6 +3046,18 @@ const onEffectMutated = (effect) => {
 Hooks.on('createActiveEffect', onEffectMutated);
 Hooks.on('deleteActiveEffect', onEffectMutated);
 Hooks.on('updateActiveEffect', onEffectMutated);
+
+// Hooks Combattimento / Iniziativa -> Banner sui telefoni + Anello TV
+const onCombatChanged = (combat) => {
+  if (!game.user?.isGM) return;
+  pushCombatState(combat || game.combat);
+};
+Hooks.on('createCombat', onCombatChanged);
+Hooks.on('updateCombat', onCombatChanged);
+Hooks.on('deleteCombat', () => { if (game.user?.isGM) pushCombatState(null); });
+Hooks.on('createCombatant', (c) => onCombatChanged(c?.combat));
+Hooks.on('updateCombatant', (c) => onCombatChanged(c?.combat));
+Hooks.on('deleteCombatant', (c) => onCombatChanged(c?.combat));
 
 // Rinfresca stato collegamento token quando si cambia scena
 Hooks.on('canvasReady', () => {

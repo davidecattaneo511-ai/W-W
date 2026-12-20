@@ -12,6 +12,10 @@
   let tokensSource = null;
   let tokensReconnectTimer = null;
   let tokensInitialLoaded = false;
+  let combatSource = null;
+  let combatReconnectTimer = null;
+  let combatState = null;
+  let lastTurnKey = '';
   const knownRemoteTokens = new Map();
   const lastAppliedTs = new Map();
   const lastPushedHash = new Map();
@@ -307,6 +311,17 @@
       changed = true;
     }
 
+    if (data.longRestAt && Number(data.longRestAt) > (c._lastLongRestAt || 0)) {
+      c._lastLongRestAt = Number(data.longRestAt);
+      c.slotsUsed = {};
+      c.spUsed = 0;
+      c.sigUsed = {};
+      c.death = { s: 0, f: 0 };
+      c.hdUsed = Math.max(0, (c.hdUsed || 0) - Math.max(1, Math.floor((c.level || 1) / 2)));
+      notes.push('Riposo Lungo (slot ricaricati)');
+      changed = true;
+    }
+
     if (ts) lastAppliedTs.set(pid, ts);
     const syncedPayload = buildPayloadFromPlayer(pl);
     if (syncedPayload) lastPushedHash.set(pid, tokenFingerprint(syncedPayload));
@@ -342,6 +357,141 @@
     }
   }
 
+  function refreshTurnBanner() {
+    let banner = document.getElementById('turnBanner');
+    if (!banner) {
+      const top = document.getElementById('topbar');
+      if (!top) return;
+      banner = document.createElement('div');
+      banner.id = 'turnBanner';
+      banner.className = 'turn-banner hidden';
+      top.insertAdjacentElement('afterend', banner);
+    }
+    if (!combatState || !combatState.active || !combatState.current) {
+      banner.classList.add('hidden');
+      banner.classList.remove('my-turn');
+      return;
+    }
+    const curId = window.App?.state?.current || '';
+    const isMine = !!(curId && curId !== 'gm' && combatState.current.playerId === curId);
+    const round = combatState.round || 1;
+    const who = combatState.current.name || 'Combattente';
+    banner.classList.remove('hidden');
+    banner.classList.toggle('my-turn', isMine);
+    banner.textContent = isMine
+      ? `È IL TUO TURNO · Round ${round}`
+      : `Round ${round} · Turno di ${who}`;
+
+    const turnKey = `${round}:${combatState.turn}:${combatState.current.playerId || who}`;
+    if (isMine && turnKey !== lastTurnKey) {
+      lastTurnKey = turnKey;
+      try { navigator.vibrate?.([120, 60, 120]); } catch {}
+    } else if (!isMine) {
+      lastTurnKey = turnKey;
+    }
+  }
+
+  function stopCombatSync() {
+    clearTimeout(combatReconnectTimer);
+    combatReconnectTimer = null;
+    if (combatSource) {
+      try { combatSource.close(); } catch {}
+      combatSource = null;
+    }
+    combatState = null;
+    refreshTurnBanner();
+  }
+
+  function startCombatSync() {
+    stopCombatSync();
+    if (!isConnected() || typeof EventSource !== 'function') return;
+    const cfg = getConfig();
+    const url = `${cfg.dbUrl}/ww_table/${encodeURIComponent(cfg.room)}/combat.json`;
+    try {
+      const es = new EventSource(url);
+      combatSource = es;
+      es.addEventListener('put', (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if ((msg.path || '/') === '/') {
+            combatState = msg.data || null;
+            refreshTurnBanner();
+          }
+        } catch {}
+      });
+      es.addEventListener('error', () => {
+        if (combatSource) {
+          try { combatSource.close(); } catch {}
+          combatSource = null;
+        }
+        if (isConnected()) {
+          combatReconnectTimer = setTimeout(startCombatSync, 6000);
+        }
+      });
+    } catch {}
+  }
+
+  async function sendRoll(entry) {
+    if (!isConnected() || !entry) return false;
+    const cfg = getConfig();
+    const app = window.App;
+    const isGM = app?.state?.current === 'gm';
+    const pl = app?.currentPlayer?.();
+    const id = 'r_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const payload = {
+      id,
+      character: isGM ? 'Preside' : (pl?.char?.name || pl?.label || entry.who || 'Giocatore'),
+      who: entry.who || '',
+      label: String(entry.label || 'Tiro'),
+      total: entry.total,
+      detail: String(entry.detail || ''),
+      crit: !!entry.crit,
+      fail: !!entry.fail,
+      timestamp: Date.now(),
+    };
+    try {
+      const res = await fetch(`${cfg.dbUrl}/ww_table/${encodeURIComponent(cfg.room)}/rolls/${encodeURIComponent(id)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async function sendRangePing({ name, meters, shape = 'circle' } = {}) {
+    if (!isConnected()) return false;
+    const cfg = getConfig();
+    const app = window.App;
+    const pl = app?.currentPlayer?.();
+    const id = 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const payload = {
+      id,
+      type: 'range',
+      name: String(name || 'Gittata'),
+      meters: Number(meters) || 9,
+      shape: shape === 'cone' ? 'cone' : 'circle',
+      playerId: pl?.id || '',
+      character: pl?.char?.name || pl?.label || 'Giocatore',
+      timestamp: Date.now(),
+    };
+    try {
+      const res = await fetch(`${cfg.dbUrl}/ww_table/${encodeURIComponent(cfg.room)}/pings/${encodeURIComponent(id)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        window.UI?.toast?.(`Gittata mostrata sulla TV: ${payload.name} (${payload.meters} m)`, 2400);
+      }
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
   function stopTokensSync() {
     clearTimeout(tokensReconnectTimer);
     tokensReconnectTimer = null;
@@ -349,6 +499,7 @@
       try { tokensSource.close(); } catch {}
       tokensSource = null;
     }
+    stopCombatSync();
   }
 
   function startTokensSync() {
@@ -439,6 +590,7 @@
           tokensReconnectTimer = setTimeout(startTokensSync, 5000);
         }
       });
+      startCombatSync();
     } catch (e) {
       console.warn('[FoundryBridge] Impossibile aprire SSE tokens:', e);
     }
@@ -479,6 +631,9 @@
     setConfig,
     isConnected,
     sendAction,
+    sendRoll,
+    sendRangePing,
+    refreshTurnBanner,
     pushTokenState,
     scheduleTokenPush,
     ensurePlayerPublished,

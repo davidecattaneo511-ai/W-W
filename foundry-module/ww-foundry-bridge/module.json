@@ -2,7 +2,7 @@
   "id": "ww-foundry-bridge",
   "title": "Wands & Wizards · Console Regia Tavolo",
   "description": "Collega il grimorio mobile Wands & Wizards a Foundry VTT in tempo reale (Firebase RTDB): ricevi azioni e incantesimi dai telefoni, lancia animazioni JB2A (142/142) e suoni sulla TV, e sincronizza PF, stati e Cesura con i token smart.",
-  "version": "1.2.0",
+  "version": "1.3.1",
   "compatibility": {
     "minimum": "11",
     "verified": "13"

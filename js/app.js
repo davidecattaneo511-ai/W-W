@@ -436,6 +436,7 @@
 
     render() {
       this.applyTheme();
+      window.FoundryBridge?.refreshTurnBanner?.();
       const top = document.getElementById('topbar');
       const view = document.getElementById('view');
       const bar = document.getElementById('tabbar');
