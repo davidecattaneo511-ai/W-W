@@ -522,16 +522,21 @@ async function setActorCondition(actor, condName, wantActive) {
     }]);
   } else {
     if (!existingEffects.length) return;
-    if (typeof actor.toggleStatusEffect === 'function' && (CONFIG.statusEffects || []).some(e => e.id === statusCfg.id)) {
+    const toDelete = existingEffects.map(e => e.id).filter(Boolean);
+    if (toDelete.length) {
       try {
-        await actor.toggleStatusEffect(statusCfg.id, { active: false });
-      } catch {}
+        await actor.deleteEmbeddedDocuments('ActiveEffect', toDelete);
+      } catch (e) {
+        console.warn(`[${MODULE_ID}] deleteEmbeddedDocuments fallback per ${condName}:`, e);
+      }
     }
-    const stillThere = Array.from(actor.effects || [])
-      .filter(e => existingEffects.some(x => x.id === e.id))
-      .map(e => e.id);
-    if (stillThere.length) {
-      await actor.deleteEmbeddedDocuments('ActiveEffect', stillThere);
+    if (typeof actor.toggleStatusEffect === 'function' && (CONFIG.statusEffects || []).some(e => e.id === statusCfg.id)) {
+      const stillActive = Array.from(actor.effects || []).some(e => toDelete.includes(e.id));
+      if (stillActive) {
+        try {
+          await actor.toggleStatusEffect(statusCfg.id, { active: false });
+        } catch {}
+      }
     }
   }
 }
@@ -592,8 +597,11 @@ async function applyTokenStateToActor(pid, data) {
       }
     }
 
-    if (Array.isArray(data.conditions)) {
-      const targetSet = new Set(data.conditions);
+    const incomingConditions = Array.isArray(data.conditions)
+      ? data.conditions
+      : (data.conditions == null ? [] : null);
+    if (incomingConditions !== null) {
+      const targetSet = new Set(incomingConditions);
       const currentSet = new Set(readActorConditions(actor));
       for (const c of targetSet) {
         if (!currentSet.has(c)) await setActorCondition(actor, c, true);
@@ -687,6 +695,65 @@ async function gmSetPartyTempHp(pid, tempVal) {
     }
   }
   await pushTokenStateToFirebase(pid, nextPayload, { force: true });
+}
+
+function openTempHpDialog(pid) {
+  const roster = PARTY_ROSTER.find(p => p.id === pid);
+  const actor = findActorForPlayer(pid);
+  const curTemp = (actor && readActorHp(actor)?.temp) ?? state.tokens.get(pid)?.hp?.temp ?? 0;
+
+  if (typeof globalThis.Dialog !== 'function') {
+    const fallback = Math.max(0, curTemp + 5);
+    gmSetPartyTempHp(pid, fallback);
+    return;
+  }
+
+  new globalThis.Dialog({
+    title: `PF Temporanei · ${roster?.name || pid}`,
+    content: `
+      <form style="display:flex;flex-direction:column;gap:8px;padding:4px 0">
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <span>Nuovo valore PF temp:</span>
+          <input type="number" name="tempHp" min="0" step="1" value="${esc(curTemp)}" style="width:90px;text-align:center">
+        </label>
+        <div style="display:flex;gap:6px">
+          <button type="button" data-quick-temp="5">+5</button>
+          <button type="button" data-quick-temp="10">+10</button>
+          <button type="button" data-quick-temp="0">Azzera (0)</button>
+        </div>
+      </form>
+    `,
+    buttons: {
+      save: {
+        icon: '<i class="fas fa-check"></i>',
+        label: 'Salva',
+        callback: (html) => {
+          const inp = html[0]?.querySelector?.('input[name="tempHp"]') || html.find?.('input[name="tempHp"]')[0];
+          const val = Math.max(0, parseInt(inp?.value, 10) || 0);
+          gmSetPartyTempHp(pid, val);
+        },
+      },
+      cancel: {
+        icon: '<i class="fas fa-times"></i>',
+        label: 'Annulla',
+      },
+    },
+    default: 'save',
+    render: (html) => {
+      const root = html[0] || html;
+      const inp = root.querySelector?.('input[name="tempHp"]');
+      if (inp) {
+        setTimeout(() => { inp.focus(); inp.select?.(); }, 30);
+      }
+      root.querySelectorAll?.('[data-quick-temp]').forEach(btn => {
+        btn.onclick = () => {
+          if (!inp) return;
+          const q = Number(btn.dataset.quickTemp);
+          inp.value = q === 0 ? '0' : String((parseInt(inp.value, 10) || 0) + q);
+        };
+      });
+    },
+  }).render(true);
 }
 
 async function gmTogglePartyCondition(pid, condName, wantActive) {
@@ -1372,12 +1439,7 @@ function renderPartyTab(body) {
     });
     const tBtn = card.querySelector('[data-temp]');
     if (tBtn) {
-      tBtn.onclick = () => {
-        const actor = findActorForPlayer(pid);
-        const curTemp = (actor && readActorHp(actor)?.temp) ?? state.tokens.get(pid)?.hp?.temp ?? 0;
-        const val = prompt('Punti Ferita Temporanei:', String(curTemp));
-        if (val !== null) gmSetPartyTempHp(pid, Number(val) || 0);
-      };
+      tBtn.onclick = () => openTempHpDialog(pid);
     }
     card.querySelectorAll('[data-rm-cond]').forEach(chip => {
       chip.onclick = () => gmTogglePartyCondition(pid, chip.dataset.rmCond, false);

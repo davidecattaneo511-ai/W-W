@@ -278,8 +278,12 @@
       }
     }
 
-    if (Array.isArray(data.conditions)) {
-      const nextConds = Array.from(new Set(data.conditions)).sort((a, b) => a.localeCompare(b, 'it'));
+    // Firebase RTDB elimina gli array vuoti []: se manca data.conditions su un record token, vale []
+    const incomingConditions = Array.isArray(data.conditions)
+      ? data.conditions
+      : (data.conditions == null ? [] : null);
+    if (incomingConditions !== null) {
+      const nextConds = Array.from(new Set(incomingConditions)).sort((a, b) => a.localeCompare(b, 'it'));
       const nextSet = new Set(nextConds);
       const added = nextConds.filter(x => !prevConds.has(x));
       const removed = Array.from(prevConds).filter(x => !nextSet.has(x));
