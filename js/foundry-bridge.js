@@ -661,6 +661,32 @@
     }
   }
 
+  async function spawnMonster(monster, count = 1) {
+    if (!isConnected() || !monster?.Name) return { ok: false };
+    const cfg = getConfig();
+    const qty = Math.max(1, Math.min(12, parseInt(count, 10) || 1));
+    const id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const payload = {
+      type: 'spawn_monster',
+      monster,
+      count: qty,
+      timestamp: Date.now(),
+    };
+    try {
+      const res = await fetch(`${cfg.dbUrl}/ww_table/${encodeURIComponent(cfg.room)}/pings/${id}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      window.UI?.toast?.(`Evocato su Foundry: ${monster.Name} (x${qty})`, 2600);
+      return { ok: true };
+    } catch (e) {
+      window.UI?.toast?.(`Errore evocazione Foundry: ${e.message || 'rete'}`, 3000);
+      return { ok: false, error: e.message };
+    }
+  }
+
   // =========================================================
   // 3. Test & Link Invito
   // =========================================================
@@ -700,6 +726,7 @@
     sendRangePing,
     sendInstantLumos,
     sendInstantDeluminator,
+    spawnMonster,
     refreshTurnBanner,
     pushTokenState,
     scheduleTokenPush,

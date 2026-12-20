@@ -152,6 +152,9 @@ const state = {
   overlayTitle: '',
   overlayAudio: true,
   soundExistsCache: new Map(),
+  framedCache: new Map(),
+  framingInProgress: new Set(),
+  robertGhostFramed: null,
   // Smart Tokens anti-loop & debounce
   applyingRemote: new Set(),
   lastRemoteApplyAt: new Map(),
@@ -606,11 +609,12 @@ async function applyCesuraVisual(pid, active) {
     // 1. Corpo fisico: resta sul posto, bloccato (immobile), sotto all'Anima (sort: 0)
     if (bodyTok?.document) {
       try {
+        const bodyFramed = robert?.img ? await frameImageToCircularToken(robert.img, { style: 'gold', slug: 'p2_robert' }) : null;
         await bodyTok.document.update({
           locked: true,
           alpha: 0.72,
           sort: 0,
-          'texture.src': robert?.img || bodyTok.document.texture?.src,
+          'texture.src': bodyFramed || robert?.img || bodyTok.document.texture?.src,
         });
       } catch (e) {
         console.warn(`[${MODULE_ID}] Errore blocco corpo Cesura:`, e);
@@ -632,13 +636,20 @@ async function applyCesuraVisual(pid, active) {
       }
     }
 
-    // 3. Crea il secondo token mobile "Anima di Robert" accanto al corpo (se non esiste già)
+    // 3. Crea il secondo token mobile "Anima di Robert" esattamente sopra il corpo (se non esiste già)
     let soulTok = existingSoul;
     if (!soulTok && bodyTok && canvas?.scene) {
       try {
-        const grid = canvas.grid?.size || canvas.scene.grid?.size || 100;
         const displayAlways = globalThis.CONST?.TOKEN_DISPLAY_MODES?.ALWAYS ?? 50;
         const displayNone = globalThis.CONST?.TOKEN_DISPLAY_MODES?.NONE ?? 0;
+        let ghostSrc = state.robertGhostFramed || robert?.ghostImg || robert?.img;
+        if (!state.robertGhostFramed && robert?.ghostImg) {
+          const gf = await frameImageToCircularToken(robert.ghostImg, { style: 'ghost', slug: 'p2_robert_ghost' });
+          if (gf) {
+            state.robertGhostFramed = gf;
+            ghostSrc = gf;
+          }
+        }
         const soulData = {
           name: 'Anima di Robert',
           actorId: bodyTok.actor?.id || null,
@@ -653,9 +664,9 @@ async function applyCesuraVisual(pid, active) {
           displayBars: displayNone,
           locked: false,
           sort: 100,
-          alpha: 0.9,
+          alpha: 0.92,
           sight: { enabled: true },
-          texture: { src: robert?.ghostImg || robert?.img },
+          texture: { src: ghostSrc },
           flags: {
             [MODULE_ID]: { isRobertSoul: true },
           },
@@ -1116,7 +1127,10 @@ async function rebuildPartyActorsAndTokens({ deleteOld = true, placeOnScene = tr
       await canvas.scene.createEmbeddedDocuments('Token', tokenPayloads);
     }
 
-    // 5. Reimposta PF e stati puliti su Firebase (aggiorna subito i telefoni, inclusa Livia 21/21!)
+    // 5. Incornicia automaticamente tutti i 6 PG con la cornice tonda dorata
+    await framePartyTokens({ force: true, silent: true });
+
+    // 6. Reimposta PF e stati puliti su Firebase (aggiorna subito i telefoni, inclusa Livia 21/21!)
     if (resetFirebase) {
       for (const p of PARTY_ROSTER) {
         const payload = {
@@ -1499,6 +1513,716 @@ function openPartyLongRestDialog() {
     },
     default: 'yes',
   }).render(true);
+}
+
+// =========================================================
+// Feature 6: Cornice Tonda Dorata Automatica per Token (Canvas 512x512)
+// =========================================================
+const FRAMED_TOKENS_DIR = `modules/${MODULE_ID}/assets/tokens/framed`;
+const MONSTER_ART_DIR = `modules/${MODULE_ID}/assets/monsters`;
+
+const MONSTER_ART_ALIASES = [
+  ['fiammagranchio', 'fiammagranchio.webp'],
+  ['granchio di fuoco', 'fiammagranchio.webp'],
+  ['fire crab', 'fiammagranchio.webp'],
+  ['tarantola', 'tarantola.webp'],
+  ['acromantula', 'tarantola.webp'],
+  ['cobra', 'cobra_dagli_occhiali.webp'],
+  ['serpente', 'cobra_dagli_occhiali.webp'],
+  ['runespoor', 'cobra_dagli_occhiali.webp'],
+  ['gufo', 'gufo_di_palude.webp'],
+  ['civetta', 'gufo_di_palude.webp'],
+  ['barbagianni', 'gufo_di_palude.webp'],
+  ['geco', 'geco_leopardino.webp'],
+];
+
+function slugifyToken(str) {
+  return norm(str || 'token')
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48) || 'token';
+}
+
+function isAlreadyFramedSrc(src) {
+  const s = String(src || '');
+  return !s || s.includes('/assets/tokens/framed/') || s.startsWith('data:');
+}
+
+function isDefaultPlaceholderSrc(src) {
+  const s = String(src || '').toLowerCase();
+  return !s || s.includes('mystery-man') || s.endsWith('svg');
+}
+
+function loadImgEl(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    if (/^https?:\/\//i.test(url) && !url.startsWith(window.location.origin)) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.onload = () => resolve(img);
+    img.onerror = (e) => reject(e || new Error('Errore caricamento immagine'));
+    img.src = url;
+  });
+}
+
+function drawOrnateCircularRing(ctx, size, style = 'gold') {
+  const cx = size / 2;
+  const cy = size / 2;
+  const outerR = size * 0.485;
+  const innerR = size * 0.422;
+  const midR = (outerR + innerR) / 2;
+  const ringW = outerR - innerR;
+
+  const palettes = {
+    gold: {
+      stops: ['#fff3c4', '#d4af37', '#7c5712', '#f7df87', '#6b490c', '#e5c158'],
+      innerAccent: '#fce9a6',
+      outerStroke: '#2b1d07',
+      gemFill: '#fff6d1',
+      gemStroke: '#5e3f09',
+    },
+    ghost: {
+      stops: ['#f0f9ff', '#7dd3fc', '#1e3a5f', '#bae6fd', '#0f2942', '#93c5fd'],
+      innerAccent: '#e0f2fe',
+      outerStroke: '#0b192c',
+      gemFill: '#e0f2fe',
+      gemStroke: '#1e3a5f',
+    },
+    hostile: {
+      stops: ['#f7d996', '#b88628', '#5c1414', '#d9a441', '#450a0a', '#c99738'],
+      innerAccent: '#dc2626',
+      outerStroke: '#1f0909',
+      gemFill: '#ef4444',
+      gemStroke: '#450a0a',
+    },
+  };
+  const pal = palettes[style] || palettes.gold;
+
+  // Ombra esterna morbida
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.shadowColor = 'rgba(0,0,0,0.65)';
+  ctx.shadowBlur = size * 0.025;
+  ctx.lineWidth = size * 0.012;
+  ctx.strokeStyle = pal.outerStroke;
+  ctx.stroke();
+  ctx.restore();
+
+  // Fascia metallica principale con gradiente diagonale
+  const grad = ctx.createLinearGradient(size * 0.12, size * 0.08, size * 0.88, size * 0.92);
+  pal.stops.forEach((col, i) => grad.addColorStop(i / (pal.stops.length - 1), col));
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, midR, 0, Math.PI * 2);
+  ctx.lineWidth = ringW;
+  ctx.strokeStyle = grad;
+  ctx.stroke();
+
+  // Filetto esterno scuro
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.lineWidth = size * 0.008;
+  ctx.strokeStyle = pal.outerStroke;
+  ctx.stroke();
+
+  // Filetto interno scuro + riflesso luminoso interno
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+  ctx.lineWidth = size * 0.01;
+  ctx.strokeStyle = pal.outerStroke;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR + size * 0.007, 0, Math.PI * 2);
+  ctx.lineWidth = size * 0.005;
+  ctx.strokeStyle = pal.innerAccent;
+  ctx.stroke();
+
+  // 4 piccoli rombi cardinali (N, E, S, O) sulla cornice
+  const gemR = ringW * 0.28;
+  for (let i = 0; i < 4; i++) {
+    const ang = (i * Math.PI) / 2;
+    const gx = cx + Math.cos(ang) * midR;
+    const gy = cy + Math.sin(ang) * midR;
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(ang + Math.PI / 4);
+    ctx.fillStyle = pal.gemFill;
+    ctx.strokeStyle = pal.gemStroke;
+    ctx.lineWidth = size * 0.004;
+    ctx.fillRect(-gemR, -gemR, gemR * 2, gemR * 2);
+    ctx.strokeRect(-gemR, -gemR, gemR * 2, gemR * 2);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+async function uploadCanvasToken(canvasEl, fileName) {
+  const blob = await new Promise((resolve) => canvasEl.toBlob(resolve, 'image/webp', 0.92));
+  if (!blob) throw new Error('Impossibile generare blob WebP');
+  const file = new File([blob], fileName, { type: 'image/webp' });
+  const FP = globalThis.foundry?.applications?.apps?.FilePicker?.implementation || globalThis.FilePicker;
+  if (!FP?.upload) throw new Error('FilePicker.upload non disponibile');
+  try {
+    await FP.createDirectory('data', FRAMED_TOKENS_DIR);
+  } catch {}
+  const res = await FP.upload('data', FRAMED_TOKENS_DIR, file, {}, { notify: false });
+  return res?.path || `${FRAMED_TOKENS_DIR}/${fileName}`;
+}
+
+async function frameImageToCircularToken(srcUrl, { style = 'gold', slug = '' } = {}) {
+  if (!srcUrl) return null;
+  if (isAlreadyFramedSrc(srcUrl)) return srcUrl;
+  const cacheKey = `${srcUrl}|${style}`;
+  if (state.framedCache.has(cacheKey)) return state.framedCache.get(cacheKey);
+
+  try {
+    const img = await loadImgEl(srcUrl);
+    const size = 512;
+    const cv = document.createElement('canvas');
+    cv.width = size;
+    cv.height = size;
+    const ctx = cv.getContext('2d');
+    const cx = size / 2;
+    const cy = size / 2;
+    const clipR = size * 0.43;
+    const innerD = clipR * 2;
+
+    // Sfondo circolare scuro caldo (utile per PNG trasparenti)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, clipR, 0, Math.PI * 2);
+    ctx.clip();
+
+    const bg = ctx.createRadialGradient(cx, cy * 0.85, size * 0.05, cx, cy, clipR);
+    bg.addColorStop(0, '#2a2117');
+    bg.addColorStop(1, '#0e0b08');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size, size);
+
+    // Ritaglio "cover" centrato sul volto: per ritratti verticali sposta il focus verso l'alto (22%)
+    const iw = img.naturalWidth || img.width || 1;
+    const ih = img.naturalHeight || img.height || 1;
+    const scale = Math.max(innerD / iw, innerD / ih) * 1.04;
+    const dw = iw * scale;
+    const dh = ih * scale;
+    const dx = cx - dw / 2;
+    let dy;
+    if (ih > iw * 1.08) {
+      // Ritratto verticale: inquadra viso/spalle
+      dy = (cy - clipR) - (dh - innerD) * 0.22;
+    } else {
+      // Quadrato o orizzontale: centrato (leggermente alto)
+      dy = (cy - clipR) - (dh - innerD) * 0.42;
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, dx, dy, dw, dh);
+
+    // Leggera vignettatura interna per fondere bene la cornice dorata
+    const vig = ctx.createRadialGradient(cx, cy, clipR * 0.78, cx, cy, clipR);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.42)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, size, size);
+    ctx.restore();
+
+    drawOrnateCircularRing(ctx, size, style);
+
+    const safeSlug = slugifyToken(slug || srcUrl.split('/').pop().replace(/\.[^.]+$/, ''));
+    const uploadedPath = await uploadCanvasToken(cv, `${safeSlug}_${style}.webp`);
+    state.framedCache.set(cacheKey, uploadedPath);
+    return uploadedPath;
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Impossibile incorniciare immagine ${srcUrl}:`, e);
+    return null;
+  }
+}
+
+async function createMonsterMedallionToken(name, cr = '', style = 'hostile') {
+  const safeSlug = slugifyToken(name);
+  const cacheKey = `medallion:${safeSlug}|${cr}|${style}`;
+  if (state.framedCache.has(cacheKey)) return state.framedCache.get(cacheKey);
+
+  try {
+    const size = 512;
+    const cv = document.createElement('canvas');
+    cv.width = size;
+    cv.height = size;
+    const ctx = cv.getContext('2d');
+    const cx = size / 2;
+    const cy = size / 2;
+    const clipR = size * 0.43;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, clipR, 0, Math.PI * 2);
+    ctx.clip();
+
+    const bg = ctx.createRadialGradient(cx, cy * 0.78, size * 0.04, cx, cy, clipR);
+    bg.addColorStop(0, '#3a1818');
+    bg.addColorStop(0.65, '#1d0d0e');
+    bg.addColorStop(1, '#0b0607');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size, size);
+
+    // Cerchio decorativo interno sottile
+    ctx.beginPath();
+    ctx.arc(cx, cy, clipR * 0.86, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(212, 175, 55, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Monogramma (iniziali)
+    const words = String(name || 'M').trim().split(/\s+/).filter(Boolean);
+    const initials = words.length >= 2
+      ? (words[0][0] + words[1][0]).toUpperCase()
+      : String(name || 'M').slice(0, 2).toUpperCase();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f4d57b';
+    ctx.shadowColor = 'rgba(0,0,0,0.75)';
+    ctx.shadowBlur = 10;
+    ctx.font = 'bold 126px Georgia, "Times New Roman", serif';
+    ctx.fillText(initials, cx, cy - 36);
+
+    // Nome creatura (max 2 righe)
+    ctx.shadowBlur = 4;
+    ctx.fillStyle = '#f3e7ce';
+    ctx.font = 'bold 28px Georgia, "Times New Roman", serif';
+    const maxW = clipR * 1.48;
+    const lines = [];
+    let curLine = '';
+    for (const w of words) {
+      const test = curLine ? `${curLine} ${w}` : w;
+      if (ctx.measureText(test).width > maxW && curLine) {
+        lines.push(curLine);
+        curLine = w;
+      } else {
+        curLine = test;
+      }
+    }
+    if (curLine) lines.push(curLine);
+    const shown = lines.slice(0, 2);
+    shown.forEach((ln, idx) => {
+      ctx.fillText(ln, cx, cy + 58 + idx * 32);
+    });
+
+    // Badge GS (Grado di Sfida)
+    if (cr !== '' && cr !== undefined && cr !== null) {
+      const label = `GS ${cr}`;
+      ctx.font = 'bold 22px system-ui, sans-serif';
+      const tw = ctx.measureText(label).width;
+      const bw = tw + 26;
+      const bh = 32;
+      const bx = cx - bw / 2;
+      const by = cy + 122;
+      ctx.fillStyle = 'rgba(127, 29, 29, 0.9)';
+      ctx.strokeStyle = '#d4af37';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect?.(bx, by, bw, bh, 14) || ctx.rect(bx, by, bw, bh);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde68a';
+      ctx.fillText(label, cx, by + bh / 2 + 1);
+    }
+
+    ctx.restore();
+    drawOrnateCircularRing(ctx, size, style);
+
+    const uploadedPath = await uploadCanvasToken(cv, `mon_${safeSlug}.webp`);
+    state.framedCache.set(cacheKey, uploadedPath);
+    return uploadedPath;
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore creazione medaglione mostro ${name}:`, e);
+    return null;
+  }
+}
+
+async function frameActorAndToken(actor, tokenDoc = null, { force = false, style = null } = {}) {
+  const key = actor?.id || tokenDoc?.id;
+  if (!key || state.framingInProgress.has(key)) return null;
+
+  const isSoul = !!(tokenDoc?.getFlag?.(MODULE_ID, 'isRobertSoul'));
+  const origFlag = actor?.getFlag?.(MODULE_ID, 'origImg') || tokenDoc?.getFlag?.(MODULE_ID, 'origImg');
+  const currentTokSrc = tokenDoc?.texture?.src || actor?.prototypeToken?.texture?.src || '';
+  const sourceSrc = force
+    ? (origFlag || (!isAlreadyFramedSrc(actor?.img) ? actor?.img : '') || (!isAlreadyFramedSrc(currentTokSrc) ? currentTokSrc : ''))
+    : (!isAlreadyFramedSrc(currentTokSrc) ? currentTokSrc : (!isAlreadyFramedSrc(actor?.img) ? actor?.img : ''));
+
+  if (!sourceSrc || isDefaultPlaceholderSrc(sourceSrc)) return null;
+  if (!force && isAlreadyFramedSrc(currentTokSrc) && (!tokenDoc || isAlreadyFramedSrc(tokenDoc.texture?.src))) {
+    return currentTokSrc;
+  }
+
+  const resolvedStyle = style || (
+    isSoul ? 'ghost'
+    : (actor?.type === 'npc' && (tokenDoc?.disposition === -1 || actor?.prototypeToken?.disposition === -1)) ? 'hostile'
+    : 'gold'
+  );
+
+  state.framingInProgress.add(key);
+  try {
+    const slug = actor?.getFlag?.(MODULE_ID, 'playerId')
+      ? `${actor.getFlag(MODULE_ID, 'playerId')}_${actor.name}`
+      : (actor?.name || tokenDoc?.name || 'token');
+    const framed = await frameImageToCircularToken(sourceSrc, { style: resolvedStyle, slug });
+    if (!framed) return null;
+
+    if (actor && !isSoul) {
+      const upd = {
+        'prototypeToken.texture.src': framed,
+        [`flags.${MODULE_ID}.framedSrc`]: framed,
+      };
+      if (!origFlag && !isAlreadyFramedSrc(sourceSrc)) {
+        upd[`flags.${MODULE_ID}.origImg`] = sourceSrc;
+      }
+      await actor.update(upd);
+    }
+
+    if (tokenDoc) {
+      await tokenDoc.update({
+        'texture.src': framed,
+        [`flags.${MODULE_ID}.framedSrc`]: framed,
+      });
+    } else if (actor && canvas?.scene) {
+      const matching = (canvas.scene.tokens || []).filter(td => td.actorId === actor.id && !td.getFlag?.(MODULE_ID, 'isRobertSoul'));
+      for (const td of matching) {
+        if (td.texture?.src !== framed) {
+          await td.update({ 'texture.src': framed });
+        }
+      }
+    }
+    return framed;
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore incorniciatura token:`, e);
+    return null;
+  } finally {
+    setTimeout(() => state.framingInProgress.delete(key), 500);
+  }
+}
+
+async function framePartyTokens({ force = true, silent = false } = {}) {
+  if (!silent) ui.notifications?.info('Applicazione cornice tonda dorata ai 6 token del Party...');
+  let count = 0;
+  for (const p of PARTY_ROSTER) {
+    const actor = findActorForPlayer(p.id);
+    const framed = await frameImageToCircularToken(p.img, { style: 'gold', slug: `${p.id}_${p.short}` });
+    if (!framed) continue;
+    if (actor) {
+      state.framingInProgress.add(actor.id);
+      try {
+        await actor.update({
+          'prototypeToken.texture.src': framed,
+          [`flags.${MODULE_ID}.origImg`]: p.img,
+          [`flags.${MODULE_ID}.framedSrc`]: framed,
+        });
+      } finally {
+        setTimeout(() => state.framingInProgress.delete(actor.id), 400);
+      }
+    }
+    if (canvas?.scene) {
+      const toks = (canvas.scene.tokens || []).filter(td => {
+        if (td.getFlag?.(MODULE_ID, 'isRobertSoul')) return false;
+        const tpid = td.actor?.getFlag?.(MODULE_ID, 'playerId') || getPlayerIdForName(td.name) || getPlayerIdForName(td.actor?.name);
+        return tpid === p.id;
+      });
+      for (const td of toks) {
+        await td.update({ 'texture.src': framed });
+      }
+    }
+    count++;
+  }
+  // Pre-incornicia anche l'Anima di Robert con bordo spettrale argento-azzurro
+  const robert = PARTY_ROSTER.find(p => p.id === 'p2');
+  if (robert?.ghostImg) {
+    const gf = await frameImageToCircularToken(robert.ghostImg, { style: 'ghost', slug: 'p2_robert_ghost' });
+    if (gf) {
+      state.robertGhostFramed = gf;
+      const soulTok = findRobertSoulToken();
+      if (soulTok?.document) await soulTok.document.update({ 'texture.src': gf });
+    }
+  }
+  if (!silent) ui.notifications?.info(`Cornice tonda dorata applicata a ${count}/6 token del Party!`);
+}
+
+async function frameSelectedTokens() {
+  const controlled = canvas?.tokens?.controlled || [];
+  if (!controlled.length) {
+    ui.notifications?.warn('Seleziona uno o più token sulla mappa prima di premere Incornicia.');
+    return;
+  }
+  let done = 0;
+  for (const tok of controlled) {
+    const res = await frameActorAndToken(tok.actor || null, tok.document, { force: true });
+    if (res) done++;
+  }
+  ui.notifications?.info(done ? `Incorniciati ${done} token con cornice tonda dorata!` : 'Nessun token compatibile incorniciato (verifica che abbia un\'immagine valida).');
+}
+
+// =========================================================
+// Feature 7: Evoca Mostro dal Bestiario (1-Click con Stats + Token)
+// =========================================================
+function parseSizeIT(sizeStr) {
+  const s = norm(sizeStr || 'Media');
+  if (s.includes('minuscol') || s.includes('tiny')) return { key: 'tiny', squares: 1, scale: 0.72 };
+  if (s.includes('piccol') || s.includes('small')) return { key: 'sm', squares: 1, scale: 0.86 };
+  if (s.includes('grand') || s.includes('large')) return { key: 'lg', squares: 2, scale: 1 };
+  if (s.includes('enorm') || s.includes('huge')) return { key: 'huge', squares: 3, scale: 1 };
+  if (s.includes('mastodont') || s.includes('gargant')) return { key: 'grg', squares: 4, scale: 1 };
+  return { key: 'med', squares: 1, scale: 1 };
+}
+
+function parseIntLeading(val, fallback = 10) {
+  if (typeof val === 'number' && Number.isFinite(val)) return Math.round(val);
+  const m = String(val ?? '').match(/-?\d+/);
+  return m ? parseInt(m[0], 10) : fallback;
+}
+
+function parseCrNumber(cr) {
+  if (typeof cr === 'number' && Number.isFinite(cr)) return cr;
+  const s = String(cr ?? '0').trim();
+  if (s.includes('/')) {
+    const [a, b] = s.split('/').map(Number);
+    if (b) return a / b;
+  }
+  const n = parseFloat(s.replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function parseSpeedFtFromIT(speedStr) {
+  const s = String(speedStr || '');
+  const m = s.match(/(\d+(?:[.,]\d+)?)\s*m\b/i);
+  if (m) {
+    const meters = parseFloat(m[1].replace(',', '.'));
+    if (Number.isFinite(meters)) return Math.max(5, Math.round(meters / 0.3));
+  }
+  const ft = s.match(/(\d+)\s*ft/i);
+  if (ft) return parseInt(ft[1], 10);
+  return 30;
+}
+
+function buildMonsterBioHtml(m) {
+  const rows = [];
+  const meta = [m.Size, m.Type, m.Challenge !== undefined ? `GS ${m.Challenge}` : ''].filter(Boolean).join(' · ');
+  if (meta) rows.push(`<p><em>${esc(meta)}</em></p>`);
+  if (m.Speed) rows.push(`<p><strong>Velocità:</strong> ${esc(m.Speed)}</p>`);
+  if (m.Skills) rows.push(`<p><strong>Abilità:</strong> ${esc(m.Skills)}</p>`);
+  if (m.Senses) rows.push(`<p><strong>Sensi:</strong> ${esc(m.Senses)}</p>`);
+  if (m.Resistances) rows.push(`<p><strong>Resistenze:</strong> ${esc(m.Resistances)}</p>`);
+  if (m.Immunities) rows.push(`<p><strong>Immunità:</strong> ${esc(m.Immunities)}</p>`);
+  if (m.Vulnerabilities) rows.push(`<p><strong>Vulnerabilità:</strong> ${esc(m.Vulnerabilities)}</p>`);
+  if (m.Languages) rows.push(`<p><strong>Linguaggi:</strong> ${esc(m.Languages)}</p>`);
+
+  // Tratti (formato W&W Trait 1..6 oppure formato GG Traits[])
+  const traits = [];
+  if (Array.isArray(m.Traits)) {
+    m.Traits.forEach(t => { if (t?.name || t?.desc) traits.push({ name: t.name, desc: t.desc }); });
+  } else {
+    for (let i = 1; i <= 6; i++) {
+      if (m[`Trait ${i}`]) traits.push({ name: m[`Trait ${i}`], desc: m[`T${i} Desc`] || '' });
+    }
+  }
+  if (traits.length) {
+    rows.push('<h3>Tratti</h3>');
+    traits.forEach(t => rows.push(`<p><strong>${esc(t.name)}.</strong> ${esc(t.desc)}</p>`));
+  }
+
+  // Azioni
+  const actions = [];
+  if (Array.isArray(m.Actions)) {
+    m.Actions.forEach(a => { if (a?.name || a?.desc) actions.push({ name: a.name, desc: a.desc }); });
+  } else {
+    for (let i = 1; i <= 4; i++) {
+      if (m[`Action ${i}`]) {
+        const parts = [m[`A${i} Attack`], i === 1 ? m.Damage : '', i === 1 ? m['Attack Effects'] : ''].filter(Boolean).join(' — ');
+        actions.push({ name: m[`Action ${i}`], desc: parts });
+      }
+    }
+  }
+  if (actions.length) {
+    rows.push('<h3>Azioni</h3>');
+    actions.forEach(a => rows.push(`<p><strong>${esc(a.name)}.</strong> ${esc(a.desc)}</p>`));
+  }
+  if (Array.isArray(m.BonusActions) && m.BonusActions.length) {
+    rows.push('<h3>Azioni Bonus</h3>');
+    m.BonusActions.forEach(a => rows.push(`<p><strong>${esc(a.name)}.</strong> ${esc(a.desc)}</p>`));
+  }
+  if (Array.isArray(m.Reactions) && m.Reactions.length) {
+    rows.push('<h3>Reazioni</h3>');
+    m.Reactions.forEach(a => rows.push(`<p><strong>${esc(a.name)}.</strong> ${esc(a.desc)}</p>`));
+  }
+  if (Array.isArray(m.LegendaryActions) && m.LegendaryActions.length) {
+    rows.push('<h3>Azioni Leggendarie</h3>');
+    m.LegendaryActions.forEach(a => rows.push(`<p><strong>${esc(a.name)}.</strong> ${esc(a.desc)}</p>`));
+  }
+  return rows.join('');
+}
+
+async function resolveMonsterArtPath(m) {
+  const localCandidates = [];
+  const remoteUrl = (m.img && /^https?:\/\//i.test(String(m.img))) ? String(m.img) : null;
+  if (m.img && !remoteUrl) {
+    const file = String(m.img).split('/').pop();
+    if (file) localCandidates.push(`${MONSTER_ART_DIR}/${file}`);
+  }
+  const slug = slugifyToken(m.Name || 'mostro');
+  localCandidates.push(`${MONSTER_ART_DIR}/${slug}.webp`);
+  if (m.OriginalName) localCandidates.push(`${MONSTER_ART_DIR}/${slugifyToken(m.OriginalName)}.webp`);
+
+  const nName = norm(`${m.Name || ''} ${m.OriginalName || ''}`);
+  for (const [kw, fname] of MONSTER_ART_ALIASES) {
+    if (nName.includes(kw)) {
+      localCandidates.push(`${MONSTER_ART_DIR}/${fname}`);
+      break;
+    }
+  }
+
+  for (const path of localCandidates) {
+    if (await checkFileExists(path)) {
+      const framed = await frameImageToCircularToken(path, { style: 'hostile', slug: `mon_${slug}` });
+      return { origImg: path, tokenImg: framed || path };
+    }
+  }
+
+  // Se arriva un URL Fandom / Wikipedia dal Bestiario, prova a incorniciarlo in locale (.webp);
+  // se il server blocca CORS su canvas, usa comunque l'immagine diretta come token!
+  if (remoteUrl) {
+    const framed = await frameImageToCircularToken(remoteUrl, { style: 'hostile', slug: `mon_${slug}` });
+    return { origImg: remoteUrl, tokenImg: framed || remoteUrl };
+  }
+
+  const medallion = await createMonsterMedallionToken(m.Name || 'Creatura', m.Challenge ?? '', 'hostile');
+  return { origImg: medallion || 'icons/svg/mystery-man.svg', tokenImg: medallion || 'icons/svg/mystery-man.svg' };
+}
+
+async function spawnBestiaryMonster(monster, count = 1) {
+  if (!monster || !monster.Name) return;
+  if (!canvas?.scene) {
+    ui.notifications?.warn('Apri prima una scena in Foundry per evocare un mostro.');
+    return;
+  }
+
+  const qty = Math.max(1, Math.min(12, parseInt(count, 10) || 1));
+  const name = String(monster.Name).trim();
+  const sz = parseSizeIT(monster.Size);
+  const hpMax = Math.max(1, parseIntLeading(monster.HP, 10));
+  const acVal = Math.max(5, parseIntLeading(monster.AC, 10));
+  const crVal = parseCrNumber(monster.Challenge);
+  const walkFt = parseSpeedFtFromIT(monster.Speed);
+
+  ui.notifications?.info(`Preparazione token per ${name}...`);
+  const { origImg, tokenImg } = await resolveMonsterArtPath(monster);
+
+  // Trova o crea la cartella "Bestiario W&W"
+  let folder = Array.from(game.folders || []).find(f => f.type === 'Actor' && f.name === 'Bestiario W&W');
+  if (!folder) {
+    folder = await Folder.create({ name: 'Bestiario W&W', type: 'Actor', color: '#7f1d1d' });
+  }
+
+  // Riutilizza l'attore se esiste già nel Bestiario W&W, altrimenti crealo
+  let actor = Array.from(game.actors || []).find(a => a.type === 'npc' && norm(a.name) === norm(name));
+  const displayHover = globalThis.CONST?.TOKEN_DISPLAY_MODES?.HOVER ?? 30;
+  const displayOwnerHover = globalThis.CONST?.TOKEN_DISPLAY_MODES?.OWNER_HOVER ?? 20;
+
+  if (!actor) {
+    const actorData = {
+      name,
+      type: 'npc',
+      img: origImg,
+      folder: folder?.id || null,
+      flags: {
+        [MODULE_ID]: {
+          bestiarySpawn: true,
+          origImg,
+          framedSrc: tokenImg,
+        },
+      },
+      system: {
+        attributes: {
+          hp: { value: hpMax, max: hpMax, temp: 0 },
+          ac: { flat: acVal, calc: 'flat' },
+          movement: { walk: walkFt, units: 'ft' },
+        },
+        abilities: {
+          str: { value: parseIntLeading(monster.STR, 10) },
+          dex: { value: parseIntLeading(monster.DEX, 10) },
+          con: { value: parseIntLeading(monster.CON, 10) },
+          int: { value: parseIntLeading(monster.INT, 10) },
+          wis: { value: parseIntLeading(monster.WIS, 10) },
+          cha: { value: parseIntLeading(monster.CHA, 10) },
+        },
+        traits: {
+          size: sz.key,
+        },
+        details: {
+          cr: crVal,
+          biography: { value: buildMonsterBioHtml(monster) },
+        },
+      },
+      prototypeToken: {
+        name,
+        actorLink: false,
+        disposition: -1,
+        displayName: displayHover,
+        displayBars: displayOwnerHover,
+        bar1: { attribute: 'attributes.hp' },
+        width: sz.squares,
+        height: sz.squares,
+        texture: { src: tokenImg, scaleX: sz.scale, scaleY: sz.scale },
+      },
+    };
+    actor = await Actor.create(actorData);
+  } else if (actor.prototypeToken?.texture?.src !== tokenImg) {
+    state.framingInProgress.add(actor.id);
+    try {
+      await actor.update({
+        'prototypeToken.texture.src': tokenImg,
+        [`flags.${MODULE_ID}.framedSrc`]: tokenImg,
+      });
+    } finally {
+      setTimeout(() => state.framingInProgress.delete(actor.id), 400);
+    }
+  }
+
+  if (!actor) return;
+
+  // Posiziona i token al centro della vista attuale
+  const grid = canvas.grid?.size || canvas.scene.grid?.size || 100;
+  const pivot = canvas.stage?.pivot;
+  const rect = canvas.dimensions?.sceneRect;
+  const cx = (pivot && Number.isFinite(pivot.x)) ? pivot.x : (rect ? rect.x + rect.width / 2 : grid * 5);
+  const cy = (pivot && Number.isFinite(pivot.y)) ? pivot.y : (rect ? rect.y + rect.height / 2 : grid * 5);
+  const step = sz.squares * grid;
+  const cols = Math.ceil(Math.sqrt(qty));
+  const startX = Math.max(0, Math.round((cx - (cols * step) / 2) / grid) * grid);
+  const startY = Math.max(0, Math.round((cy - (Math.ceil(qty / cols) * step) / 2) / grid) * grid);
+
+  const payloads = [];
+  for (let i = 0; i < qty; i++) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const td = await actor.getTokenDocument({
+      x: startX + col * step,
+      y: startY + row * step,
+      name: qty > 1 ? `${name} ${i + 1}` : name,
+    });
+    const obj = td.toObject();
+    obj.texture = { ...(obj.texture || {}), src: tokenImg, scaleX: sz.scale, scaleY: sz.scale };
+    payloads.push(obj);
+  }
+
+  const created = await canvas.scene.createEmbeddedDocuments('Token', payloads);
+  if (created?.length) {
+    canvas.tokens?.releaseAll?.();
+    created.forEach(td => td.object?.control?.({ releaseOthers: false }));
+    pingToken(created[0].object);
+  }
+  ui.notifications?.info(`Evocato su mappa: ${name} (x${qty}, PF ${hpMax}, CA ${acVal}, GS ${monster.Challenge ?? '?'})`);
 }
 
 // =========================================================
@@ -2493,6 +3217,8 @@ function connectPingsBridge(dbUrl, room) {
               sub: data.sub || (data.mode === 'release' ? 'Rilascia luce' : 'Assorbi luce'),
               character: data.character || 'Robert Flint',
             });
+          } else if (data.type === 'spawn_monster' && data.monster) {
+            await spawnBestiaryMonster(data.monster, data.count || 1);
           }
           fetch(`${dbUrl}/ww_table/${encodeURIComponent(room)}/pings/${encodeURIComponent(id)}.json`, { method: 'DELETE' }).catch(() => {});
         }
@@ -2590,6 +3316,7 @@ function renderPartyTab(body) {
       <button class="ww-btn" style="flex:1" id="ww-p-longrest" title="Ripristina PF, condizioni e slot su tutto il party">Riposo Lungo Party</button>
       <button class="ww-btn" style="flex:1" id="ww-p-rebuild" title="Elimina i vecchi attori/token del party e crea i 6 nuovi Token Smart puliti">Rigenera 6 PG</button>
     </div>
+    <button class="ww-btn block" id="ww-p-frame-all" style="margin-top:0" title="Applica subito la cornice tonda dorata con ritaglio volto a tutti i 6 token del Party">Incornicia 6 PG (Cornice Dorata)</button>
     ${PARTY_ROSTER.map(p => {
       const actor = findActorForPlayer(p.id);
       const tok = findTokenForPlayer(p.id);
@@ -2640,6 +3367,7 @@ function renderPartyTab(body) {
   body.querySelector('#ww-p-pull-all').onclick = () => applyAllFromFirebase();
   body.querySelector('#ww-p-longrest').onclick = () => openPartyLongRestDialog();
   body.querySelector('#ww-p-rebuild').onclick = () => openRebuildPartyDialog();
+  body.querySelector('#ww-p-frame-all').onclick = () => framePartyTokens({ force: true });
 
   body.querySelectorAll('.ww-token-card').forEach(card => {
     const pid = card.dataset.pid;
@@ -2727,6 +3455,7 @@ function renderRegiaTab(body) {
         <button class="ww-btn ${state.fogActive ? 'primary' : ''}" style="flex:1" id="ww-r-fog">Nebbia: ${state.fogActive ? 'ON' : 'Off'}</button>
       </div>
       <button class="ww-btn danger block" id="ww-r-stopfx" style="margin-top:5px">Ferma Tutti gli FX Persistenti</button>
+      <button class="ww-btn block" id="ww-r-frame-sel" style="margin-top:5px" title="Applica la cornice tonda dorata ai token attualmente selezionati sulla mappa">Incornicia Token Selezionato</button>
     </div>
   `;
 
@@ -2780,6 +3509,7 @@ function renderRegiaTab(body) {
       renderConsoleBody();
     }
   };
+  body.querySelector('#ww-r-frame-sel').onclick = () => frameSelectedTokens();
 }
 
 function renderConsoleBody() {
@@ -3224,6 +3954,15 @@ Hooks.once('init', () => {
     range: { min: 0, max: 1, step: 0.05 },
     default: 0.8,
   });
+
+  game.settings.register(MODULE_ID, 'autoFrameTokens', {
+    name: 'Cornice tonda dorata automatica sui nuovi token',
+    hint: 'Formatta automaticamente con cornice circolare dorata e ritaglio volto qualsiasi nuovo personaggio, PNG o token inserito.',
+    scope: 'world',
+    config: true,
+    type: Boolean,
+    default: true,
+  });
 });
 
 // Supporta sia v11/v12 (Array) sia v13 (Record/Object)
@@ -3251,7 +3990,17 @@ Hooks.on('getSceneControlButtons', (controls) => {
 
 // Hook Smart Tokens: aggiorna Firebase quando il GM modifica PF o Ispirazione su un token/attore Foundry
 Hooks.on('updateActor', (actor, changes) => {
-  if (!game.user?.isGM || getSetting('smartTokensSync') === false) return;
+  if (!game.user?.isGM) return;
+
+  // Auto-incornicia se l'utente cambia l'immagine di un Attore con una nuova non ancora incorniciata
+  if (getSetting('autoFrameTokens') !== false) {
+    const newImg = changes?.img || changes?.prototypeToken?.texture?.src;
+    if (newImg && !isAlreadyFramedSrc(newImg) && !isDefaultPlaceholderSrc(newImg)) {
+      setTimeout(() => frameActorAndToken(actor, null, { force: false }), 150);
+    }
+  }
+
+  if (getSetting('smartTokensSync') === false) return;
   const pid = getPlayerIdForActor(actor);
   if (!pid) return;
 
@@ -3303,6 +4052,22 @@ Hooks.on('deleteCombat', () => { if (game.user?.isGM) pushCombatState(null); });
 Hooks.on('createCombatant', (c) => onCombatChanged(c?.combat));
 Hooks.on('updateCombatant', (c) => onCombatChanged(c?.combat));
 Hooks.on('deleteCombatant', (c) => onCombatChanged(c?.combat));
+
+// Auto-incornicia qualsiasi nuovo Attore o Token aggiunto in futuro
+Hooks.on('createActor', (actor) => {
+  if (!game.user?.isGM || getSetting('autoFrameTokens') === false) return;
+  const src = actor?.prototypeToken?.texture?.src || actor?.img;
+  if (!src || isAlreadyFramedSrc(src) || isDefaultPlaceholderSrc(src)) return;
+  setTimeout(() => frameActorAndToken(actor, null, { force: false }), 250);
+});
+
+Hooks.on('createToken', (tokenDoc) => {
+  if (!game.user?.isGM || getSetting('autoFrameTokens') === false) return;
+  if (tokenDoc?.getFlag?.(MODULE_ID, 'isRobertSoul')) return;
+  const src = tokenDoc?.texture?.src;
+  if (!src || isAlreadyFramedSrc(src) || isDefaultPlaceholderSrc(src)) return;
+  setTimeout(() => frameActorAndToken(tokenDoc.actor || null, tokenDoc, { force: false }), 250);
+});
 
 // Rinfresca stato collegamento token quando si cambia scena
 Hooks.on('canvasReady', () => {
