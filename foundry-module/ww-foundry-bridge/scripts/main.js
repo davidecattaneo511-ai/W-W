@@ -1516,25 +1516,10 @@ function openPartyLongRestDialog() {
 }
 
 // =========================================================
-// Feature 6: Cornice Tonda Dorata Automatica per Token (Canvas 512x512)
+// Feature 6: Cornice Quadrata Dorata Automatica per Token (Canvas 512x512)
 // =========================================================
-const FRAMED_TOKENS_DIR = `modules/${MODULE_ID}/assets/tokens/framed`;
-const MONSTER_ART_DIR = `modules/${MODULE_ID}/assets/monsters`;
-
-const MONSTER_ART_ALIASES = [
-  ['fiammagranchio', 'fiammagranchio.webp'],
-  ['granchio di fuoco', 'fiammagranchio.webp'],
-  ['fire crab', 'fiammagranchio.webp'],
-  ['tarantola', 'tarantola.webp'],
-  ['acromantula', 'tarantola.webp'],
-  ['cobra', 'cobra_dagli_occhiali.webp'],
-  ['serpente', 'cobra_dagli_occhiali.webp'],
-  ['runespoor', 'cobra_dagli_occhiali.webp'],
-  ['gufo', 'gufo_di_palude.webp'],
-  ['civetta', 'gufo_di_palude.webp'],
-  ['barbagianni', 'gufo_di_palude.webp'],
-  ['geco', 'geco_leopardino.webp'],
-];
+const FRAMED_TOKENS_DIR = 'ww-tokens';
+const MONSTER_EMPTY_FRAME_SRC = `modules/${MODULE_ID}/assets/tokens/monster_frame_gold.svg`;
 
 function slugifyToken(str) {
   return norm(str || 'token')
@@ -1545,12 +1530,12 @@ function slugifyToken(str) {
 
 function isAlreadyFramedSrc(src) {
   const s = String(src || '');
-  return !s || s.includes('/assets/tokens/framed/') || s.startsWith('data:');
+  return !s || s.startsWith(`${FRAMED_TOKENS_DIR}/`) || s.includes(`/${FRAMED_TOKENS_DIR}/`) || s.includes('monster_frame_gold.svg') || s.startsWith('data:');
 }
 
 function isDefaultPlaceholderSrc(src) {
   const s = String(src || '').toLowerCase();
-  return !s || s.includes('mystery-man') || s.endsWith('svg');
+  return !s || s.includes('mystery-man') || s.endsWith('.svg');
 }
 
 function loadImgEl(url) {
@@ -1565,96 +1550,84 @@ function loadImgEl(url) {
   });
 }
 
-function drawOrnateCircularRing(ctx, size, style = 'gold') {
-  const cx = size / 2;
-  const cy = size / 2;
-  const outerR = size * 0.485;
-  const innerR = size * 0.422;
-  const midR = (outerR + innerR) / 2;
-  const ringW = outerR - innerR;
+function strokeRoundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+}
 
+function drawOrnateSquareFrame(ctx, size, style = 'gold') {
   const palettes = {
     gold: {
-      stops: ['#fff3c4', '#d4af37', '#7c5712', '#f7df87', '#6b490c', '#e5c158'],
+      stops: ['#fff4c4', '#d4af37', '#8a6012', '#f7df87', '#704c0c', '#e8c45a'],
       innerAccent: '#fce9a6',
-      outerStroke: '#2b1d07',
-      gemFill: '#fff6d1',
-      gemStroke: '#5e3f09',
+      outerStroke: '#1b1104',
+      cornerFill: '#f4d57b',
+      cornerStroke: '#2a1b06',
     },
     ghost: {
       stops: ['#f0f9ff', '#7dd3fc', '#1e3a5f', '#bae6fd', '#0f2942', '#93c5fd'],
       innerAccent: '#e0f2fe',
       outerStroke: '#0b192c',
-      gemFill: '#e0f2fe',
-      gemStroke: '#1e3a5f',
-    },
-    hostile: {
-      stops: ['#f7d996', '#b88628', '#5c1414', '#d9a441', '#450a0a', '#c99738'],
-      innerAccent: '#dc2626',
-      outerStroke: '#1f0909',
-      gemFill: '#ef4444',
-      gemStroke: '#450a0a',
+      cornerFill: '#bae6fd',
+      cornerStroke: '#1e3a5f',
     },
   };
   const pal = palettes[style] || palettes.gold;
 
-  // Ombra esterna morbida
+  // Bordo scuro esterno per contrasto su qualsiasi mappa
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-  ctx.shadowColor = 'rgba(0,0,0,0.65)';
-  ctx.shadowBlur = size * 0.025;
-  ctx.lineWidth = size * 0.012;
+  strokeRoundRect(ctx, 8, 8, size - 16, size - 16, 18);
+  ctx.lineWidth = 14;
   ctx.strokeStyle = pal.outerStroke;
   ctx.stroke();
-  ctx.restore();
 
-  // Fascia metallica principale con gradiente diagonale
-  const grad = ctx.createLinearGradient(size * 0.12, size * 0.08, size * 0.88, size * 0.92);
+  // Fascia metallica dorata principale (identica a monster_frame_gold.svg)
+  const grad = ctx.createLinearGradient(0, 0, size, size);
   pal.stops.forEach((col, i) => grad.addColorStop(i / (pal.stops.length - 1), col));
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, midR, 0, Math.PI * 2);
-  ctx.lineWidth = ringW;
+  strokeRoundRect(ctx, 24, 24, size - 48, size - 48, 12);
+  ctx.lineWidth = 30;
   ctx.strokeStyle = grad;
   ctx.stroke();
 
-  // Filetto esterno scuro
-  ctx.beginPath();
-  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
-  ctx.lineWidth = size * 0.008;
-  ctx.strokeStyle = pal.outerStroke;
+  // Bordo scuro interno
+  strokeRoundRect(ctx, 40, 40, size - 80, size - 80, 6);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = pal.cornerStroke;
   ctx.stroke();
 
-  // Filetto interno scuro + riflesso luminoso interno
-  ctx.beginPath();
-  ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
-  ctx.lineWidth = size * 0.01;
-  ctx.strokeStyle = pal.outerStroke;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, innerR + size * 0.007, 0, Math.PI * 2);
-  ctx.lineWidth = size * 0.005;
+  // Filetto luminoso interno
+  strokeRoundRect(ctx, 45, 45, size - 90, size - 90, 4);
+  ctx.lineWidth = 2.5;
   ctx.strokeStyle = pal.innerAccent;
   ctx.stroke();
 
-  // 4 piccoli rombi cardinali (N, E, S, O) sulla cornice
-  const gemR = ringW * 0.28;
-  for (let i = 0; i < 4; i++) {
-    const ang = (i * Math.PI) / 2;
-    const gx = cx + Math.cos(ang) * midR;
-    const gy = cy + Math.sin(ang) * midR;
-    ctx.save();
-    ctx.translate(gx, gy);
-    ctx.rotate(ang + Math.PI / 4);
-    ctx.fillStyle = pal.gemFill;
-    ctx.strokeStyle = pal.gemStroke;
-    ctx.lineWidth = size * 0.004;
-    ctx.fillRect(-gemR, -gemR, gemR * 2, gemR * 2);
-    ctx.strokeRect(-gemR, -gemR, gemR * 2, gemR * 2);
-    ctx.restore();
+  // 4 borchie dorate ai vertici
+  const corners = [
+    [10, 10],
+    [size - 48, 10],
+    [10, size - 48],
+    [size - 48, size - 48],
+  ];
+  for (const [cx, cy] of corners) {
+    strokeRoundRect(ctx, cx, cy, 38, 38, 6);
+    ctx.fillStyle = pal.cornerFill;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = pal.cornerStroke;
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -1669,13 +1642,14 @@ async function uploadCanvasToken(canvasEl, fileName) {
     await FP.createDirectory('data', FRAMED_TOKENS_DIR);
   } catch {}
   const res = await FP.upload('data', FRAMED_TOKENS_DIR, file, {}, { notify: false });
-  return res?.path || `${FRAMED_TOKENS_DIR}/${fileName}`;
+  if (!res?.path) throw new Error(`Upload fallito per ${fileName}`);
+  return res.path;
 }
 
 async function frameImageToCircularToken(srcUrl, { style = 'gold', slug = '' } = {}) {
   if (!srcUrl) return null;
   if (isAlreadyFramedSrc(srcUrl)) return srcUrl;
-  const cacheKey = `${srcUrl}|${style}`;
+  const cacheKey = `${srcUrl}|sq|${style}`;
   if (state.framedCache.has(cacheKey)) return state.framedCache.get(cacheKey);
 
   try {
@@ -1685,54 +1659,41 @@ async function frameImageToCircularToken(srcUrl, { style = 'gold', slug = '' } =
     cv.width = size;
     cv.height = size;
     const ctx = cv.getContext('2d');
-    const cx = size / 2;
-    const cy = size / 2;
-    const clipR = size * 0.43;
-    const innerD = clipR * 2;
+    const pad = 42;
+    const inner = size - pad * 2;
 
-    // Sfondo circolare scuro caldo (utile per PNG trasparenti)
+    // Ritaglio quadrato arrotondato interno alla cornice dorata
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, clipR, 0, Math.PI * 2);
+    strokeRoundRect(ctx, pad, pad, inner, inner, 6);
     ctx.clip();
 
-    const bg = ctx.createRadialGradient(cx, cy * 0.85, size * 0.05, cx, cy, clipR);
+    // Sfondo scuro caldo dietro eventuali trasparenze
+    const bg = ctx.createRadialGradient(size / 2, size * 0.42, 20, size / 2, size / 2, inner * 0.72);
     bg.addColorStop(0, '#2a2117');
     bg.addColorStop(1, '#0e0b08');
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, size, size);
+    ctx.fillRect(pad, pad, inner, inner);
 
-    // Ritaglio "cover" centrato sul volto: per ritratti verticali sposta il focus verso l'alto (22%)
+    // Ritaglio "cover" centrato sul volto (bias alto sui ritratti verticali)
     const iw = img.naturalWidth || img.width || 1;
     const ih = img.naturalHeight || img.height || 1;
-    const scale = Math.max(innerD / iw, innerD / ih) * 1.04;
+    const scale = Math.max(inner / iw, inner / ih) * 1.03;
     const dw = iw * scale;
     const dh = ih * scale;
-    const dx = cx - dw / 2;
-    let dy;
-    if (ih > iw * 1.08) {
-      // Ritratto verticale: inquadra viso/spalle
-      dy = (cy - clipR) - (dh - innerD) * 0.22;
-    } else {
-      // Quadrato o orizzontale: centrato (leggermente alto)
-      dy = (cy - clipR) - (dh - innerD) * 0.42;
-    }
+    const dx = size / 2 - dw / 2;
+    const dy = (ih > iw * 1.08)
+      ? pad - (dh - inner) * 0.20
+      : pad - (dh - inner) * 0.42;
+
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, dx, dy, dw, dh);
-
-    // Leggera vignettatura interna per fondere bene la cornice dorata
-    const vig = ctx.createRadialGradient(cx, cy, clipR * 0.78, cx, cy, clipR);
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(0,0,0,0.42)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, size, size);
     ctx.restore();
 
-    drawOrnateCircularRing(ctx, size, style);
+    drawOrnateSquareFrame(ctx, size, style);
 
     const safeSlug = slugifyToken(slug || srcUrl.split('/').pop().replace(/\.[^.]+$/, ''));
-    const uploadedPath = await uploadCanvasToken(cv, `${safeSlug}_${style}.webp`);
+    const uploadedPath = await uploadCanvasToken(cv, `${safeSlug}_sq_${style}.webp`);
     state.framedCache.set(cacheKey, uploadedPath);
     return uploadedPath;
   } catch (e) {
@@ -1859,11 +1820,7 @@ async function frameActorAndToken(actor, tokenDoc = null, { force = false, style
     return currentTokSrc;
   }
 
-  const resolvedStyle = style || (
-    isSoul ? 'ghost'
-    : (actor?.type === 'npc' && (tokenDoc?.disposition === -1 || actor?.prototypeToken?.disposition === -1)) ? 'hostile'
-    : 'gold'
-  );
+  const resolvedStyle = style || (isSoul ? 'ghost' : 'gold');
 
   state.framingInProgress.add(key);
   try {
@@ -1907,7 +1864,7 @@ async function frameActorAndToken(actor, tokenDoc = null, { force = false, style
 }
 
 async function framePartyTokens({ force = true, silent = false } = {}) {
-  if (!silent) ui.notifications?.info('Applicazione cornice tonda dorata ai 6 token del Party...');
+  if (!silent) ui.notifications?.info('Applicazione cornice quadrata dorata ai 6 token del Party...');
   let count = 0;
   for (const p of PARTY_ROSTER) {
     const actor = findActorForPlayer(p.id);
@@ -1947,7 +1904,10 @@ async function framePartyTokens({ force = true, silent = false } = {}) {
       if (soulTok?.document) await soulTok.document.update({ 'texture.src': gf });
     }
   }
-  if (!silent) ui.notifications?.info(`Cornice tonda dorata applicata a ${count}/6 token del Party!`);
+  if (!silent) {
+    if (count > 0) ui.notifications?.info(`Cornice quadrata dorata applicata a ${count}/6 token del Party!`);
+    else ui.notifications?.error('Errore salvataggio cornice dorata (controlla F12).');
+  }
 }
 
 async function frameSelectedTokens() {
@@ -1961,7 +1921,7 @@ async function frameSelectedTokens() {
     const res = await frameActorAndToken(tok.actor || null, tok.document, { force: true });
     if (res) done++;
   }
-  ui.notifications?.info(done ? `Incorniciati ${done} token con cornice tonda dorata!` : 'Nessun token compatibile incorniciato (verifica che abbia un\'immagine valida).');
+  ui.notifications?.info(done ? `Incorniciati ${done} token con cornice quadrata dorata!` : 'Nessun token compatibile incorniciato (verifica che abbia un\'immagine valida).');
 }
 
 // =========================================================
@@ -2063,58 +2023,9 @@ function buildMonsterBioHtml(m) {
   return rows.join('');
 }
 
-function normalizeFoundryImageUrl(url) {
-  const s = String(url || '').trim();
-  if (!s) return '';
-  if (/static\.wikia\.nocookie\.net/i.test(s)) {
-    return s.replace(/\/revision\/latest.*$/i, '').split('?')[0];
-  }
-  return s.split('?')[0];
-}
-
-function hasValidFoundryImgExt(url) {
-  const clean = String(url || '').split('?')[0];
-  return /\.(webp|png|jpe?g|gif|svg|avif|webm)$/i.test(clean);
-}
-
-async function resolveMonsterArtPath(m) {
-  const localCandidates = [];
-  const rawRemote = (m.img && /^https?:\/\//i.test(String(m.img))) ? String(m.img) : null;
-  const remoteUrl = rawRemote ? normalizeFoundryImageUrl(rawRemote) : null;
-  if (m.img && !rawRemote) {
-    const file = String(m.img).split('/').pop();
-    if (file) localCandidates.push(`${MONSTER_ART_DIR}/${file}`);
-  }
-  const slug = slugifyToken(m.Name || 'mostro');
-  localCandidates.push(`${MONSTER_ART_DIR}/${slug}.webp`);
-  if (m.OriginalName) localCandidates.push(`${MONSTER_ART_DIR}/${slugifyToken(m.OriginalName)}.webp`);
-
-  const nName = norm(`${m.Name || ''} ${m.OriginalName || ''}`);
-  for (const [kw, fname] of MONSTER_ART_ALIASES) {
-    if (nName.includes(kw)) {
-      localCandidates.push(`${MONSTER_ART_DIR}/${fname}`);
-      break;
-    }
-  }
-
-  for (const path of localCandidates) {
-    if (await checkFileExists(path)) {
-      const framed = await frameImageToCircularToken(path, { style: 'hostile', slug: `mon_${slug}` });
-      return { origImg: path, tokenImg: framed || path };
-    }
-  }
-
-  // Se arriva un URL Fandom / Wikipedia dal Bestiario:
-  // 1) ripulisce /revision/latest così l'estensione (.png/.jpg/.webp) è valida per Foundry;
-  // 2) prova a incorniciarlo in locale (.webp);
-  // 3) se CORS blocca il canvas, usa l'URL pulito diretto (sempre con estensione valida!).
-  if (remoteUrl && hasValidFoundryImgExt(remoteUrl)) {
-    const framed = await frameImageToCircularToken(remoteUrl, { style: 'hostile', slug: `mon_${slug}` });
-    return { origImg: remoteUrl, tokenImg: framed || remoteUrl };
-  }
-
-  const medallion = await createMonsterMedallionToken(m.Name || 'Creatura', m.Challenge ?? '', 'hostile');
-  return { origImg: medallion || 'icons/svg/mystery-man.svg', tokenImg: medallion || 'icons/svg/mystery-man.svg' };
+async function resolveMonsterArtPath() {
+  // Base quadrata dorata vuota (trasparente al centro) per poggiare sopra la miniatura fisica
+  return { origImg: MONSTER_EMPTY_FRAME_SRC, tokenImg: MONSTER_EMPTY_FRAME_SRC };
 }
 
 async function spawnBestiaryMonster(monster, count = 1) {
@@ -2194,11 +2105,14 @@ async function spawnBestiaryMonster(monster, count = 1) {
       },
     };
     actor = await Actor.create(actorData);
-  } else if (actor.prototypeToken?.texture?.src !== tokenImg) {
+  } else if (actor.img !== origImg || actor.prototypeToken?.texture?.src !== tokenImg) {
     state.framingInProgress.add(actor.id);
     try {
       await actor.update({
+        img: origImg,
         'prototypeToken.texture.src': tokenImg,
+        'prototypeToken.width': sz.squares,
+        'prototypeToken.height': sz.squares,
         [`flags.${MODULE_ID}.framedSrc`]: tokenImg,
       });
     } finally {
@@ -3973,8 +3887,8 @@ Hooks.once('init', () => {
   });
 
   game.settings.register(MODULE_ID, 'autoFrameTokens', {
-    name: 'Cornice tonda dorata automatica sui nuovi token',
-    hint: 'Formatta automaticamente con cornice circolare dorata e ritaglio volto qualsiasi nuovo personaggio, PNG o token inserito.',
+    name: 'Cornice quadrata dorata automatica sui nuovi token',
+    hint: 'Formatta automaticamente con cornice quadrata dorata qualsiasi nuovo personaggio, PNG o token inserito.',
     scope: 'world',
     config: true,
     type: Boolean,
@@ -4126,4 +4040,16 @@ Hooks.once('ready', async () => {
   }
   mountConsole();
   connectBridge();
+  // Applica automaticamente la cornice quadrata dorata ai 6 PG se non ancora aggiornati
+  setTimeout(() => {
+    if (getSetting('autoFrameTokens') === false) return;
+    const needsFrame = PARTY_ROSTER.some(p => {
+      const a = findActorForPlayer(p.id);
+      const t = findTokenForPlayer(p.id);
+      const aSrc = a?.prototypeToken?.texture?.src || '';
+      const tSrc = t?.document?.texture?.src || '';
+      return (a && !aSrc.includes('_sq_gold.webp')) || (t && !tSrc.includes('_sq_gold.webp'));
+    });
+    if (needsFrame) framePartyTokens({ force: true, silent: false });
+  }, 1200);
 });

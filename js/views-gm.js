@@ -267,37 +267,6 @@
     });
   }
 
-  const MONSTER_IMG_ALIASES = [
-    ['fiammagranchio', 'assets/pets/fiammagranchio.webp'],
-    ['granchio di fuoco', 'assets/pets/fiammagranchio.webp'],
-    ['fire crab', 'assets/pets/fiammagranchio.webp'],
-    ['tarantola', 'assets/pets/tarantola.webp'],
-    ['acromantula', 'assets/pets/tarantola.webp'],
-    ['cobra', 'assets/pets/cobra_dagli_occhiali.webp'],
-    ['serpente', 'assets/pets/cobra_dagli_occhiali.webp'],
-    ['runespoor', 'assets/pets/cobra_dagli_occhiali.webp'],
-    ['gufo', 'assets/pets/gufo_di_palude.webp'],
-    ['civetta', 'assets/pets/gufo_di_palude.webp'],
-    ['barbagianni', 'assets/pets/gufo_di_palude.webp'],
-    ['geco', 'assets/pets/geco_leopardino.webp'],
-  ];
-
-  function monsterImage(m) {
-    if (!m) return '';
-    if (m.img) return m.img;
-    const n = String(`${m.Name || ''} ${m.OriginalName || ''}`)
-      .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    for (const [kw, path] of MONSTER_IMG_ALIASES) {
-      if (n.includes(kw)) return path;
-    }
-    const fandomUrl = window.WW_MONSTER_IMAGES?.[m.Name];
-    if (fandomUrl) return fandomUrl;
-    const slug = String(m.Name || '')
-      .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-    return slug ? `assets/monsters/${slug}.webp` : '';
-  }
-
   function allMonstersList() {
     const ww = (window.WW_GM?.monsters || []).map(m => ({ ...m, Source: m.Source || 'W&W' }));
     const gg = (window.WW_MONSTERS_GG || []).map(m => ({ ...m, Source: m.Source || 'Grimoire Games' }));
@@ -357,23 +326,18 @@
 
       <section class="card">
         <h2>Libro Mostro dei Mostri (${list.length})</h2>
-        ${list.slice(0, 250).map((m, i) => {
-          const thumb = monsterImage(m);
-          return `
+        ${list.slice(0, 250).map((m, i) => `
           <div class="item">
-            ${thumb
-              ? `<img src="${esc(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:38px;height:38px;border-radius:50%;object-fit:cover;object-position:center 22%;border:2px solid #c9a24b;flex-shrink:0;background:#1a130c" onerror="this.style.display='none'">`
-              : `<div class="lvlbadge" style="font-size:.72rem">${esc(m.Challenge ?? '—')}</div>`}
+            <div class="lvlbadge" style="font-size:.72rem">${esc(m.Challenge ?? '—')}</div>
             <div class="main" data-mon-i="${i}">
               <b>${esc(m.Name)} <span class="chip ${m.Source === 'Grimoire Games' ? 'bonus-tag' : 'sch-tag'}" style="font-size:.6rem;padding:1px 5px">${m.Source === 'Grimoire Games' ? 'Grimoire G.' : 'W&amp;W'}</span></b>
-              <div class="sub">GS ${esc(m.Challenge ?? '—')} · ${esc(m.Size || '')}${m.Type ? ' · ' + esc(m.Type) : ''} · CA ${esc(m.AC ?? '—')} · PF ${esc(m.HP ?? '—')}</div>
+              <div class="sub">${esc(m.Size || '')}${m.Type ? ' · ' + esc(m.Type) : ''} · CA ${esc(m.AC ?? '—')} · PF ${esc(m.HP ?? '—')}</div>
             </div>
             <div class="row" style="gap:4px">
-              ${foundryOn ? `<button class="btn sm" data-mon-spawn="${i}" title="Evoca subito sulla mappa Foundry con token e statistiche">+ Mappa</button>` : ''}
+              ${foundryOn ? `<button class="btn sm" data-mon-spawn="${i}" title="Evoca subito sulla mappa Foundry con base quadrata dorata e statistiche">+ Mappa</button>` : ''}
               <button class="btn sm ghost" data-mon-add="${i}" title="Aggiungi a Iniziativa">+ Duello</button>
             </div>
-          </div>`;
-        }).join('') || '<div class="empty">Nessuna creatura trovata.</div>'}
+          </div>`).join('') || '<div class="empty">Nessuna creatura trovata.</div>'}
       </section>
     `;
 
@@ -399,8 +363,7 @@
     root.querySelectorAll('[data-mon-spawn]').forEach(b => b.onclick = () => {
       const m = list[+b.dataset.monSpawn];
       if (!m) return;
-      const img = monsterImage(m);
-      window.FoundryBridge?.spawnMonster?.(img ? { ...m, img } : m, 1);
+      window.FoundryBridge?.spawnMonster?.(m, 1);
     });
     root.querySelectorAll('[data-mon-add]').forEach(b => b.onclick = () => {
       const m = list[+b.dataset.monAdd];
@@ -438,16 +401,11 @@
       return `<div class="stat"><div class="v">${esc(v ?? '—')}</div><div class="l">${it}${modTxt}</div></div>`;
     }).join('');
 
-    const monImg = monsterImage(m);
     const foundryOn = !!window.FoundryBridge?.isConnected?.();
 
     openModal({
       title: m.Name,
       body: `
-        ${monImg ? `
-          <div style="display:flex;justify-content:center;margin:2px 0 10px">
-            <img src="${esc(monImg)}" alt="${esc(m.Name)}" referrerpolicy="no-referrer" style="width:120px;height:120px;border-radius:50%;object-fit:cover;object-position:center 22%;border:3px solid #d4af37;box-shadow:0 4px 14px rgba(0,0,0,.45)" onerror="this.parentElement.style.display='none'">
-          </div>` : ''}
         <div class="row wrap" style="gap:6px;margin-bottom:8px;align-items:center">
           <span class="chip ${m.Source === 'Grimoire Games' ? 'bonus-tag' : 'sch-tag'}">${m.Source === 'Grimoire Games' ? 'Grimoire Games · Adattato W&amp;W' : 'Wands &amp; Wizards'}</span>
           <span class="small muted">${esc(m.Size || '')}${m.Type ? ' · ' + esc(m.Type) : ''} · GS ${esc(m.Challenge ?? '—')}</span>
@@ -493,9 +451,9 @@
           openMonsterModal(alts[+b.dataset.altMon], all);
         });
         const sp1 = modEl.querySelector('#monSpawn1');
-        if (sp1) sp1.onclick = () => window.FoundryBridge?.spawnMonster?.(monImg ? { ...m, img: monImg } : m, 1);
+        if (sp1) sp1.onclick = () => window.FoundryBridge?.spawnMonster?.(m, 1);
         const sp3 = modEl.querySelector('#monSpawn3');
-        if (sp3) sp3.onclick = () => window.FoundryBridge?.spawnMonster?.(monImg ? { ...m, img: monImg } : m, 3);
+        if (sp3) sp3.onclick = () => window.FoundryBridge?.spawnMonster?.(m, 3);
       },
     });
   }

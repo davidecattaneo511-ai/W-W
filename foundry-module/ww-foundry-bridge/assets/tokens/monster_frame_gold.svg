@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="goldFrame" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff4c4"/>
+      <stop offset="22%" stop-color="#d4af37"/>
+      <stop offset="48%" stop-color="#8a6012"/>
+      <stop offset="72%" stop-color="#f7df87"/>
+      <stop offset="88%" stop-color="#704c0c"/>
+      <stop offset="100%" stop-color="#e8c45a"/>
+    </linearGradient>
+    <linearGradient id="goldCorner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fff8d6"/>
+      <stop offset="50%" stop-color="#e2bc4b"/>
+      <stop offset="100%" stop-color="#7c5610"/>
+    </linearGradient>
+  </defs>
+  <!-- Ombra/bordo scuro esterno per massimo contrasto su qualsiasi mappa -->
+  <rect x="8" y="8" width="496" height="496" rx="18" ry="18" fill="none" stroke="#1b1104" stroke-width="14"/>
+  <!-- Cornice metallica dorata principale (vuota al centro) -->
+  <rect x="24" y="24" width="464" height="464" rx="12" ry="12" fill="none" stroke="url(#goldFrame)" stroke-width="30"/>
+  <!-- Bordo scuro interno -->
+  <rect x="40" y="40" width="432" height="432" rx="6" ry="6" fill="none" stroke="#2a1b06" stroke-width="6"/>
+  <!-- Filetto luminoso interno dorato -->
+  <rect x="45" y="45" width="422" height="422" rx="4" ry="4" fill="none" stroke="#fce9a6" stroke-width="2.5" opacity="0.9"/>
+  <!-- Borchie / angoli decorativi ai 4 vertici -->
+  <rect x="10" y="10" width="38" height="38" rx="6" fill="url(#goldCorner)" stroke="#2a1b06" stroke-width="4"/>
+  <rect x="464" y="10" width="38" height="38" rx="6" fill="url(#goldCorner)" stroke="#2a1b06" stroke-width="4"/>
+  <rect x="10" y="464" width="38" height="38" rx="6" fill="url(#goldCorner)" stroke="#2a1b06" stroke-width="4"/>
+  <rect x="464" y="464" width="38" height="38" rx="6" fill="url(#goldCorner)" stroke="#2a1b06" stroke-width="4"/>
+</svg>
