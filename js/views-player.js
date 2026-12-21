@@ -792,10 +792,11 @@
         </button>` : `<div class="small muted center" style="margin:4px 0 10px">Equipaggia il Violino per suonarlo sul tavolo.</div>`) : ''}
       ${isDelum && window.FoundryBridge?.isConnected?.() ? (it.equipped ? `
         <div class="divider">Usa Deluminatore sulla Mappa</div>
-        <div class="grid2" style="margin:6px 0 10px">
-          <button class="btn sm ghost" id="dtDelumAbsorb">Assorbi Luce</button>
+        <div class="grid2" style="margin:6px 0 6px">
+          <button class="btn sm ghost" id="dtDelumAbsorb">Assorbi 1 Luce</button>
           <button class="btn sm house" id="dtDelumRelease">Rilascia Luce</button>
-        </div>` : `<div class="small muted center" style="margin:4px 0 10px">Equipaggia il Deluminatore per usarlo sulla mappa.</div>`) : ''}
+        </div>
+        <button class="btn sm block" id="dtDelumAbsorbAll" style="margin:0 0 10px">Assorbi Tutte le Luci (Stanza / 18 m)</button>` : `<div class="small muted center" style="margin:4px 0 10px">Equipaggia il Deluminatore per usarlo sulla mappa.</div>`) : ''}
       <dl class="kv">
         <dt>Categoria</dt><dd>${esc(it.cat || 'Oggetto')}</dd>
         <dt>Quantità</dt><dd>${qtyNum}</dd>
@@ -905,6 +906,13 @@
         if (delAbs) {
           delAbs.onclick = () => {
             window.FoundryBridge?.sendInstantDeluminator?.({ mode: 'absorb' });
+            closeModal();
+          };
+        }
+        const delAbsAll = m.querySelector('#dtDelumAbsorbAll');
+        if (delAbsAll) {
+          delAbsAll.onclick = () => {
+            window.FoundryBridge?.sendInstantDeluminator?.({ mode: 'absorb_all' });
             closeModal();
           };
         }
@@ -1379,7 +1387,8 @@
                 <div class="sub">Assorbi o rilascia una fonte di luce sulla mappa</div>
               </div>
               <div class="row nowrap" style="gap:4px">
-                <button class="btn sm ghost" id="actDelumAbs">Assorbi</button>
+                <button class="btn sm ghost" id="actDelumAbs">1 Luce</button>
+                <button class="btn sm" id="actDelumAbsAll">Tutte</button>
                 <button class="btn sm house" id="actDelumRel">Rilascia</button>
               </div>
             </div>` : ''}
@@ -1466,6 +1475,10 @@
     const actDR = root.querySelector('#actDelumRel');
     if (actDR) actDR.onclick = () => {
       window.FoundryBridge?.sendInstantDeluminator?.({ mode: 'release' });
+    };
+    const actDAA = root.querySelector('#actDelumAbsAll');
+    if (actDAA) actDAA.onclick = () => {
+      window.FoundryBridge?.sendInstantDeluminator?.({ mode: 'absorb_all' });
     };
     const spM = root.querySelector('#spMinus');
     if (spM) spM.onclick = () => { c.spUsed = Math.min(d.spMax, (c.spUsed || 0) + 1); app.save(); };

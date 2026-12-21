@@ -147,6 +147,7 @@ const state = {
   quickSchool: 'Charm',
   quickMode: 'auto',
   fogActive: false,
+  brazierFlamesOn: false,
   absorbedLights: [],
   overlayDuration: 10,
   overlayTitle: '',
@@ -1298,14 +1299,98 @@ async function extinguishAllLumos() {
 async function runDeluminatorAction(action) {
   const caster = getCasterToken(action.character) || findTokenForPlayer('p2');
   const isRelease = action.mode === 'release' || /rilasc/i.test(`${action.name} ${action.sub || ''} ${action.note || ''}`);
+  const isAbsorbAll = action.mode === 'absorb_all' || /tutt/i.test(`${action.name} ${action.sub || ''}`);
 
-  // Trova la luce ambientale da spegnere (Assorbi) o da riaccendere (Rilascia)
   const lights = canvas?.lighting?.placeables || [];
+  const gridPx = canvas?.grid?.size || 75;
+  const maxOutdoorPx = 12 * gridPx; // ~18 metri all'aperto
+
+  const isBlockedByWall = (fromPt, toPt) => {
+    try {
+      const backend = globalThis.CONFIG?.Canvas?.polygonBackends?.light;
+      if (backend?.testCollision) {
+        return !!backend.testCollision(fromPt, toPt, { type: 'light', mode: 'any' });
+      }
+    } catch {}
+    return false;
+  };
+
+  // MODALITÀ "ASSORBI TUTTE LE LUCI" (solo stanza al chiuso / entro 18 m in vista all'aperto) + Luci Smart reali OFF
+  if (isAbsorbAll && !isRelease) {
+    const lit = lights.filter(l => {
+      if (l.document.hidden) return false;
+      if (!caster) return true;
+      const dist = Math.hypot(l.x - caster.center.x, l.y - caster.center.y);
+      if (dist > maxOutdoorPx) return false;
+      return !isBlockedByWall(caster.center, { x: l.x, y: l.y });
+    });
+
+    if (hasSequencer() && caster) {
+      const seq = new globalThis.Sequence();
+      const streamFile = pickFirstValidFile(['jb2a.energy_strands.range.standard.purple.01', 'jb2a.guiding_bolt.01.blueyellow']);
+      const orbFile = pickFirstValidFile(['jb2a.markers.light_orb.complete.blue', 'jb2a.glint.yellow.many']);
+      lit.forEach((l, idx) => {
+        if (streamFile) {
+          seq.effect().file(streamFile).atLocation({ x: l.x, y: l.y }).stretchTo(caster).tint('#ffd97d').delay(idx * 70).origin(EFFECT_ORIGIN);
+        }
+      });
+      if (orbFile) {
+        seq.effect().file(orbFile).atLocation(caster).scaleToObject(1.7).tint('#ffd97d').delay(lit.length * 70 + 240).origin(EFFECT_ORIGIN);
+      }
+      seq.play();
+    }
+
+    await new Promise(r => setTimeout(r, Math.min(900, lit.length * 70 + 260)));
+
+    if (lit.length && canvas?.scene) {
+      await canvas.scene.updateEmbeddedDocuments('AmbientLight', lit.map(l => ({ _id: l.id, hidden: true })));
+      lit.forEach(l => {
+        if (!state.absorbedLights.includes(l.id)) state.absorbedLights.push(l.id);
+      });
+      ui.notifications?.info(`Deluminatore: assorbite tutte le ${lit.length} luci della zona/stanza!`);
+    } else if (canvas?.scene) {
+      await canvas.scene.update({ darkness: 0.9 }, { animateDarkness: 900 });
+      ui.notifications?.info('Deluminatore: la zona piomba nel buio.');
+    }
+    triggerSmartRoomLights(false);
+    return true;
+  }
+
+  // RILASCIO MULTIPLO (se erano state assorbite più luci insieme) + Luci Smart reali ON
+  if (isRelease && state.absorbedLights.length > 1 && canvas?.scene) {
+    const toRestore = [];
+    while (state.absorbedLights.length) {
+      const id = state.absorbedLights.pop();
+      const found = lights.find(l => l.id === id && l.document.hidden);
+      if (found) toRestore.push(found);
+    }
+    if (toRestore.length) {
+      if (hasSequencer() && caster) {
+        const seq = new globalThis.Sequence();
+        const streamFile = pickFirstValidFile(['jb2a.energy_strands.range.standard.purple.01', 'jb2a.guiding_bolt.01.blueyellow']);
+        const orbFile = pickFirstValidFile(['jb2a.markers.light_orb.complete.blue', 'jb2a.glint.yellow.many']);
+        if (orbFile) seq.effect().file(orbFile).atLocation(caster).scaleToObject(1.5).tint('#ffd97d').origin(EFFECT_ORIGIN);
+        toRestore.forEach((l, idx) => {
+          if (streamFile) {
+            seq.effect().file(streamFile).atLocation(caster).stretchTo({ x: l.x, y: l.y }).tint('#ffd97d').delay(120 + idx * 70).origin(EFFECT_ORIGIN);
+          }
+        });
+        seq.play();
+      }
+      await new Promise(r => setTimeout(r, 420));
+      await canvas.scene.updateEmbeddedDocuments('AmbientLight', toRestore.map(l => ({ _id: l.id, hidden: false })));
+      ui.notifications?.info(`Deluminatore: rilasciate ${toRestore.length} luci!`);
+      triggerSmartRoomLights(true);
+      return true;
+    }
+  }
+
+  // Trova la singola luce ambientale da spegnere (Assorbi) o da riaccendere (Rilascia)
   let targetLight = null;
   if (lights.length) {
     if (!isRelease) {
-      // ASSORBI: scegli la luce attualmente ACCESA (!hidden) più vicina a Robert
-      const lit = lights.filter(l => !l.document.hidden);
+      // ASSORBI: scegli la luce attualmente ACCESA (!hidden) più vicina a Robert (in linea di vista)
+      const lit = lights.filter(l => !l.document.hidden && (!caster || !isBlockedByWall(caster.center, { x: l.x, y: l.y })));
       if (lit.length) {
         lit.sort((a, b) => {
           if (!caster) return 0;
@@ -1314,7 +1399,6 @@ async function runDeluminatorAction(action) {
         targetLight = lit[0];
       }
     } else {
-      // RILASCIA: riprendi l'ultima luce assorbita (o la luce spenta più vicina)
       while (state.absorbedLights.length && !targetLight) {
         const lastId = state.absorbedLights.pop();
         const found = lights.find(l => l.id === lastId && l.document.hidden);
@@ -1377,6 +1461,7 @@ async function runDeluminatorAction(action) {
     if (nextHidden && !state.absorbedLights.includes(targetLight.id)) {
       state.absorbedLights.push(targetLight.id);
     }
+    if (isRelease) triggerSmartRoomLights(true);
     ui.notifications?.info(nextHidden ? 'Deluminatore: luce ambientale spenta e assorbita!' : 'Deluminatore: luce ambientale riaccesa!');
     return true;
   }
@@ -2633,6 +2718,84 @@ async function toggleCrannogLightGroup(groupName, { fxName = null, fxPoint = nul
   }
   ui.notifications?.info(nextHidden ? `Luci spente (${lights.length}).` : `Luci accese (${lights.length})!`);
   renderConsoleBody();
+}
+
+// =========================================================
+// Feature 9: Fiamme Violette Animate sui Bracieri + Luci Smart Fisiche (Hue / Webhook)
+// =========================================================
+const BRAZIER_GROUPS = new Set(['crannog_molo', 'crannog_villaggio', 'crannog_menhir']);
+
+function isBrazierLightDoc(lightDoc) {
+  if (!lightDoc) return false;
+  return BRAZIER_GROUPS.has(lightDoc.getFlag?.(MODULE_ID, 'wwLightGroup'));
+}
+
+async function syncSingleBrazierFlame(lightDoc) {
+  if (!hasSequencer() || !lightDoc) return;
+  const fxName = `ww_brazier_flame_${lightDoc.id}`;
+  await globalThis.Sequencer.EffectManager.endEffects({ name: fxName });
+  if (!state.brazierFlamesOn || lightDoc.hidden) return;
+  const flameFile = pickFirstValidFile([
+    'jb2a.campfire.03.01.loop.orange',
+    'jb2a.campfire.03.02.loop.orange',
+    'jb2a.bonfire.01.orange',
+  ]);
+  if (!flameFile) return;
+  new globalThis.Sequence()
+    .effect()
+    .file(flameFile)
+    .atLocation({ x: lightDoc.x, y: lightDoc.y })
+    .scale(0.18)
+    .filter('ColorMatrix', { hue: 245, saturate: 1.35 })
+    .opacity(0.92)
+    .persist(true)
+    .name(fxName)
+    .origin(EFFECT_ORIGIN)
+    .play();
+}
+
+async function syncAllBrazierFlames(sc = canvas?.scene) {
+  if (!hasSequencer() || !sc) return;
+  const braziers = Array.from(sc.lights || []).filter(isBrazierLightDoc);
+  for (const l of braziers) {
+    await syncSingleBrazierFlame(l);
+  }
+}
+
+async function toggleCrannogBrazierFlames() {
+  if (!hasSequencer()) {
+    ui.notifications?.warn('Sequencer + JB2A necessari per le fiamme animate.');
+    return;
+  }
+  state.brazierFlamesOn = !state.brazierFlamesOn;
+  await syncAllBrazierFlames(canvas?.scene);
+  ui.notifications?.info(state.brazierFlamesOn
+    ? 'Fiamme violette animate ACCESE su tutti i bracieri (collegate alle sorgenti di luce!).'
+    : 'Fiamme violette animate rimosse dai bracieri.');
+  renderConsoleBody();
+}
+
+async function triggerSmartRoomLights(turnOn) {
+  const on = !!turnOn;
+  // 1. Philips Hue Bridge locale (API REST sulla tua Wi-Fi)
+  const hueIp = String(getSetting('hueBridgeIp') || '').trim().replace(/\/+$/, '');
+  const hueKey = String(getSetting('hueApiKey') || '').trim();
+  const hueGroup = String(getSetting('hueGroupId') || '0').trim() || '0';
+  if (hueIp && hueKey) {
+    const base = /^https?:\/\//i.test(hueIp) ? hueIp : `http://${hueIp}`;
+    fetch(`${base}/api/${encodeURIComponent(hueKey)}/groups/${encodeURIComponent(hueGroup)}/action`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on }),
+    }).catch(e => console.warn(`[${MODULE_ID}] Errore Philips Hue:`, e));
+  }
+  // 2. Webhook generico (Presa Smart / Shelly / Home Assistant / IFTTT / Alexa Voice Monkey)
+  const whUrl = String(getSetting(on ? 'smartLightsOnUrl' : 'smartLightsOffUrl') || '').trim();
+  if (whUrl && /^https?:\/\//i.test(whUrl)) {
+    const method = whUrl.includes('?') ? 'GET' : 'POST';
+    fetch(whUrl, { method, mode: 'no-cors' })
+      .catch(e => console.warn(`[${MODULE_ID}] Errore Webhook Luci Smart:`, e));
+  }
 }
 
 async function toggleCrannogRoofs() {
@@ -4099,6 +4262,7 @@ function renderRegiaTab(body) {
         <button class="ww-btn primary" style="flex:1" id="ww-r-build-crannog" title="Crea o ricrea da zero le 3 scene del Crannog">Crea 3 Scene</button>
         <button class="ww-btn" style="flex:1" id="ww-r-repair-crannog" title="Rimuove i tile di distruzione e ripristina i muri senza toccare luci personalizzate né token">Ripara Scena</button>
       </div>
+      <button class="ww-btn ${state.brazierFlamesOn ? 'primary' : ''} block" id="ww-r-brazier-flames" style="margin-bottom:5px" title="Aggiunge o rimuove le fiamme violette animate sopra tutti i bracieri accesi (si spengono automaticamente col Deluminatore!)">Fiamme Bracieri: ${state.brazierFlamesOn ? 'ON (Violette)' : 'Off'}</button>
       ${(() => {
         const cloneLightBtn = body.querySelector('#ww-c-clone-light');
   if (cloneLightBtn) cloneLightBtn.onclick = () => cloneSelectedLightToCrannogBraziers();
@@ -4231,6 +4395,8 @@ function renderRegiaTab(body) {
   if (bCrannog) bCrannog.onclick = () => openRebuildCrannogDialog();
   const rCrannog = body.querySelector('#ww-r-repair-crannog');
   if (rCrannog) rCrannog.onclick = () => repairCurrentCrannogScene();
+  const fCrannog = body.querySelector('#ww-r-brazier-flames');
+  if (fCrannog) fCrannog.onclick = () => toggleCrannogBrazierFlames();
 
   const cloneLightBtn = body.querySelector('#ww-c-clone-light');
   if (cloneLightBtn) cloneLightBtn.onclick = () => cloneSelectedLightToCrannogBraziers();
@@ -4246,7 +4412,7 @@ function renderRegiaTab(body) {
     body.querySelector('#ww-c-hearth').onclick = () => toggleCrannogLightGroup('crannog_hearth', {
       fxName: 'ww_crannog_hearth_fx',
       fxPoint: { x: 992, y: 560 },
-      fxFile: ['jb2a.flames.01.orange', 'jb2a.fire_ring.500px.red'],
+      fxFile: ['jb2a.campfire.03.01.loop.orange', 'jb2a.bonfire.01.orange'],
       fxScale: 0.45,
     });
     body.querySelector('#ww-c-lights').onclick = () => toggleCrannogLightGroup('crannog_villaggio');
@@ -4718,6 +4884,51 @@ Hooks.once('init', () => {
     type: Boolean,
     default: true,
   });
+
+  game.settings.register(MODULE_ID, 'hueBridgeIp', {
+    name: 'Luci Smart · IP Bridge Philips Hue (opzionale)',
+    hint: 'Es. http://192.168.1.50 — usato quando il Deluminatore spegne/riaccende tutte le luci.',
+    scope: 'world',
+    config: true,
+    type: String,
+    default: '',
+  });
+
+  game.settings.register(MODULE_ID, 'hueApiKey', {
+    name: 'Luci Smart · API Key Philips Hue (opzionale)',
+    hint: 'Chiave locale del Bridge Philips Hue.',
+    scope: 'world',
+    config: true,
+    type: String,
+    default: '',
+  });
+
+  game.settings.register(MODULE_ID, 'hueGroupId', {
+    name: 'Luci Smart · ID Stanza/Gruppo Hue',
+    hint: '0 = tutte le luci Hue, oppure il numero della stanza (es. 1).',
+    scope: 'world',
+    config: true,
+    type: String,
+    default: '0',
+  });
+
+  game.settings.register(MODULE_ID, 'smartLightsOffUrl', {
+    name: 'Luci Smart · Webhook SPEGNI (Presa Smart / IFTTT / Home Assistant)',
+    hint: 'URL chiamato automaticamente quando il Deluminatore assorbe tutte le luci (es. Shelly, IFTTT, Voice Monkey, Home Assistant).',
+    scope: 'world',
+    config: true,
+    type: String,
+    default: '',
+  });
+
+  game.settings.register(MODULE_ID, 'smartLightsOnUrl', {
+    name: 'Luci Smart · Webhook ACCENDI (Presa Smart / IFTTT / Home Assistant)',
+    hint: 'URL chiamato automaticamente quando il Deluminatore rilascia le luci.',
+    scope: 'world',
+    config: true,
+    type: String,
+    default: '',
+  });
 });
 
 // Supporta sia v11/v12 (Array) sia v13 (Record/Object)
@@ -4824,9 +5035,13 @@ Hooks.on('createToken', (tokenDoc) => {
   setTimeout(() => frameActorAndToken(tokenDoc.actor || null, tokenDoc, { force: false }), 250);
 });
 
-// Memorizza l'ultima sorgente luminosa creata/modificata dal GM per "Clona Luce su Bracieri"
-Hooks.on('updateAmbientLight', (doc) => {
-  if (game.user?.isGM && doc?.id) state.lastEditedLightId = doc.id;
+// Memorizza l'ultima sorgente luminosa creata/modificata dal GM + sincronizza fiamme animate sui bracieri
+Hooks.on('updateAmbientLight', (doc, changes) => {
+  if (!game.user?.isGM) return;
+  if (doc?.id) state.lastEditedLightId = doc.id;
+  if (state.brazierFlamesOn && isBrazierLightDoc(doc) && ('hidden' in changes || 'x' in changes || 'y' in changes)) {
+    syncSingleBrazierFlame(doc);
+  }
 });
 Hooks.on('createAmbientLight', (doc) => {
   if (game.user?.isGM && doc?.id) state.lastEditedLightId = doc.id;

@@ -532,12 +532,15 @@
     const pl = app?.currentPlayer?.();
     const id = 'd_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     const isRelease = mode === 'release';
+    const isAll = mode === 'absorb_all';
     const payload = {
       id,
       type: 'deluminator',
-      mode: isRelease ? 'release' : 'absorb',
+      mode: isRelease ? 'release' : (isAll ? 'absorb_all' : 'absorb'),
       name: 'Deluminatore',
-      sub: flameName ? `${isRelease ? 'Rilascia' : 'Assorbi'}: ${flameName}` : (isRelease ? 'Rilascia luce' : 'Assorbi luce'),
+      sub: flameName
+        ? `${isRelease ? 'Rilascia' : 'Assorbi'}: ${flameName}`
+        : (isRelease ? 'Rilascia luce' : isAll ? 'Assorbi tutte le luci (stanza / 18 m)' : 'Assorbi luce'),
       playerId: pl?.id || '',
       character: pl?.char?.name || pl?.label || 'Robert Flint',
       timestamp: Date.now(),
@@ -549,7 +552,12 @@
         body: JSON.stringify(payload),
       });
       if (res.ok) {
-        window.UI?.toast?.(isRelease ? 'Deluminatore: luce rilasciata sulla mappa!' : 'Deluminatore: luce assorbita dalla mappa!', 2400);
+        window.UI?.toast?.(
+          isRelease ? 'Deluminatore: luce rilasciata sulla mappa!'
+            : isAll ? 'Deluminatore: assorbite tutte le luci della zona!'
+            : 'Deluminatore: luce assorbita dalla mappa!',
+          2400
+        );
       }
       return res.ok;
     } catch {
