@@ -46,8 +46,8 @@ const PARTY_ROSTER = [
   },
   {
     id: 'p5', name: 'Cyrus Gryllus Acheta', short: 'Cyrus', house: 'Slytherin', color: '#22c55e',
-    level: 1, hpMax: 10, speedFt: 30,
-    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    level: 3, hpMax: 28, speedFt: 30,
+    abilities: { str: 8, dex: 15, con: 14, int: 12, wis: 10, cha: 16 },
     img: `modules/${MODULE_ID}/assets/tokens/cyrus_framed.png`,
   },
   {
@@ -2229,15 +2229,34 @@ function makeTorchLight(x, y, group, { bright = 1.8, dim = 4.2, color = '#ff9436
 }
 
 const CRANNOG_MENHIRS = [
-  { idx: 1, label: 'Nord', x: 1148, y: 240 },
-  { idx: 2, label: 'Nord-Est', x: 1372, y: 336 },
-  { idx: 3, label: 'Est', x: 1470, y: 560 },
-  { idx: 4, label: 'Sud-Est', x: 1372, y: 782 },
-  { idx: 5, label: 'Sud', x: 1148, y: 882 },
-  { idx: 6, label: 'Sud-Ovest', x: 918, y: 782 },
-  { idx: 7, label: 'Ovest', x: 824, y: 560 },
-  { idx: 8, label: 'Nord-Ovest', x: 918, y: 336 },
+  { idx: 1, label: 'Nord', x: 1148, y: 240, poly: [[1148, 190], [1178, 210], [1184, 256], [1166, 276], [1124, 276], [1110, 246], [1118, 206]] },
+  { idx: 2, label: 'Nord-Est', x: 1372, y: 336, poly: [[1382, 286], [1408, 306], [1404, 356], [1376, 384], [1348, 368], [1342, 322], [1356, 294]] },
+  { idx: 3, label: 'Est', x: 1470, y: 560, poly: [[1474, 514], [1504, 526], [1512, 566], [1496, 602], [1454, 604], [1438, 568], [1446, 528]] },
+  { idx: 4, label: 'Sud-Est', x: 1372, y: 782, poly: [[1380, 742], [1410, 756], [1414, 792], [1390, 824], [1354, 818], [1338, 786], [1348, 752]] },
+  { idx: 5, label: 'Sud', x: 1148, y: 882, poly: [[1148, 840], [1184, 850], [1192, 888], [1172, 922], [1132, 922], [1108, 892], [1114, 854]] },
+  { idx: 6, label: 'Sud-Ovest', x: 918, y: 782, poly: [[916, 738], [952, 754], [962, 790], [938, 822], [898, 816], [884, 780], [894, 748]] },
+  { idx: 7, label: 'Ovest', x: 824, y: 560, poly: [[822, 516], [856, 528], [864, 568], [848, 604], [806, 602], [792, 566], [800, 528]] },
+  { idx: 8, label: 'Nord-Ovest', x: 918, y: 336, poly: [[916, 286], [948, 304], [956, 348], [938, 382], [904, 378], [884, 344], [890, 304]] },
 ];
+
+function buildPolygonWalls(poly, opts = {}) {
+  const walls = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p1 = poly[i];
+    const p2 = poly[(i + 1) % poly.length];
+    walls.push({
+      c: [p1[0], p1[1], p2[0], p2[1]],
+      move: opts.move ?? 20,
+      sight: opts.sight ?? 10,
+      light: opts.light ?? 10,
+      sound: opts.sound ?? 20,
+      door: 0,
+      ds: 0,
+      flags: opts.flags || {},
+    });
+  }
+  return walls;
+}
 
 function getCrannogSceneSpecs() {
   // SCENA 1: Molo e Passerelle
@@ -2337,7 +2356,12 @@ function getCrannogSceneSpecs() {
     makeTorchLight(870, 452, 'crannog_menhir', { hidden: false }),
   ];
   for (const mh of CRANNOG_MENHIRS) {
-    s3Walls.push(...buildCircleWalls(mh.x, mh.y, 40, 6, [], { [MODULE_ID]: { menhirIndex: mh.idx } }));
+    // Terrain walls (sight: 10, light: 10) sagomati sul profilo reale del menhir:
+    // lasciano visibile e illuminata la cima/rune ma proiettano ombre naturali dietro!
+    s3Walls.push(...buildPolygonWalls(mh.poly, {
+      move: 20, sight: 10, light: 10, sound: 20,
+      flags: { [MODULE_ID]: { menhirIndex: mh.idx } },
+    }));
     s3Lights.push(makeTorchLight(mh.x, mh.y, 'crannog_runes', {
       bright: 1.8, dim: 4.2, color: '#c084fc', alpha: 0.42, hidden: true, animType: 'pulse', speed: 3, intensity: 5,
       extraFlags: { menhirIndex: mh.idx },
@@ -2404,12 +2428,12 @@ async function repairCurrentCrannogScene() {
         }
       }
     } else if (ck === 'crannog_3') {
-      for (const mh of CRANNOG_MENHIRS) {
-        const has = Array.from(sc.walls || []).some(w => w.getFlag?.(MODULE_ID, 'menhirIndex') === mh.idx);
-        if (!has) {
-          toAddWalls.push(...spec.walls.filter(w => w.flags?.[MODULE_ID]?.menhirIndex === mh.idx));
-        }
-      }
+      // Sostituisce tutti i muri dei menhir con i nuovi Terrain Walls sagomati (senza toccare le luci personalizzate!)
+      const oldMenhirWalls = Array.from(sc.walls || [])
+        .filter(w => !!w.getFlag?.(MODULE_ID, 'menhirIndex'))
+        .map(w => w.id);
+      if (oldMenhirWalls.length) await sc.deleteEmbeddedDocuments('Wall', oldMenhirWalls);
+      toAddWalls.push(...spec.walls.filter(w => !!w.flags?.[MODULE_ID]?.menhirIndex));
       // Spegni le luci runiche violette (lascia intatti i tuoi 10 bracieri personalizzati!)
       const runeLights = Array.from(sc.lights || []).filter(l => l.getFlag?.(MODULE_ID, 'wwLightGroup') === 'crannog_runes');
       if (runeLights.length) {

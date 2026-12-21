@@ -821,10 +821,13 @@
         ch.pet = '';
       }
       if (r.id === 'p1') {
+        ch.updated = Date.parse('2026-12-21T15:35:00Z');
         ch.style = 'intellect';
         ch.school = 'healing';
         ch.spec = 'Guaritori';
+        ch.background = 'Pozionista';
         ch.level = 3;
+        ch.age = 12;
         ch.abilities = { str: 8, dex: 14, con: 14, int: 16, wis: 14, cha: 9 };
         ch.hp = { max: 22, cur: 22, temp: 0 };
         ch.acOverride = '';
@@ -834,6 +837,19 @@
           { name: 'Preparazione Unguento di Erba Stella', source: 'Campagna', desc: 'Sai preparare l\'Unguento di Erba Stella (Star Grass Salve) seguendo le regole di Pozioni.' },
         ];
         ch.feats = '';
+        ch.bio = {
+          height: '',
+          weight: '',
+          eyes: '',
+          skin: '',
+          hair: '',
+          appearance: 'Ragazzo di origini indiane, sguardo curioso e vivace. Porta sempre con sé dei piccoli contenitori di spezie indiane regalati dalla madre per insaporire i piatti di Hogwarts.',
+          personality: 'Curioso, socievole, avventuroso e incline a correre qualche rischio. Intelligente ma a volte un po\' pigro: non disdegna le scorciatoie pur di risparmiare fatica.',
+          ideals: 'Scoprire il mondo e vivere grandi avventure come quelle raccontate dallo zio Krishan, senza deludere chi fa sacrifici per lui.',
+          bonds: 'Legatissimo alla famiglia (i genitori Priyanshi e Shanti e le tre sorelle maggiori Kaumari, Chandika e Kanada) e allo zio Krishan, cacciatore di tesori magici in India. Grande tifoso del Millwall.',
+          flaws: 'Sente la pressione dei genitori che lo vogliono medimago a tutti i costi, anche se l\'idea non lo entusiasma, e a volte preferisce scorciatoie rischiose allo studio costante.',
+          backstory: 'Nato da genitori indiani trasferitisi nella periferia di Londra per costruire una vita migliore, Vikram è il più piccolo dopo tre sorelle maggiori. Ha passato l\'infanzia tra le aspettative severe dei genitori (che lo sognavano medico) e le partite allo stadio del Millwall con suo padre. A 11 anni la lettera per Hogwarts ha rivelato i suoi poteri magici: grazie all\'eccentrico zio Krishan, mago indiano e cacciatore di tesori magici, Vikram ha scoperto un mondo di avventure, anche se i genitori insistono tuttora affinché diventi almeno un medimago. Smistato (con suo disappunto iniziale) in Tassorosso.',
+        };
         ch.notes = 'Figurine delle Cioccorane (Carte Maghi): #51, #88, #90';
         ch.frogCards = [51, 88, 90];
         ch.spells = {
@@ -849,6 +865,7 @@
           STUDENT_PACK(),
           { id: uid(), name: 'Essenza di Purvincolo', cat: 'Pozione', qty: 4, w: 0.5, equipped: false, note: 'Cura 4d4+4 PF' },
           { id: uid(), name: 'Pozione Fungiface', cat: 'Pozione', qty: 3, w: 0.5, equipped: false, note: 'Pozione' },
+          { id: uid(), name: 'Contenitori di Spezie Indiane', cat: 'Oggetto Personale', qty: 1, w: 0.5, equipped: false, note: 'Dono della madre Priyanshi · Per insaporire i piatti di Hogwarts' },
           { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 3, w: 0.05, equipped: false, note: 'Numeri: 51, 88, 90' },
           { id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0.2, equipped: true, img: r.wand?.img || '', note: r.wand ? [r.wand.wood, r.wand.core].join(' · ') : '' },
         ];
@@ -859,7 +876,7 @@
         }
       }
       if (r.id === 'p2') {
-        ch.updated = Date.parse('2026-12-16T00:35:00Z');
+        ch.updated = Date.parse('2026-12-21T15:30:00Z');
         ch.hasCesura = true;
         ch.cesuraActive = false;
         ch.style = 'technique';
@@ -886,7 +903,7 @@
           ],
           fav: ['Bombarda', 'Petrificus Totalus', 'Protego', 'Stupeficium'],
         };
-        ch.wallet = { g: 0, s: 15, k: 0, r: 0 };
+        ch.wallet = { g: 11, s: 15, k: 10, r: 0 };
         ch.inventory.push(
           {
             id: uid(), name: 'Deluminatore (Spegnino)', cat: 'Oggetto Magico', qty: 1, w: 0.3, equipped: true,
@@ -903,7 +920,7 @@
         );
       }
       if (r.id === 'p3') {
-        ch.updated = Date.parse('2026-12-17T15:25:00Z');
+        ch.updated = Date.parse('2026-12-21T15:35:00Z');
         ch.player = 'SimoPizzi';
         ch.style = 'houseelf';
         ch.school = '';
@@ -1033,10 +1050,11 @@
         );
       }
       if (r.id === 'p4') {
-        ch.updated = Date.parse('2026-12-17T17:25:00Z');
+        ch.updated = Date.parse('2026-12-21T15:30:00Z');
         ch.style = 'intellect';
         ch.school = 'magizoo';
-        ch.spec = '';
+        ch.spec = 'Custodi di Draghi';
+        ch.background = 'Topo di Biblioteca';
         ch.level = 3;
         ch.year = 2;
         ch.age = 12;
@@ -1045,6 +1063,7 @@
         ch.speed = 9;
         ch.skills = { investigation: 1, creatures: 1, perception: 1, survival: 1 };
         ch.metamagic = ['Incantesimo Distante'];
+        ch.wallet = { g: 12, s: 6, k: 14, r: 0 };
         ch.spells = {
           known: [
             'Colloportus', 'Defodio', 'Tergeo', 'Bombarda', 'Devicto', 'Prior Incantato', 'Politio',
@@ -1082,6 +1101,47 @@
         );
       }
       if (r.id === 'p5') {
+        ch.updated = Date.parse('2026-12-21T15:30:00Z');
+        ch.style = 'willpower';
+        ch.school = 'jhc';
+        ch.spec = 'Auror';
+        ch.background = 'Mondano';
+        ch.level = 3;
+        ch.year = 2;
+        ch.age = 12;
+        ch.abilities = { str: 8, dex: 15, con: 14, int: 12, wis: 10, cha: 16 };
+        ch.hp = { max: 28, cur: 28, temp: 0 };
+        ch.speed = 9;
+        ch.skills = { intimidation: 1, deception: 1, persuasion: 2, theory: 1 };
+        ch.metamagic = ['Incantesimo Potenziato', 'Incantesimo Rapido'];
+        ch.talents = [
+          { name: 'Incantatore da Guerra', source: 'Talento Serpeverde (Manuale)', desc: 'Vantaggio ai TS su Costituzione per mantenere la concentrazione quando subisci danni; puoi lanciare incantesimi con componenti somatiche anche con le mani occupate; puoi usare un incantesimo come attacco di opportunità.' },
+        ];
+        ch.wand = { wood: 'Ebano', core: 'Corda di cuore di drago', length: '12,5 pollici', flex: 'Rigida' };
+        ch.wallet = { g: 42, s: 10, k: 15, r: 0 };
+        ch.spells = {
+          known: [
+            'Politio',
+            'Bombarda', 'Furnunculus', 'Devicto', 'Carpe Retractum',
+            'Flipendo', 'Diffindo', 'Incendio',
+            'Expelliarmus', 'Stupeficium',
+          ],
+          fav: ['Bombarda', 'Incendio', 'Expelliarmus', 'Stupeficium'],
+        };
+        ch.bio = {
+          height: '',
+          weight: '',
+          eyes: '',
+          skin: '',
+          hair: '',
+          appearance: 'Portamento fiero e impeccabile da erede purosangue; divisa di Serpeverde sempre in ordine perfetto.',
+          personality: 'Altezzoso, ironico e tagliente. Affronta ogni ostacolo con sicurezza spavalda e preferisce colpire per primo.',
+          ideals: 'Eccellenza e prestigio: il nome della famiglia Acheta si difende con la forza della bacchetta.',
+          bonds: 'L\'onore del proprio casato purosangue e il rispetto guadagnato sul campo nei duelli.',
+          flaws: 'Sottovaluta facilmente chi ritiene inferiore e fatica a trattenere una battuta sarcastica anche davanti ai professori.',
+          backstory: 'Rampollo di una facoltosa famiglia purosangue, cresciuto tra ricevimenti e lezioni private di duello. È stato lui a decifrare l\'antica Profezia di Fortloch nell\'ufficio di Newt Scamander.',
+        };
+        ch.notes = 'Build completa Lv.3 (Forza di Volontà · Malefici, Fatture e Maledizioni · Mondano).\nCaratteristiche Standard Array + Serpeverde (+1 DES, +1 CAR, +1 COS): FOR 8, DES 15, COS 14, INT 12, SAG 10, CAR 16.\nCA 15 (Resilienza Stregata 13 + DES +2) · PF 28 (10+6+6 + 3×2) · CD 13 · Attacco +5.\nIncantesimo Feroce e Resistente attivi automaticamente al Lv.3; Metamagie scelte: Potenziato e Rapido.';
         ch.inventory.push({
           id: uid(), name: 'Profezia di Fortloch', cat: 'Documento / Profezia', qty: 1, w: 0.1, equipped: false,
           img: 'assets/gear/profezia_fortloch.webp',
@@ -1090,15 +1150,18 @@
         });
       }
       if (r.id === 'p6') {
+        ch.updated = Date.parse('2026-12-21T15:35:00Z');
         ch.style = 'intellect';
         ch.school = 'divination';
         ch.spec = 'Veggenti';
+        ch.background = 'Sognatore';
         ch.level = 3;
         ch.age = 12;
         ch.abilities = { str: 11, dex: 13, con: 12, int: 16, wis: 11, cha: 13 };
         ch.hp = { max: 21, cur: 21, temp: 0 };
         ch.speed = 9;
         ch.skills = { investigation: 1, creatures: 1, perception: 1, persuasion: 2 };
+        ch.wallet = { g: 24, s: 12, k: 8, r: 0 };
         ch.talents = [
           { name: 'Astuzia del Goblin', source: 'Talento Innato (Manuale)', desc: 'Taglia Piccola; hai vantaggio ai tiri salvezza su Intelligenza, Saggezza e Carisma contro la magia; parli, leggi e scrivi il Goblinese.' },
         ];
