@@ -2142,5 +2142,195 @@ window.WW_MONSTERS_GG = [
         "desc": "L'ungaro spinato usa Schianto di Coda."
       }
     ]
+  },
+  {
+    "Name": "Garmun (Mago Oscuro Metamorfomagus)",
+    "OriginalName": "Garmun",
+    "Source": "Campagna",
+    "Group": "Mago Oscuro",
+    "Size": "Media",
+    "Type": "Umanoide (mago oscuro, metamorfomagus), Caotico Neutrale",
+    "AC": "15 (17 con Protego o Pelle di Corno)",
+    "HP": "148 (19d8 + 62)",
+    "Speed": "9 m",
+    "STR": 12,
+    "DEX": 16,
+    "CON": 16,
+    "INT": 16,
+    "WIS": 13,
+    "CHA": 18,
+    "Skills": "Inganno +7, Intimidire +7, Teoria Magica +6, Percezione +4, Sopravvivenza +4",
+    "Resistances": "Forza, Psichico",
+    "Immunities": "Lettura della mente (Occlumanzia)",
+    "Vulnerabilities": "",
+    "Senses": "Percezione passiva 14 (Scurovisione 36 m con Occhi del Lupo)",
+    "Languages": "Comune, linguaggio dei licantropi",
+    "Challenge": "7",
+    "Traits": [
+      {
+        "name": "Incantatore Oscuro (9° Livello · CAR · CD 14 · Attacco +6)",
+        "desc": "Trucchetti (a volontà): Bombarda [Oscuro], Devicto, Furnunculus, Carpe Retractum, Lumos/Nox. 1° liv. (4 slot): Diffindo, Flipendo, Incendio [Oscuro], Nebulus, Obscuro, Protego. 2° liv. (3 slot): Expelliarmus, Finite Incantatem, Incarceramus, Protego Maxima, Stupeficium, Ventus. 3° liv. (3 slot): Confringo [Oscuro], Expulso, Impedimenta, Conjunctivia. 4° liv. (2 slot): Reducto, Sectumsempra [Oscuro], Levicorpus/Liberacorpus. 5° liv. (1 slot): Omnifracto, Nullum Effugium."
+      },
+      {
+        "name": "Magia Oscura Corrosiva",
+        "desc": "Gli incantesimi con tag [Oscuro] di Garmun (Bombarda, Incendio, Confringo, Sectumsempra) infliggono +1d4 danni oscuri extra e il bersaglio recupera solo metà PF dalle cure fino alla fine del proprio turno successivo."
+      },
+      {
+        "name": "Occlumanzia & Incantesimo Non Verbale (2/Combattimento)",
+        "desc": "Immune alla lettura della mente; vantaggio ai TS contro Affascinato e Spaventato. Due volte per combattimento può lanciare un incantesimo senza formula né gesto (non contrastabile da Finite Incantatem o Deviazione)."
+      },
+      {
+        "name": "Braccatore dei Menhir",
+        "desc": "Ogni Menhir del Crannog ha 18 PF e CA 12. Gli incantesimi di Garmun infliggono danni doppi alla pietra. Per ogni Menhir abbattuto, Garmun ottiene +10 PF temporanei; abbattuti tutti e 8 (e sconfitto il Wulver), completa l'Incanto di Luna."
+      }
+    ],
+    "Actions": [
+      {
+        "name": "Multiattacco",
+        "desc": "Garmun lancia 2 trucchetti (es. Bombarda + Devicto), oppure lancia 1 incantesimo di livello e fa effettuare 1 attacco a un Lupo Patronus Arancione già in campo."
+      },
+      {
+        "name": "Bombarda Arancione (Trucchetto [Oscuro])",
+        "desc": "Attacco con Incantesimo a Distanza: +6 a colpire, gittata 18 m, un bersaglio. Colpito: 10 (2d6 + 3) danni contundenti/forza + 2 (1d4) danni oscuri. Contro un Menhir infligge danni doppi."
+      },
+      {
+        "name": "Oppugno Patronum (Incantesimo Peculiare · Ricarica 4-6)",
+        "desc": "Dalla bacchetta di Garmun scaturisce un Lupo Patronus Arancione di pura energia (max 2 attivi contemporaneamente) in uno spazio libero entro 9 m. Il Lupo agisce subito dopo Garmun (CA 13, 14 PF, 12 m, morso +6, 1d8+3 forza + TS FOR CD 13 o Prono)."
+      }
+    ],
+    "BonusActions": [
+      {
+        "name": "Metamorfomagus — Mutazione Parziale",
+        "desc": "Fino al suo prossimo turno sceglie 1 mutazione: (1) Occhi del Lupo (Scurovisione 36 m, vede attraverso nebbia/invisibilità); (2) Artigli e Pelle di Corno (+2 CA e 1 attacco in mischia +6, 1d8+3 taglienti); (3) Passo Ferino / Volto Mutevole (non provoca attacchi di opportunità e può assumere brevemente il volto di un alleato o del Wulver)."
+      },
+      {
+        "name": "Smaterializzazione Oscura (Ricarica 5-6)",
+        "desc": "Si smaterializza con uno schiocco in uno spazio visibile entro 12 m senza provocare attacchi di opportunità."
+      }
+    ],
+    "Reactions": [
+      {
+        "name": "Protego / Deviazione Oscura (1/Combattimento)",
+        "desc": "Come Reazione lancia Protego (+2 CA o dimezza un incantesimo di danno). Una volta per combattimento può invece deviare un incantesimo a bersaglio singolo di 1°-2° livello verso un altro bersaglio o verso un Menhir entro 6 m."
+      }
+    ],
+    "LegendaryActions": [
+      {
+        "name": "Azioni Leggendarie (2/Turno)",
+        "desc": "Garmun dispone di 2 azioni leggendarie per round, utilizzabili alla fine del turno di un'altra creatura."
+      },
+      {
+        "name": "Passo del Branco (1 Azione)",
+        "desc": "Si muove di 6 m senza provocare attacchi di opportunità, oppure scambia posizione con un proprio Lupo Patronus Arancione entro 18 m."
+      },
+      {
+        "name": "Sferzata / Colpo sul Menhir (1 Azione)",
+        "desc": "Un Lupo Patronus effettua un attacco, oppure Garmun lancia Bombarda su un Menhir o su un PG."
+      },
+      {
+        "name": "Ululato di Luna Nuova (2 Azioni)",
+        "desc": "Onda di energia arancione/violetta entro 6 m: TS COS CD 13, 7 (2d6) danni da forza e spinto di 3 m (dimezzati e non spinto se superato)."
+      }
+    ]
+  },
+  {
+    "Name": "Il Wulver (Guardiano del Crannog)",
+    "OriginalName": "Wulver",
+    "Source": "Campagna",
+    "Group": "Wulver",
+    "Size": "Media",
+    "Type": "Mostruosità (licantropo antico cosciente), Neutrale Buono",
+    "AC": 15,
+    "HP": "82 (11d8 + 33)",
+    "Speed": "12 m",
+    "STR": 18,
+    "DEX": 16,
+    "CON": 16,
+    "INT": 13,
+    "WIS": 16,
+    "CHA": 14,
+    "Skills": "Percezione +6, Sopravvivenza +6, Atletica +7",
+    "Resistances": "",
+    "Immunities": "",
+    "Vulnerabilities": "",
+    "Senses": "Scurovisione 36 m, Percezione passiva 16 (vantaggio su olfatto e udito)",
+    "Languages": "Comune, antico scozzese, linguaggio dei lupi",
+    "Challenge": "5",
+    "Traits": [
+      {
+        "name": "Guardiano del Crannog (Alleato del Party)",
+        "desc": "Rivelato sull'Altare dei Menhir. Antico licantropo cosciente e pescatore del Loch Ness, custode dell'Incanto di Luna."
+      }
+    ],
+    "Actions": [
+      {
+        "name": "Multiattacco",
+        "desc": "Il Wulver effettua due attacchi di Artigli/Morso (può sostituire uno degli attacchi con Fiamma degli Hinkypunk)."
+      },
+      {
+        "name": "Artigli e Morso",
+        "desc": "Attacco con Arma da Mischia: +7 a colpire, portata 1,5 m, un bersaglio. Colpito: 8 (1d8 + 4) danni taglienti o perforanti."
+      },
+      {
+        "name": "Linfa dei Menhir (Ricarica 5-6)",
+        "desc": "Il Wulver attinge all'energia lunare delle pietre sacre ancora intatte, recuperando 2 PF per ogni Menhir ancora in piedi (fino a +16 PF con 8/8 Menhir integri)."
+      }
+    ],
+    "BonusActions": [
+      {
+        "name": "Fiamma degli Hinkypunk",
+        "desc": "Comanda ai fuochi fatui di un braciere acceso entro 18 m di scagliare una fiammata viola contro un nemico entro 6 m dal braciere (+6 a colpire o TS DES CD 14: 9 (2d6 + 2) danni da fuoco/forza e spinto di 1,5 m). Il braciere utilizzato si spegne."
+      },
+      {
+        "name": "Ululato Protettivo (2/Combattimento)",
+        "desc": "Fino a 3 alleati entro 9 m ottengono +6 PF temporanei e vantaggio al loro prossimo tiro."
+      }
+    ],
+    "Reactions": [
+      {
+        "name": "Interposizione del Guardiano",
+        "desc": "Quando un alleato entro 1,5 m sta per subire danni da un attacco, il Wulver si frappone assorbendo metà del danno al posto suo."
+      }
+    ],
+    "LegendaryActions": []
+  },
+  {
+    "Name": "Lupo Patronus Arancione (Oppugno Patronum)",
+    "OriginalName": "Orange Patronus Wolf",
+    "Source": "Campagna",
+    "Group": "Patronus",
+    "Size": "Media",
+    "Type": "Costrutto di Energia Magica, allineamento di Garmun",
+    "AC": 13,
+    "HP": "14 (3d8)",
+    "Speed": "12 m",
+    "STR": 14,
+    "DEX": 16,
+    "CON": 12,
+    "INT": 6,
+    "WIS": 12,
+    "CHA": 10,
+    "Skills": "Percezione +3",
+    "Resistances": "Contundente, Perforante e Tagliente non magici",
+    "Immunities": "Veleno, Psichico; Affascinato, Spaventato, Avvelenato, Esausto",
+    "Vulnerabilities": "",
+    "Senses": "Scurovisione 18 m, Percezione passiva 13",
+    "Languages": "Comprende gli ordini di Garmun",
+    "Challenge": "1",
+    "Traits": [
+      {
+        "name": "Tattica del Branco",
+        "desc": "Il Lupo Patronus ha vantaggio ai tiri per colpire contro una creatura se almeno un altro Lupo Patronus o Garmun è entro 1,5 m da essa."
+      }
+    ],
+    "Actions": [
+      {
+        "name": "Azzannata Energetica",
+        "desc": "Attacco con Incantesimo in Mischia: +6 a colpire, portata 1,5 m, un bersaglio. Colpito: 7 (1d8 + 3) danni da forza e il bersaglio deve superare un TS su Forza CD 13 o cadere Prono."
+      }
+    ],
+    "BonusActions": [],
+    "Reactions": [],
+    "LegendaryActions": []
   }
 ];

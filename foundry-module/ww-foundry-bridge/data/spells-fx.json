@@ -1,6 +1,20 @@
 {
   "_note": "Tutti i 142 incantesimi di Wands & Wizards mappati e verificati su JB2A Free (0.9.4). Per usare una tua animazione .webm metti 'customFile': 'modules/ww-foundry-bridge/assets/nome.webm'. Per l'audio metti i file .ogg/.mp3 in modules/ww-foundry-bridge/sounds/.",
   "spells": {
+    "Oppugno Patronum": {
+      "type": "projectile",
+      "files": [
+        "jb2a.fire_bolt.orange.30ft",
+        "jb2a.fireball.beam.orange.30ft"
+      ],
+      "tint": "#fb923c",
+      "impactFiles": [
+        "jb2a.explosion.01.orange",
+        "jb2a.impact.010.orange"
+      ],
+      "impactScale": 1.15,
+      "sound": "modules/ww-foundry-bridge/sounds/default_curse.ogg"
+    },
     "Abscondi": {
       "type": "self",
       "files": [

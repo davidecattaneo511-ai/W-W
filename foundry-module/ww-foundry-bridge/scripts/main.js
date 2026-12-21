@@ -1297,7 +1297,11 @@ async function extinguishAllLumos() {
 }
 
 async function runDeluminatorAction(action) {
-  const caster = getCasterToken(action.character) || findTokenForPlayer('p2');
+  // Usa SEMPRE il token di chi ha attivato il Deluminatore (es. Robert), MAI il token selezionato per caso su Foundry!
+  const caster = (action.playerId && findTokenForPlayer(action.playerId))
+    || (action.character && findTokenByCharacter(action.character))
+    || findTokenForPlayer('p2')
+    || getCasterToken(action.character);
   const isRelease = action.mode === 'release' || /rilasc/i.test(`${action.name} ${action.sub || ''} ${action.note || ''}`);
   const isAbsorbAll = action.mode === 'absorb_all' || /tutt/i.test(`${action.name} ${action.sub || ''}`);
 
@@ -1335,12 +1339,11 @@ async function runDeluminatorAction(action) {
         }
       });
       if (orbFile) {
-        seq.effect().file(orbFile).atLocation(caster).scaleToObject(1.7).tint('#ffd97d').delay(lit.length * 70 + 240).origin(EFFECT_ORIGIN);
+        seq.effect().file(orbFile).atLocation(caster).scaleToObject(1.7).tint('#ffd97d').delay(lit.length * 60 + 240).origin(EFFECT_ORIGIN);
       }
       seq.play();
+      await new Promise(r => setTimeout(r, Math.min(1300, lit.length * 60 + 700)));
     }
-
-    await new Promise(r => setTimeout(r, Math.min(900, lit.length * 70 + 260)));
 
     if (lit.length && canvas?.scene) {
       await canvas.scene.updateEmbeddedDocuments('AmbientLight', lit.map(l => ({ _id: l.id, hidden: true })));
@@ -1372,12 +1375,12 @@ async function runDeluminatorAction(action) {
         if (orbFile) seq.effect().file(orbFile).atLocation(caster).scaleToObject(1.5).tint('#ffd97d').origin(EFFECT_ORIGIN);
         toRestore.forEach((l, idx) => {
           if (streamFile) {
-            seq.effect().file(streamFile).atLocation(caster).stretchTo({ x: l.x, y: l.y }).tint('#ffd97d').delay(120 + idx * 70).origin(EFFECT_ORIGIN);
+            seq.effect().file(streamFile).atLocation(caster).stretchTo({ x: l.x, y: l.y }).tint('#ffd97d').delay(100 + idx * 60).origin(EFFECT_ORIGIN);
           }
         });
         seq.play();
+        await new Promise(r => setTimeout(r, Math.min(1250, toRestore.length * 60 + 680)));
       }
-      await new Promise(r => setTimeout(r, 420));
       await canvas.scene.updateEmbeddedDocuments('AmbientLight', toRestore.map(l => ({ _id: l.id, hidden: false })));
       ui.notifications?.info(`Deluminatore: rilasciate ${toRestore.length} luci!`);
       triggerSmartRoomLights(true);
@@ -1451,9 +1454,8 @@ async function runDeluminatorAction(action) {
       }
     }
     seq.play();
+    await new Promise(r => setTimeout(r, 750));
   }
-
-  await new Promise(r => setTimeout(r, 420));
 
   if (targetLight?.document) {
     const nextHidden = !isRelease;
@@ -2112,9 +2114,22 @@ function buildMonsterBioHtml(m) {
   return rows.join('');
 }
 
-async function resolveMonsterArtPath() {
+async function resolveMonsterArtPath(m) {
+  const n = norm(`${m?.Name || ''} ${m?.OriginalName || ''}`);
+  if (n.includes('garmun')) {
+    const p = `modules/${MODULE_ID}/assets/tokens/garmun_framed.png`;
+    return { origImg: p, tokenImg: p, disposition: -1 };
+  }
+  if (n.includes('wulver')) {
+    const p = `modules/${MODULE_ID}/assets/tokens/wulver_framed.png`;
+    return { origImg: p, tokenImg: p, disposition: 1 };
+  }
+  if (n.includes('lupo patronus') || n.includes('patronus wolf')) {
+    const p = `modules/${MODULE_ID}/assets/tokens/lupo_patronus_framed.png`;
+    return { origImg: p, tokenImg: p, disposition: -1 };
+  }
   // Base quadrata dorata vuota (trasparente al centro) per poggiare sopra la miniatura fisica
-  return { origImg: MONSTER_EMPTY_FRAME_SRC, tokenImg: MONSTER_EMPTY_FRAME_SRC };
+  return { origImg: MONSTER_EMPTY_FRAME_SRC, tokenImg: MONSTER_EMPTY_FRAME_SRC, disposition: -1 };
 }
 
 async function spawnBestiaryMonster(monster, count = 1) {
@@ -2133,7 +2148,7 @@ async function spawnBestiaryMonster(monster, count = 1) {
   const walkFt = parseSpeedFtFromIT(monster.Speed);
 
   ui.notifications?.info(`Preparazione token per ${name}...`);
-  const { origImg, tokenImg } = await resolveMonsterArtPath(monster);
+  const { origImg, tokenImg, disposition = -1 } = await resolveMonsterArtPath(monster);
 
   // Trova o crea la cartella "Bestiario W&W"
   let folder = Array.from(game.folders || []).find(f => f.type === 'Actor' && f.name === 'Bestiario W&W');
@@ -2184,7 +2199,7 @@ async function spawnBestiaryMonster(monster, count = 1) {
       prototypeToken: {
         name,
         actorLink: false,
-        disposition: -1,
+        disposition,
         displayName: displayHover,
         displayBars: displayOwnerHover,
         bar1: { attribute: 'attributes.hp' },
@@ -2343,6 +2358,42 @@ function buildPolygonWalls(poly, opts = {}) {
   return walls;
 }
 
+const CRANNOG_MOLO_BRAZIERS = [
+  { key: 'molo', label: 'Molo', x: 970, y: 868 },
+  { key: 'soglia_s', label: 'Soglia S', x: 1168, y: 654 },
+  { key: 'soglia_n', label: 'Soglia N', x: 1168, y: 476 },
+  { key: 'torretta', label: 'Torretta', x: 1290, y: 362 },
+  { key: 'mura_ne', label: 'Mura NE', x: 1505, y: 368 },
+  { key: 'mura_e', label: 'Mura E', x: 1514, y: 578 },
+  { key: 'mura_s', label: 'Mura S', x: 1306, y: 780 },
+];
+
+function makeBridgeGateTile(open = false) {
+  return {
+    x: 1568,
+    y: 358,
+    width: 137,
+    height: 286,
+    overhead: false,
+    z: 30,
+    texture: { src: `${CRANNOG_MAPS_DIR}/${open ? 'gate_open.png' : 'gate_closed.png'}` },
+    flags: { [MODULE_ID]: { crannogBridgeGate: true, gateOpen: !!open } },
+  };
+}
+
+function makeBridgeGateWall() {
+  return {
+    c: [1594, 392, 1594, 610],
+    move: 20,
+    sight: 10,
+    light: 10,
+    sound: 20,
+    door: 0,
+    ds: 0,
+    flags: { [MODULE_ID]: { crannogPart: 'bridge_gate_wall' } },
+  };
+}
+
 function getCrannogSceneSpecs() {
   // SCENA 1: Molo e Passerelle
   const s1Walls = [
@@ -2356,18 +2407,14 @@ function getCrannogSceneSpecs() {
     // Muretti bassi del ponte destro (solo movimento, vista libera)
     ...buildPolylineWalls([[1590, 392], [2000, 392]], { sight: 0, light: 0, sound: 0 }),
     ...buildPolylineWalls([[1590, 610], [2000, 610]], { sight: 0, light: 0, sound: 0 }),
+    // Cancello bloccante del ponte destro
+    makeBridgeGateWall(),
     // Parapetto torretta (solo movimento, lascia aperta la scala a ovest)
     ...buildPolylineWalls([[1055, 108], [1258, 108], [1258, 286], [1055, 286]], { sight: 0, light: 0, sound: 0, flags: { [MODULE_ID]: { crannogPart: 'watchtower' } } }),
   ];
-  const s1Lights = [
-    makeTorchLight(970, 868, 'crannog_molo', { hidden: false }),
-    makeTorchLight(1168, 654, 'crannog_molo', { hidden: false }),
-    makeTorchLight(1168, 476, 'crannog_molo', { hidden: false }),
-    makeTorchLight(1290, 362, 'crannog_molo', { hidden: false }),
-    makeTorchLight(1505, 368, 'crannog_molo', { hidden: false }),
-    makeTorchLight(1514, 578, 'crannog_molo', { hidden: false }),
-    makeTorchLight(1306, 780, 'crannog_molo', { hidden: false }),
-  ];
+  const s1Lights = CRANNOG_MOLO_BRAZIERS.map(b =>
+    makeTorchLight(b.x, b.y, 'crannog_molo', { hidden: false, extraFlags: { brazierKey: b.key } })
+  );
 
   // SCENA 2: Villaggio del Wulver (con 3 Capanne + Better Roofs + Grande Focolare)
   const s2Walls = [
@@ -2382,6 +2429,8 @@ function getCrannogSceneSpecs() {
     ...buildPolylineWalls([[0, 742], [392, 742]], { sight: 0, light: 0, sound: 0 }),
     ...buildPolylineWalls([[1592, 392], [2000, 392]], { sight: 0, light: 0, sound: 0 }),
     ...buildPolylineWalls([[1592, 608], [2000, 608]], { sight: 0, light: 0, sound: 0 }),
+    // Cancello bloccante del ponte destro (verso i Menhir)
+    makeBridgeGateWall(),
   ];
   const s2Lights = [
     // Grande Focolare Centrale (spento all'inizio, accendibile con 1 click!)
@@ -2419,6 +2468,7 @@ function getCrannogSceneSpecs() {
     makeRoofTile(642, 316, 430, 'roof_2_chimney.png'),
     makeRoofTile(1314, 276, 426, 'roof_1_thatch.png'),
     makeRoofTile(1328, 832, 422, 'roof_3_fisher.png'),
+    makeBridgeGateTile(false),
   ];
 
   // SCENA 3: Cerchio di Menhir
@@ -2465,7 +2515,7 @@ function getCrannogSceneSpecs() {
       img: `${CRANNOG_MAPS_DIR}/crannog_1_molo.jpg`,
       walls: s1Walls,
       lights: s1Lights,
-      tiles: [],
+      tiles: [makeBridgeGateTile(false)],
     },
     {
       key: 'crannog_2',
@@ -2506,12 +2556,22 @@ async function repairCurrentCrannogScene() {
   if (spec) {
     const toAddWalls = [];
     if (ck === 'crannog_1') {
-      for (const part of ['palisade_gate', 'watchtower']) {
+      for (const part of ['palisade_gate', 'watchtower', 'bridge_gate_wall']) {
         const has = Array.from(sc.walls || []).some(w => w.getFlag?.(MODULE_ID, 'crannogPart') === part);
         if (!has) {
           toAddWalls.push(...spec.walls.filter(w => w.flags?.[MODULE_ID]?.crannogPart === part));
         }
       }
+      // Assicura il Cancello di Palizzata sul ponte destro (chiuso)
+      const oldGateTiles = Array.from(sc.tiles || []).filter(t => t.getFlag?.(MODULE_ID, 'crannogBridgeGate')).map(t => t.id);
+      if (oldGateTiles.length) await sc.deleteEmbeddedDocuments('Tile', oldGateTiles);
+      await sc.createEmbeddedDocuments('Tile', [makeBridgeGateTile(false)]);
+    } else if (ck === 'crannog_2') {
+      const hasGateWall = Array.from(sc.walls || []).some(w => w.getFlag?.(MODULE_ID, 'crannogPart') === 'bridge_gate_wall');
+      if (!hasGateWall) toAddWalls.push(makeBridgeGateWall());
+      const oldGateTiles = Array.from(sc.tiles || []).filter(t => t.getFlag?.(MODULE_ID, 'crannogBridgeGate')).map(t => t.id);
+      if (oldGateTiles.length) await sc.deleteEmbeddedDocuments('Tile', oldGateTiles);
+      await sc.createEmbeddedDocuments('Tile', [makeBridgeGateTile(false)]);
     } else if (ck === 'crannog_3') {
       // Sostituisce tutti i muri dei menhir con i nuovi Terrain Walls sagomati (senza toccare le luci personalizzate!)
       const oldMenhirWalls = Array.from(sc.walls || [])
@@ -2535,6 +2595,73 @@ async function repairCurrentCrannogScene() {
   }
   ui.notifications?.info('Scena riparata! Tutti i danni rimossi e muri ripristinati (luci e token preservati).');
   renderConsoleBody();
+}
+
+async function prepareWulverHiddenOnAltar() {
+  const sc = canvas?.scene;
+  if (!sc) {
+    ui.notifications?.warn('Apri prima la Scena 3 (Cerchio di Menhir).');
+    return;
+  }
+  const wulverSpec = {
+    Name: 'Il Wulver (Guardiano del Crannog)',
+    OriginalName: 'Wulver',
+    Size: 'Media',
+    Type: 'Mostruosità (licantropo antico cosciente), Neutrale Buono',
+    AC: 15,
+    HP: '82 (11d8 + 33)',
+    Speed: '12 m',
+    STR: 18, DEX: 16, CON: 16, INT: 13, WIS: 16, CHA: 14,
+    Challenge: '5',
+    Traits: [{ name: 'Guardiano del Crannog', desc: 'Alleato del party rivelato sull\'Altare dei Menhir.' }],
+    Actions: [
+      { name: 'Multiattacco', desc: '2 attacchi Artigli/Morso (+7, 1d8+4) oppure sostituisce 1 attacco con Fiamma degli Hinkypunk.' },
+      { name: 'Linfa dei Menhir (Ricarica 5-6)', desc: 'Recupera 2 PF per ogni Menhir ancora integro (fino a +16 PF).' },
+    ],
+    BonusActions: [
+      { name: 'Fiamma degli Hinkypunk', desc: 'Scaglia la fiamma viola di un braciere acceso entro 18 m (2d6+2 fuoco/forza, spegne il braciere).' },
+      { name: 'Ululato Protettivo (2/Combattimento)', desc: 'Fino a 3 alleati entro 9 m ottengono +6 PF temp e vantaggio al prossimo tiro.' },
+    ],
+  };
+  const { origImg, tokenImg } = await resolveMonsterArtPath(wulverSpec);
+  let folder = Array.from(game.folders || []).find(f => f.type === 'Actor' && f.name === 'Bestiario W&W');
+  if (!folder) folder = await Folder.create({ name: 'Bestiario W&W', type: 'Actor', color: '#7f1d1d' });
+  let actor = Array.from(game.actors || []).find(a => a.type === 'npc' && norm(a.name).includes('wulver'));
+  const displayAlways = globalThis.CONST?.TOKEN_DISPLAY_MODES?.ALWAYS ?? 50;
+  if (!actor) {
+    actor = await Actor.create({
+      name: wulverSpec.Name,
+      type: 'npc',
+      img: origImg,
+      folder: folder?.id || null,
+      system: {
+        attributes: { hp: { value: 82, max: 82, temp: 0 }, ac: { flat: 15, calc: 'flat' }, movement: { walk: 40, units: 'ft' } },
+        abilities: { str: { value: 18 }, dex: { value: 16 }, con: { value: 16 }, int: { value: 13 }, wis: { value: 16 }, cha: { value: 14 } },
+        details: { cr: 5, biography: { value: buildMonsterBioHtml(wulverSpec) } },
+      },
+      prototypeToken: {
+        name: 'Il Wulver',
+        actorLink: true,
+        disposition: 1,
+        displayName: displayAlways,
+        displayBars: displayAlways,
+        bar1: { attribute: 'attributes.hp' },
+        width: 1,
+        height: 1,
+        texture: { src: tokenImg },
+      },
+    });
+  }
+  const existing = Array.from(sc.tokens || []).find(t => norm(t.name).includes('wulver'));
+  if (existing) {
+    await existing.update({ x: 1110, y: 525, hidden: true, 'texture.src': tokenImg });
+  } else if (actor) {
+    const td = await actor.getTokenDocument({ x: 1110, y: 525, hidden: true, name: 'Il Wulver' });
+    const obj = td.toObject();
+    obj.texture = { ...(obj.texture || {}), src: tokenImg };
+    await sc.createEmbeddedDocuments('Token', [obj]);
+  }
+  ui.notifications?.info('Il Wulver è ora NASCOSTO sull\'Altare! Premi "Rituale Evocazione (Altare)" per rivelarlo!');
 }
 
 async function runCrannogAltarSummonRitual() {
@@ -2730,35 +2857,53 @@ function isBrazierLightDoc(lightDoc) {
   return BRAZIER_GROUPS.has(lightDoc.getFlag?.(MODULE_ID, 'wwLightGroup'));
 }
 
-async function syncSingleBrazierFlame(lightDoc) {
+function hasActiveBrazierFlames() {
+  if (!hasSequencer()) return false;
+  try {
+    const effs = globalThis.Sequencer.EffectManager.getEffects({ origin: EFFECT_ORIGIN }) || [];
+    return effs.some(e => String(e?.data?.name || e?.name || '').startsWith('ww_brazier_flame_'));
+  } catch {
+    return !!state.brazierFlamesOn;
+  }
+}
+
+async function syncSingleBrazierFlame(lightDoc, { forceOn = false } = {}) {
   if (!hasSequencer() || !lightDoc) return;
   const fxName = `ww_brazier_flame_${lightDoc.id}`;
   await globalThis.Sequencer.EffectManager.endEffects({ name: fxName });
-  if (!state.brazierFlamesOn || lightDoc.hidden) return;
+  if (lightDoc.hidden) return;
+  if (!forceOn && !state.brazierFlamesOn && !hasActiveBrazierFlames()) return;
   const flameFile = pickFirstValidFile([
-    'jb2a.campfire.03.01.loop.orange',
-    'jb2a.campfire.03.02.loop.orange',
-    'jb2a.bonfire.01.orange',
+    'jb2a.flaming_sphere.200px.purple',
+    'jb2a.flaming_sphere.purple',
   ]);
   if (!flameFile) return;
   new globalThis.Sequence()
     .effect()
     .file(flameFile)
     .atLocation({ x: lightDoc.x, y: lightDoc.y })
-    .scale(0.18)
-    .filter('ColorMatrix', { hue: 245, saturate: 1.35 })
-    .opacity(0.92)
+    .size(38)
+    .opacity(0.95)
     .persist(true)
     .name(fxName)
     .origin(EFFECT_ORIGIN)
     .play();
 }
 
-async function syncAllBrazierFlames(sc = canvas?.scene) {
+async function syncAllBrazierFlames(sc = canvas?.scene, { wantOn = false } = {}) {
   if (!hasSequencer() || !sc) return;
+  // Rimuovi prima eventuali fiamme orfane di questa scena
+  const effs = globalThis.Sequencer.EffectManager.getEffects({ origin: EFFECT_ORIGIN }) || [];
+  for (const e of effs) {
+    const nm = String(e?.data?.name || e?.name || '');
+    if (nm.startsWith('ww_brazier_flame_')) {
+      await globalThis.Sequencer.EffectManager.endEffects({ name: nm });
+    }
+  }
+  if (!wantOn) return;
   const braziers = Array.from(sc.lights || []).filter(isBrazierLightDoc);
   for (const l of braziers) {
-    await syncSingleBrazierFlame(l);
+    if (!l.hidden) await syncSingleBrazierFlame(l, { forceOn: true });
   }
 }
 
@@ -2767,8 +2912,9 @@ async function toggleCrannogBrazierFlames() {
     ui.notifications?.warn('Sequencer + JB2A necessari per le fiamme animate.');
     return;
   }
-  state.brazierFlamesOn = !state.brazierFlamesOn;
-  await syncAllBrazierFlames(canvas?.scene);
+  const currentlyOn = state.brazierFlamesOn || hasActiveBrazierFlames();
+  state.brazierFlamesOn = !currentlyOn;
+  await syncAllBrazierFlames(canvas?.scene, { wantOn: state.brazierFlamesOn });
   ui.notifications?.info(state.brazierFlamesOn
     ? 'Fiamme violette animate ACCESE su tutti i bracieri (collegate alle sorgenti di luce!).'
     : 'Fiamme violette animate rimosse dai bracieri.');
@@ -2796,6 +2942,65 @@ async function triggerSmartRoomLights(turnOn) {
     fetch(whUrl, { method, mode: 'no-cors' })
       .catch(e => console.warn(`[${MODULE_ID}] Errore Webhook Luci Smart:`, e));
   }
+}
+
+async function toggleCrannogBridgeGate() {
+  const sc = canvas?.scene;
+  if (!sc) return;
+  const gateTile = Array.from(sc.tiles || []).find(t => t.getFlag?.(MODULE_ID, 'crannogBridgeGate'));
+  const currentlyOpen = !!(gateTile?.getFlag?.(MODULE_ID, 'gateOpen'));
+  const nextOpen = !currentlyOpen;
+
+  if (gateTile) {
+    await gateTile.update({
+      'texture.src': `${CRANNOG_MAPS_DIR}/${nextOpen ? 'gate_open.png' : 'gate_closed.png'}`,
+      [`flags.${MODULE_ID}.gateOpen`]: nextOpen,
+    });
+  } else {
+    await sc.createEmbeddedDocuments('Tile', [makeBridgeGateTile(nextOpen)]);
+  }
+
+  const gateWallIds = Array.from(sc.walls || [])
+    .filter(w => w.getFlag?.(MODULE_ID, 'crannogPart') === 'bridge_gate_wall')
+    .map(w => w.id);
+
+  if (nextOpen) {
+    if (gateWallIds.length) await sc.deleteEmbeddedDocuments('Wall', gateWallIds);
+    if (hasSequencer()) {
+      const f = pickFirstValidFile(['jb2a.particles.outward.greenyellow.01', 'jb2a.glint.yellow.many']);
+      if (f) {
+        new globalThis.Sequence().effect().file(f).atLocation({ x: 1594, y: 500 }).scale(1.2).tint('#c084fc').origin(EFFECT_ORIGIN).play();
+      }
+    }
+    ui.notifications?.info('Cancello del ponte APERTO! Il party può attraversare.');
+  } else {
+    if (!gateWallIds.length) await sc.createEmbeddedDocuments('Wall', [makeBridgeGateWall()]);
+    ui.notifications?.info('Cancello del ponte CHIUSO e bloccato.');
+  }
+  renderConsoleBody();
+}
+
+async function toggleSingleMoloBrazier(brazierKey) {
+  const sc = canvas?.scene;
+  if (!sc) return;
+  const spec = CRANNOG_MOLO_BRAZIERS.find(b => b.key === brazierKey);
+  if (!spec) return;
+  const lights = Array.from(sc.lights || []);
+  let target = lights.find(l => l.getFlag?.(MODULE_ID, 'brazierKey') === brazierKey);
+  if (!target) {
+    // Fallback per scene già create prima della v1.11.0: trova il braciere più vicino alle coordinate
+    const candidates = lights.filter(l => l.getFlag?.(MODULE_ID, 'wwLightGroup') === 'crannog_molo');
+    candidates.sort((a, b) => Math.hypot(a.x - spec.x, a.y - spec.y) - Math.hypot(b.x - spec.x, b.y - spec.y));
+    if (candidates[0] && Math.hypot(candidates[0].x - spec.x, candidates[0].y - spec.y) < 90) {
+      target = candidates[0];
+    }
+  }
+  if (!target) {
+    ui.notifications?.warn(`Braciere "${spec.label}" non trovato nella scena.`);
+    return;
+  }
+  await target.update({ hidden: !target.hidden });
+  renderConsoleBody();
 }
 
 async function toggleCrannogRoofs() {
@@ -4262,19 +4467,31 @@ function renderRegiaTab(body) {
         <button class="ww-btn primary" style="flex:1" id="ww-r-build-crannog" title="Crea o ricrea da zero le 3 scene del Crannog">Crea 3 Scene</button>
         <button class="ww-btn" style="flex:1" id="ww-r-repair-crannog" title="Rimuove i tile di distruzione e ripristina i muri senza toccare luci personalizzate né token">Ripara Scena</button>
       </div>
-      <button class="ww-btn ${state.brazierFlamesOn ? 'primary' : ''} block" id="ww-r-brazier-flames" style="margin-bottom:5px" title="Aggiunge o rimuove le fiamme violette animate sopra tutti i bracieri accesi (si spengono automaticamente col Deluminatore!)">Fiamme Bracieri: ${state.brazierFlamesOn ? 'ON (Violette)' : 'Off'}</button>
+      <button class="ww-btn ${(state.brazierFlamesOn || hasActiveBrazierFlames()) ? 'primary' : ''} block" id="ww-r-brazier-flames" style="margin-bottom:5px" title="Aggiunge o rimuove le fiamme violette animate sopra tutti i bracieri accesi (si spengono automaticamente col Deluminatore!)">Fiamme Bracieri: ${(state.brazierFlamesOn || hasActiveBrazierFlames()) ? 'ON (Violette)' : 'Off'}</button>
       ${(() => {
         const cloneLightBtn = body.querySelector('#ww-c-clone-light');
   if (cloneLightBtn) cloneLightBtn.onclick = () => cloneSelectedLightToCrannogBraziers();
 
   const ck = canvas?.scene?.getFlag?.(MODULE_ID, 'crannogKey') || '';
         if (ck === 'crannog_1') {
+          const gateTile = Array.from(canvas?.scene?.tiles || []).find(t => t.getFlag?.(MODULE_ID, 'crannogBridgeGate'));
+          const gateOpen = !!(gateTile?.getFlag?.(MODULE_ID, 'gateOpen'));
+          const moloLights = Array.from(canvas?.scene?.lights || []).filter(l => l.getFlag?.(MODULE_ID, 'wwLightGroup') === 'crannog_molo');
           return `
+            <button class="ww-btn ${gateOpen ? 'primary' : ''} block" id="ww-c-gate" style="margin-bottom:4px">Cancello Ponte: ${gateOpen ? 'APERTO' : 'CHIUSO'}</button>
             <div class="ww-btn-row">
               <button class="ww-btn" style="flex:1" id="ww-c-lights">Torce Molo ON/Off</button>
               <button class="ww-btn" style="flex:1" id="ww-c-clone-light" title="Clona l'ultima luce modificata su tutti i bracieri di tutte e 3 le scene del Crannog">Clona Luce (3 Scene)</button>
             </div>
-            <div class="ww-btn-row" style="margin-top:4px">
+            <div class="ww-meta" style="margin-top:4px;margin-bottom:2px">Puzzle Luci (singoli bracieri):</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-bottom:4px">
+              ${CRANNOG_MOLO_BRAZIERS.map(b => {
+                const l = moloLights.find(x => x.getFlag?.(MODULE_ID, 'brazierKey') === b.key || Math.hypot(x.x - b.x, x.y - b.y) < 70);
+                const isOn = l ? !l.hidden : false;
+                return `<button class="ww-btn ${isOn ? 'primary' : ''}" data-molo-br="${b.key}" style="font-size:10px;padding:3px 2px">${b.label}</button>`;
+              }).join('')}
+            </div>
+            <div class="ww-btn-row">
               <button class="ww-btn danger" style="flex:1" id="ww-c-bridge">Passerella</button>
               <button class="ww-btn danger" style="flex:1" id="ww-c-palisade">Palizzata</button>
             </div>
@@ -4284,7 +4501,10 @@ function renderRegiaTab(body) {
             </div>`;
         }
         if (ck === 'crannog_2') {
+          const gateTile = Array.from(canvas?.scene?.tiles || []).find(t => t.getFlag?.(MODULE_ID, 'crannogBridgeGate'));
+          const gateOpen = !!(gateTile?.getFlag?.(MODULE_ID, 'gateOpen'));
           return `
+            <button class="ww-btn ${gateOpen ? 'primary' : ''} block" id="ww-c-gate" style="margin-bottom:4px">Cancello Ponte (verso Menhir): ${gateOpen ? 'APERTO' : 'CHIUSO'}</button>
             <div class="ww-btn-row">
               <button class="ww-btn primary" style="flex:1" id="ww-c-hearth">Grande Focolare</button>
               <button class="ww-btn" style="flex:1" id="ww-c-lights">Bracieri Villaggio</button>
@@ -4309,7 +4529,10 @@ function renderRegiaTab(body) {
               <button class="ww-btn" style="flex:1" id="ww-c-lights">10 Bracieri Sacri</button>
               <button class="ww-btn primary" style="flex:1" id="ww-c-runes">Rune Violette ON/Off</button>
             </div>
-            <button class="ww-btn primary block" id="ww-c-summon" style="margin-top:4px" title="10 fiammelle violette convergono dai bracieri sull'Altare e rivelano il token nascosto">Rituale Evocazione (Altare)</button>
+            <div class="ww-btn-row" style="margin-top:4px">
+              <button class="ww-btn" style="flex:1" id="ww-c-prep-wulver" title="Posiziona il Wulver NASCOSTO sopra l'Altare pronto per il rituale">Wulver su Altare</button>
+              <button class="ww-btn primary" style="flex:1" id="ww-c-summon" title="10 fiammelle violette convergono dai bracieri sull'Altare e rivelano il Wulver nascosto">Rituale Evocazione</button>
+            </div>
             <div class="ww-btn-row" style="margin-top:4px">
               <button class="ww-btn" style="flex:1" id="ww-c-clone-light" title="Clona l'ultima luce modificata su tutti i bracieri di tutte e 3 le scene del Crannog">Clona Luce (3 Scene)</button>
               <button class="ww-btn danger" style="flex:1" id="ww-c-bridge-s">Ponte Pietra</button>
@@ -4401,9 +4624,15 @@ function renderRegiaTab(body) {
   const cloneLightBtn = body.querySelector('#ww-c-clone-light');
   if (cloneLightBtn) cloneLightBtn.onclick = () => cloneSelectedLightToCrannogBraziers();
 
+  const gateBtn = body.querySelector('#ww-c-gate');
+  if (gateBtn) gateBtn.onclick = () => toggleCrannogBridgeGate();
+
   const ck = canvas?.scene?.getFlag?.(MODULE_ID, 'crannogKey') || '';
   if (ck === 'crannog_1') {
     body.querySelector('#ww-c-lights').onclick = () => toggleCrannogLightGroup('crannog_molo');
+    body.querySelectorAll('[data-molo-br]').forEach(b => {
+      b.onclick = () => toggleSingleMoloBrazier(b.dataset.moloBr);
+    });
     body.querySelector('#ww-c-bridge').onclick = () => triggerCrannogDestruction('bridge_collapse');
     body.querySelector('#ww-c-palisade').onclick = () => triggerCrannogDestruction('palisade_breach');
     body.querySelector('#ww-c-tower').onclick = () => triggerCrannogDestruction('tower_collapse');
@@ -4412,8 +4641,8 @@ function renderRegiaTab(body) {
     body.querySelector('#ww-c-hearth').onclick = () => toggleCrannogLightGroup('crannog_hearth', {
       fxName: 'ww_crannog_hearth_fx',
       fxPoint: { x: 992, y: 560 },
-      fxFile: ['jb2a.campfire.03.01.loop.orange', 'jb2a.bonfire.01.orange'],
-      fxScale: 0.45,
+      fxFile: ['jb2a.flaming_sphere.400px.orange.02', 'jb2a.flaming_sphere.200px.orange.02'],
+      fxScale: 0.42,
     });
     body.querySelector('#ww-c-lights').onclick = () => toggleCrannogLightGroup('crannog_villaggio');
     body.querySelector('#ww-c-roofs').onclick = () => toggleCrannogRoofs();
@@ -4424,6 +4653,7 @@ function renderRegiaTab(body) {
   } else if (ck === 'crannog_3') {
     body.querySelector('#ww-c-lights').onclick = () => toggleCrannogLightGroup('crannog_menhir');
     body.querySelector('#ww-c-runes').onclick = () => toggleCrannogVioletRunes();
+    body.querySelector('#ww-c-prep-wulver').onclick = () => prepareWulverHiddenOnAltar();
     body.querySelector('#ww-c-summon').onclick = () => runCrannogAltarSummonRitual();
     body.querySelector('#ww-c-bridge-s').onclick = () => triggerCrannogDestruction('bridge_stone');
     body.querySelector('#ww-c-altar').onclick = () => triggerCrannogDestruction('altar_crack');
@@ -5039,7 +5269,7 @@ Hooks.on('createToken', (tokenDoc) => {
 Hooks.on('updateAmbientLight', (doc, changes) => {
   if (!game.user?.isGM) return;
   if (doc?.id) state.lastEditedLightId = doc.id;
-  if (state.brazierFlamesOn && isBrazierLightDoc(doc) && ('hidden' in changes || 'x' in changes || 'y' in changes)) {
+  if (isBrazierLightDoc(doc) && ('hidden' in changes || 'x' in changes || 'y' in changes)) {
     syncSingleBrazierFlame(doc);
   }
 });
