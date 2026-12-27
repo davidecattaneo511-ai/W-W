@@ -147,6 +147,7 @@ const state = {
   quickSchool: 'Charm',
   quickMode: 'auto',
   fogActive: false,
+  fogLevel: 0,
   nessieFogActive: false,
   brazierFlamesOn: false,
   placedFxStack: [],
@@ -2975,6 +2976,123 @@ const CRANNOG_PROPS = {
   crate_lantern: { label: 'Cassa Lanterna', file: 'cassa_lanterna.webp', w: 78, h: 64 },
 };
 
+function buildPropWallsForTile(td) {
+  if (!td?.id) return [];
+  const padX = Math.max(4, Math.round((td.width || 60) * 0.1));
+  const padY = Math.max(4, Math.round((td.height || 60) * 0.1));
+  const x1 = Math.round(td.x + padX);
+  const y1 = Math.round(td.y + padY);
+  const x2 = Math.round(td.x + (td.width || 60) - padX);
+  const y2 = Math.round(td.y + (td.height || 60) - padY);
+  const poly = [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+  // Terrain walls (sight: 10, light: 10) così l'oggetto resta visibile ma blocca luce e proietta ombre!
+  return buildPolygonWalls(poly, {
+    move: 20,
+    sight: 10,
+    light: 10,
+    sound: 20,
+    flags: { [MODULE_ID]: { propTileId: td.id } },
+  });
+}
+
+async function syncPropWalls(td, sc = td?.parent || canvas?.scene) {
+  if (!sc || !td?.id || !td.getFlag?.(MODULE_ID, 'isCrannogProp')) return;
+  const oldIds = Array.from(sc.walls || [])
+    .filter(w => w.getFlag?.(MODULE_ID, 'propTileId') === td.id)
+    .map(w => w.id);
+  if (oldIds.length) await sc.deleteEmbeddedDocuments('Wall', oldIds);
+  const walls = buildPropWallsForTile(td);
+  if (walls.length) await sc.createEmbeddedDocuments('Wall', walls);
+}
+
+async function setSceneFogLevel(level) {
+  const lvl = Math.max(0, Math.min(10, parseInt(level, 10) || 0));
+  state.fogLevel = lvl;
+  state.fogActive = lvl > 0;
+  if (!hasSequencer()) {
+    ui.notifications?.warn('Sequencer + JB2A necessari per la nebbia.');
+    return;
+  }
+  await globalThis.Sequencer.EffectManager.endEffects({ name: 'ww_scene_fog' });
+  if (lvl === 0) {
+    renderConsoleBody();
+    return;
+  }
+  const fogFile = pickFirstValidFile(['jb2a.ambient_fog.001.loop.small.white', 'jb2a.fog_cloud.01.white']);
+  if (!fogFile || !canvas?.dimensions) return;
+  const r = canvas.dimensions.sceneRect;
+  const cx = r.x + r.width / 2;
+  const cy = r.y + r.height / 2;
+  const bankPoints = [
+    { x: cx, y: cy },
+    { x: r.x + r.width * 0.25, y: r.y + r.height * 0.35 },
+    { x: r.x + r.width * 0.75, y: r.y + r.height * 0.65 },
+    { x: r.x + r.width * 0.75, y: r.y + r.height * 0.32 },
+    { x: r.x + r.width * 0.25, y: r.y + r.height * 0.68 },
+    { x: r.x + r.width * 0.5, y: r.y + r.height * 0.22 },
+    { x: r.x + r.width * 0.5, y: r.y + r.height * 0.78 },
+    { x: r.x + r.width * 0.15, y: cy },
+    { x: r.x + r.width * 0.85, y: cy },
+  ];
+  const count = Math.min(bankPoints.length, Math.max(1, Math.ceil((lvl / 10) * bankPoints.length)));
+  const opacity = +(0.08 + (lvl / 10) * 0.78).toFixed(2);
+  const scale = +(2.0 + (lvl / 10) * 1.6).toFixed(2);
+
+  const seq = new globalThis.Sequence();
+  for (let i = 0; i < count; i++) {
+    seq.effect()
+      .file(fogFile)
+      .atLocation(bankPoints[i])
+      .scale(scale)
+      .opacity(opacity)
+      .persist(true)
+      .fadeIn(700)
+      .fadeOut(700)
+      .name('ww_scene_fog')
+      .origin(EFFECT_ORIGIN);
+  }
+  seq.play();
+  renderConsoleBody();
+}
+
+function getCurrentMoloBrazierPattern(sc = canvas?.scene) {
+  if (!sc) return {};
+  const moloLights = Array.from(sc.lights || []).filter(l => l.getFlag?.(MODULE_ID, 'wwLightGroup') === 'crannog_molo');
+  const pattern = {};
+  for (const b of CRANNOG_MOLO_BRAZIERS) {
+    const l = moloLights.find(x => x.getFlag?.(MODULE_ID, 'brazierKey') === b.key || Math.hypot(x.x - b.x, x.y - b.y) < 80);
+    pattern[b.key] = l ? !l.hidden : false;
+  }
+  return pattern;
+}
+
+async function saveMoloPuzzleSolution() {
+  const sc = canvas?.scene;
+  if (!sc || sc.getFlag?.(MODULE_ID, 'crannogKey') !== 'crannog_1') return;
+  const pattern = getCurrentMoloBrazierPattern(sc);
+  await game.settings.set(MODULE_ID, 'moloPuzzleSolution', JSON.stringify(pattern));
+  const onNames = CRANNOG_MOLO_BRAZIERS.filter(b => pattern[b.key]).map(b => b.label);
+  ui.notifications?.info(`Combinazione segreta salvata! Accesi: ${onNames.length ? onNames.join(', ') : 'nessuno (tutti spenti)'}.`);
+  renderConsoleBody();
+}
+
+async function checkMoloPuzzleSolved(sc = canvas?.scene) {
+  if (!sc || sc.getFlag?.(MODULE_ID, 'crannogKey') !== 'crannog_1') return;
+  const raw = String(getSetting('moloPuzzleSolution') || '').trim();
+  if (!raw) return;
+  let solution;
+  try { solution = JSON.parse(raw); } catch { return; }
+  const gateTile = Array.from(sc.tiles || []).find(t => t.getFlag?.(MODULE_ID, 'crannogBridgeGate'));
+  if (!gateTile || gateTile.getFlag?.(MODULE_ID, 'gateOpen')) return; // già aperto!
+
+  const current = getCurrentMoloBrazierPattern(sc);
+  const allMatch = CRANNOG_MOLO_BRAZIERS.every(b => !!current[b.key] === !!solution[b.key]);
+  if (allMatch) {
+    ui.notifications?.info('Combinazione segreta completata! Il Cancello del Ponte si spalanca!');
+    await toggleCrannogBridgeGate();
+  }
+}
+
 async function placeCrannogProp(propKey) {
   const sc = canvas?.scene;
   const spec = CRANNOG_PROPS[propKey];
@@ -2986,7 +3104,7 @@ async function placeCrannogProp(propKey) {
     flags[MODULE_ID].chestKind = spec.chestKind;
     flags[MODULE_ID].chestOpen = false;
   }
-  await sc.createEmbeddedDocuments('Tile', [{
+  const [created] = await sc.createEmbeddedDocuments('Tile', [{
     x: Math.round(pt.x - spec.w / 2),
     y: Math.round(pt.y - spec.h / 2),
     width: spec.w,
@@ -2996,7 +3114,8 @@ async function placeCrannogProp(propKey) {
     texture: { src: `${CRANNOG_PROPS_DIR}/${spec.file}` },
     flags,
   }]);
-  ui.notifications?.info(`Piazzato ${spec.label}! (Puoi spostarlo o ruotarlo con lo strumento Tile a sinistra.)`);
+  if (created) await syncPropWalls(created, sc);
+  ui.notifications?.info(`Piazzato ${spec.label} con muri blocca-luce! (Spostando il Tile si spostano anche i suoi muri.)`);
 }
 
 async function toggleSelectedChest() {
@@ -4687,7 +4806,17 @@ function renderRegiaTab(body) {
                 const isOn = l ? !l.hidden : false;
                 return `<button class="ww-btn ${isOn ? 'primary' : ''}" data-molo-br="${b.key}" style="font-size:10px;padding:3px 2px">${b.label}</button>`;
               }).join('')}
+              <button class="ww-btn" id="ww-c-save-puzzle" style="font-size:10px;padding:3px 2px" title="Salva lo stato attuale dei 7 bracieri come combinazione segreta che apre automaticamente il cancello">Salva Sol.</button>
             </div>
+            ${(() => {
+              const raw = String(getSetting('moloPuzzleSolution') || '').trim();
+              if (!raw) return `<div class="ww-meta" style="opacity:.75;margin-bottom:4px">Imposta i bracieri desiderati e premi <b>Salva Sol.</b> per attivare l'apertura automatica del cancello.</div>`;
+              try {
+                const sol = JSON.parse(raw);
+                const onL = CRANNOG_MOLO_BRAZIERS.filter(b => sol[b.key]).map(b => b.label);
+                return `<div class="ww-meta" style="opacity:.85;margin-bottom:4px">Soluzione attiva (accesi): <b>${esc(onL.length ? onL.join(', ') : 'tutti spenti')}</b></div>`;
+              } catch { return ''; }
+            })()}
             <div class="ww-btn-row">
               <button class="ww-btn danger" style="flex:1" id="ww-c-bridge">Passerella</button>
               <button class="ww-btn danger" style="flex:1" id="ww-c-palisade">Palizzata</button>
@@ -4752,7 +4881,10 @@ function renderRegiaTab(body) {
       <div class="ww-btn-row">
         <button class="ww-btn" style="flex:1" id="ww-r-quake">Terremoto</button>
         <button class="ww-btn" style="flex:1" id="ww-r-bolt">Lampo</button>
-        <button class="ww-btn ${state.fogActive ? 'primary' : ''}" style="flex:1" id="ww-r-fog">Nebbia: ${state.fogActive ? 'ON' : 'Off'}</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:11px;color:#e7dfc8">
+        <span style="white-space:nowrap">Nebbia: <b id="ww-r-fog-val">${state.fogLevel || 0}</b>/10</span>
+        <input type="range" id="ww-r-fog-slider" min="0" max="10" step="1" value="${state.fogLevel || 0}" style="flex:1;accent-color:#d4af37;cursor:pointer">
       </div>
       <div class="ww-meta" style="margin-top:6px;margin-bottom:2px">Piazza FX animati su mappa (clicca dove vuoi):</div>
       <div class="ww-btn-row">
@@ -4825,7 +4957,12 @@ function renderRegiaTab(body) {
 
   body.querySelector('#ww-r-quake').onclick = () => triggerSceneFx('quake');
   body.querySelector('#ww-r-bolt').onclick = () => triggerSceneFx('lightning');
-  body.querySelector('#ww-r-fog').onclick = () => triggerSceneFx('fog');
+  const fogSlider = body.querySelector('#ww-r-fog-slider');
+  const fogVal = body.querySelector('#ww-r-fog-val');
+  if (fogSlider) {
+    fogSlider.oninput = () => { if (fogVal) fogVal.textContent = fogSlider.value; };
+    fogSlider.onchange = () => setSceneFogLevel(Number(fogSlider.value));
+  }
   body.querySelectorAll('[data-place-fx]').forEach(b => {
     b.onclick = () => placeCustomLoopFx(b.dataset.placeFx);
   });
@@ -4871,6 +5008,8 @@ function renderRegiaTab(body) {
     body.querySelectorAll('[data-molo-br]').forEach(b => {
       b.onclick = () => toggleSingleMoloBrazier(b.dataset.moloBr);
     });
+    const savePuz = body.querySelector('#ww-c-save-puzzle');
+    if (savePuz) savePuz.onclick = () => saveMoloPuzzleSolution();
     body.querySelector('#ww-c-bridge').onclick = () => triggerCrannogDestruction('bridge_collapse');
     body.querySelector('#ww-c-palisade').onclick = () => triggerCrannogDestruction('palisade_breach');
     body.querySelector('#ww-c-tower').onclick = () => triggerCrannogDestruction('tower_collapse');
@@ -5397,6 +5536,14 @@ Hooks.once('init', () => {
     type: String,
     default: '',
   });
+
+  game.settings.register(MODULE_ID, 'moloPuzzleSolution', {
+    name: 'Crannog Parte 1 · Soluzione Puzzle Bracieri',
+    scope: 'world',
+    config: false,
+    type: String,
+    default: '',
+  });
 });
 
 // Supporta sia v11/v12 (Array) sia v13 (Record/Object)
@@ -5503,16 +5650,36 @@ Hooks.on('createToken', (tokenDoc) => {
   setTimeout(() => frameActorAndToken(tokenDoc.actor || null, tokenDoc, { force: false }), 250);
 });
 
-// Memorizza l'ultima sorgente luminosa creata/modificata dal GM + sincronizza fiamme animate sui bracieri
+// Memorizza l'ultima sorgente luminosa creata/modificata dal GM + sincronizza fiamme animate sui bracieri + controllo puzzle Parte 1
 Hooks.on('updateAmbientLight', (doc, changes) => {
   if (!game.user?.isGM) return;
   if (doc?.id) state.lastEditedLightId = doc.id;
   if (isBrazierLightDoc(doc) && ('hidden' in changes || 'x' in changes || 'y' in changes)) {
     syncSingleBrazierFlame(doc);
   }
+  if ('hidden' in changes && doc?.parent?.getFlag?.(MODULE_ID, 'crannogKey') === 'crannog_1') {
+    setTimeout(() => checkMoloPuzzleSolved(doc.parent), 120);
+  }
 });
 Hooks.on('createAmbientLight', (doc) => {
   if (game.user?.isGM && doc?.id) state.lastEditedLightId = doc.id;
+});
+
+// Sincronizza automaticamente i muri blocca-luce quando il GM sposta/ridimensiona/cancella un prop piazzato
+Hooks.on('updateTile', (td, changes) => {
+  if (!game.user?.isGM || !td?.getFlag?.(MODULE_ID, 'isCrannogProp')) return;
+  if ('x' in changes || 'y' in changes || 'width' in changes || 'height' in changes) {
+    syncPropWalls(td, td.parent);
+  }
+});
+Hooks.on('deleteTile', async (td) => {
+  if (!game.user?.isGM || !td?.id) return;
+  const sc = td.parent || canvas?.scene;
+  if (!sc) return;
+  const wallIds = Array.from(sc.walls || [])
+    .filter(w => w.getFlag?.(MODULE_ID, 'propTileId') === td.id)
+    .map(w => w.id);
+  if (wallIds.length) await sc.deleteEmbeddedDocuments('Wall', wallIds);
 });
 
 // Rinfresca stato collegamento token quando si cambia scena
