@@ -608,6 +608,16 @@
       return /^assets\//.test(it.img) ? it.img.replace(/\.png(\?|$)/i, '.webp$1') : it.img;
     }
     if (/^bacchetta$/i.test(it.name || '') && c?.wand?.img) return c.wand.img;
+    const nm = String(it.name || '');
+    if (/spezie indiane/i.test(nm)) return 'assets/gear/spezie_indiane.webp';
+    if (/chiav.*biblioteca/i.test(nm)) return 'assets/gear/chiavi_biblioteca.webp';
+    if (/cioccoran|carte dei maghi|figurin/i.test(nm)) return 'assets/gear/figurine_cioccorane.webp';
+    if (/squam.*basilisc/i.test(nm)) return 'assets/gear/squama_basilisco.webp';
+    if (/oracolo lunare/i.test(nm)) return 'assets/gear/oracolo_lunare.webp';
+    if (/whisky incendiario|firewhisky/i.test(nm)) return 'assets/gear/whisky_incendiario.webp';
+    if (/fiabe di beda/i.test(nm)) return 'assets/gear/fiabe_beda_bardo.webp';
+    if (/de wulver magnificentia/i.test(nm)) return 'assets/gear/de_wulver_magnificentia.webp';
+    if (/diario.*padhold|steven padhold/i.test(nm)) return 'assets/gear/diario_steven_padhold.webp';
     if (/pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico|fiala|boccett/i.test(`${it.cat || ''} ${it.name || ''}`)) {
       return potionImage(it.name);
     }
@@ -821,7 +831,7 @@
         ch.pet = '';
       }
       if (r.id === 'p1') {
-        ch.updated = Date.parse('2026-12-21T15:35:00Z');
+        ch.updated = Date.parse('2026-12-27T19:05:00Z');
         ch.style = 'intellect';
         ch.school = 'healing';
         ch.spec = 'Guaritori';
@@ -865,8 +875,8 @@
           STUDENT_PACK(),
           { id: uid(), name: 'Essenza di Purvincolo', cat: 'Pozione', qty: 4, w: 0.5, equipped: false, note: 'Cura 4d4+4 PF' },
           { id: uid(), name: 'Pozione Fungiface', cat: 'Pozione', qty: 3, w: 0.5, equipped: false, note: 'Pozione' },
-          { id: uid(), name: 'Contenitori di Spezie Indiane', cat: 'Oggetto Personale', qty: 1, w: 0.5, equipped: false, note: 'Dono della madre Priyanshi · Per insaporire i piatti di Hogwarts' },
-          { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 3, w: 0.05, equipped: false, note: 'Numeri: 51, 88, 90' },
+          { id: uid(), name: 'Contenitori di Spezie Indiane', cat: 'Oggetto Personale', qty: 1, w: 0.5, equipped: false, img: 'assets/gear/spezie_indiane.webp', note: 'Dono della madre Priyanshi · Per insaporire i piatti di Hogwarts' },
+          { id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 3, w: 0.05, equipped: false, img: 'assets/gear/figurine_cioccorane.webp', note: 'Numeri: 51, 88, 90' },
           { id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0.2, equipped: true, img: r.wand?.img || '', note: r.wand ? [r.wand.wood, r.wand.core].join(' · ') : '' },
         ];
         ch.wallet = { g: 14, s: 16, k: 7, r: 0 };
@@ -920,7 +930,7 @@
         );
       }
       if (r.id === 'p3') {
-        ch.updated = Date.parse('2026-12-21T15:35:00Z');
+        ch.updated = Date.parse('2026-12-27T19:05:00Z');
         ch.player = 'SimoPizzi';
         ch.style = 'houseelf';
         ch.school = '';
@@ -997,13 +1007,13 @@
           },
           {
             id: uid(), name: 'Oracolo Lunare', cat: 'Oggetto Magico', qty: 1, w: 1, equipped: false,
-            container: 'Valigia Espandibile',
+            container: 'Valigia Espandibile', img: 'assets/gear/oracolo_lunare.webp',
             note: 'Mostra la fase lunare di qualsiasi data',
             desc: 'Sfera magica donata ad Ennón da Newt Scamander il 12 ottobre (riconosciuta dal Wulver come antico dono di Aberforth Silente). Pronunciando una data, mostra la fase lunare passata, presente o futura.',
           },
           {
             id: uid(), name: 'Squama di Basilisco', cat: 'Ingrediente / Reperto', qty: 9, w: 0.5, equipped: false,
-            container: 'Valigia Espandibile',
+            container: 'Valigia Espandibile', img: 'assets/gear/squama_basilisco.webp',
             note: 'Molto preziose (9 squame)',
             desc: 'Nove squame recuperate dal basilisco sconfitto nel Tunnel del Warlock.',
           },
@@ -1014,16 +1024,16 @@
             desc: 'Fiala curativa che fa recuperare 2d4 + 2 Punti Ferita quando bevuta.',
           },
           {
-            id: uid(), name: 'Chiavi della Biblioteca Segreta', cat: 'Chiave', qty: 1, w: 0.2, equipped: false,
-            container: 'Valigia Espandibile',
-            note: 'Mazzo di chiavi',
-            desc: 'Chiavi legate alla biblioteca segreta annotate sull\'equipaggiamento di Ennón.',
+            id: uid(), name: 'Chiavi della Biblioteca (Sezione Proibita)', cat: 'Chiave', qty: 1, w: 0.2, equipped: false,
+            container: 'Valigia Espandibile', img: 'assets/gear/chiavi_biblioteca.webp',
+            note: 'Chiave della Sezione Proibita della Biblioteca',
+            desc: 'Antica chiave in ferro battuto che apre l\'accesso alla Sezione Proibita della Biblioteca.',
           },
           {
             id: uid(), name: 'Whisky Incendiario (Bottiglia)', cat: 'Bevanda', qty: 1, w: 2, equipped: false,
-            container: 'Valigia Espandibile',
-            note: 'Ogden\'s Old Firewhisky',
-            desc: 'Bottiglia di Whisky Incendiario conservata nella valigia.',
+            container: 'Valigia Espandibile', img: 'assets/gear/whisky_incendiario.webp',
+            note: 'Ogden\'s Old Firewhisky · Special Reserve',
+            desc: 'Bottiglia di Whisky Incendiario (Ogden\'s Old Firewhisky) conservata nella valigia.',
           },
           {
             id: uid(), name: 'Trota Bruna (8 kg)', cat: 'Cibo / Oggetto', qty: 1, w: 17.6, equipped: false,
@@ -1045,12 +1055,13 @@
           },
           {
             id: uid(), name: 'Carte dei Maghi (Cioccorane)', cat: 'Collezione', qty: 1, w: 0.05, equipped: false,
+            img: 'assets/gear/figurine_cioccorane.webp',
             note: 'Numero: 35 (Bowman Wright)',
           }
         );
       }
       if (r.id === 'p4') {
-        ch.updated = Date.parse('2026-12-21T15:30:00Z');
+        ch.updated = Date.parse('2026-12-27T19:05:00Z');
         ch.style = 'intellect';
         ch.school = 'magizoo';
         ch.spec = 'Custodi di Draghi';
@@ -1097,6 +1108,12 @@
             id: uid(), name: 'Sale rosa', cat: 'Ingrediente', qty: 1, w: 0.5, equipped: false,
             note: 'Da usare su Salinzucca',
             desc: 'Sacchetto di sale rosa conservato da Livia per alimentare Salinzucca.',
+          },
+          {
+            id: uid(), name: 'Le Fiabe di Beda il Bardo', cat: 'Libro', qty: 1, w: 1.5, equipped: false,
+            img: 'assets/gear/fiabe_beda_bardo.webp',
+            note: 'Valore: 2 Galeoni · Raccolta di antiche fiabe magiche',
+            desc: 'Celebre volume rilegato contenente le cinque fiabe magiche tradizionali tramandate da Beda il Bardo, ricche di simboli, indizi e antiche leggende sui Vessilli dell\'Anima.',
           }
         );
       }
@@ -1150,7 +1167,7 @@
         });
       }
       if (r.id === 'p6') {
-        ch.updated = Date.parse('2026-12-21T15:35:00Z');
+        ch.updated = Date.parse('2026-12-27T19:05:00Z');
         ch.style = 'intellect';
         ch.school = 'divination';
         ch.spec = 'Veggenti';
@@ -1187,6 +1204,21 @@
           ],
           fav: [],
         };
+        ch.inventory.push(
+          {
+            id: uid(), name: 'De Wulver Magnificentia', cat: 'Libro', qty: 1, w: 2, equipped: false,
+            img: 'assets/gear/de_wulver_magnificentia.webp',
+            note: 'Costo: 2 Galeoni · Acquistato alla Libreria delle Nebbie di Fortloch',
+            desc: 'Antico trattato rilegato in pelle e pelliccia di lupo dedicato alla figura leggendaria del Wulver, ai crannog delle Highlands e ai suoi legami con le fasi lunari. Acquistato da Alexander alla Libreria delle Nebbie di Fortloch per 2 Galeoni.',
+          },
+          {
+            id: uid(), name: 'Diario di Steven Padhold', cat: 'Libro / Indizio', qty: 1, w: 1.2, equipped: false,
+            img: 'assets/gear/diario_steven_padhold.webp',
+            pdf: 'assets/docs/Diario_di_Steven_Padhold.pdf',
+            note: 'Documento consultabile (PDF) · Copertina forata',
+            desc: 'Logoro diario rilegato in pelle scura con angoli in ottone e un misterioso foro bruciacchiato al centro della copertina. Tocca il pulsante qui sopra per sfogliare integralmente le pagine del diario di Steven Padhold.',
+          }
+        );
       }
       return {
         id: r.id,

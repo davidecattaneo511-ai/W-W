@@ -779,9 +779,14 @@
     const isPotCat = /pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico/i.test(`${it.cat || ''} ${it.name || ''}`);
     const potRef = isPotCat ? findPotion(it.name) : null;
 
-    const isSpecialHero = isLute || isViolin || isDelum;
+    const pdfHref = it.pdf || (/diario.*padhold|steven padhold/i.test(it.name || '') ? 'assets/docs/Diario_di_Steven_Padhold.pdf' : '');
+    const isSpecialHero = isLute || isViolin || isDelum || !!pdfHref;
     const body = `
       ${imgSrc ? `<img class="pot-hero ${isSpecialHero ? 'centered' : ''}" src="${esc(imgSrc)}" alt="${esc(it.name)}">` : ''}
+      ${pdfHref ? `
+        <a class="btn house block sm" href="${esc(pdfHref)}" target="_blank" rel="noopener" style="margin:6px 0 10px;text-decoration:none;text-align:center">
+          Sfoglia il Diario (Apri PDF)
+        </a>` : ''}
       ${isLute && window.FoundryBridge?.isConnected?.() ? (it.equipped ? `
         <button class="btn house block sm" id="dtPlayLute" style="margin:6px 0 10px">
           Suona il Liuto al Tavolo (Ricongiungi Cesura)
