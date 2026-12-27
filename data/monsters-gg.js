@@ -2332,5 +2332,56 @@ window.WW_MONSTERS_GG = [
     "BonusActions": [],
     "Reactions": [],
     "LegendaryActions": []
+  },
+  {
+    "Name": "Mostro di Loch Ness (Agente di Caos)",
+    "OriginalName": "Loch Ness Monster",
+    "Source": "Campagna",
+    "Group": "Loch Ness",
+    "Size": "Mastodontica",
+    "Type": "Mostruosità (Kelpie / Creatura degli Abissi), Caotico Neutrale",
+    "AC": 16,
+    "HP": "165 (15d12 + 68)",
+    "Speed": "3 m, nuotare 18 m",
+    "STR": 22,
+    "DEX": 12,
+    "CON": 19,
+    "INT": 6,
+    "WIS": 14,
+    "CHA": 10,
+    "Skills": "Percezione +5, Furtività (in acqua) +6",
+    "Resistances": "Freddo; Contundente, Perforante e Tagliente non magici",
+    "Immunities": "",
+    "Vulnerabilities": "",
+    "Senses": "Scurovisione 36 m, Percezione passiva 15",
+    "Languages": "—",
+    "Challenge": "8",
+    "Traits": [
+      {
+        "name": "Fattore Ambientale (Iniziativa 20)",
+        "desc": "Agisce come forza neutrale e caotica del lago a Iniziativa 20 (o quando disturbato da esplosioni, onde o cadute in acqua), scegliendo o tirando una delle 3 azioni principali."
+      },
+      {
+        "name": "Mostro d'Assedio",
+        "desc": "La Codata Distruttiva infligge danni raddoppiati a passerelle, palizzate, ponti, palafitte e Menhir."
+      }
+    ],
+    "Actions": [
+      {
+        "name": "Codata Distruttiva",
+        "desc": "L'enorme coda emerge dal Loch Ness e si abbatte su un settore lungo il bordo dell'isola (linea di 6 m × 3 m): ogni creatura nell'area effettua un TS su Destrezza CD 14, subendo 12 (2d8 + 3) danni contundenti, venendo spinta di 3 m e cadendo Prona se fallisce (metà danni e nessun altro effetto se riesce). Danneggia o abbatte istantaneamente una parte della mappa colpita (Passerella, Palafitta, Ponte o un Menhir!)."
+      },
+      {
+        "name": "Morso e Presa (Afferrare)",
+        "desc": "Attacco con Arma da Mischia: +7 a colpire, portata 4,5 m dal bordo dell'acqua, un bersaglio (PG, Lupo Patronus o Garmun). Colpito: 11 (2d6 + 4) danni perforanti e il bersaglio è Afferrato (TS FOR o DES CD 14 per liberarsi) e trascinato di 3 m verso l'acqua. Finché tiene afferrata una creatura non può mordere un altro bersaglio."
+      },
+      {
+        "name": "Sbuffo della Nebbia",
+        "desc": "Il mostro espira una coltre di nebbia gelida e fittissima dal lago (raggio 12 m o l'intero isolotto per 2 round): la visibilità si riduce a 3 metri, l'area oltre i 3 metri è Pesantemente Oscurata (svantaggio agli attacchi a distanza oltre 4,5 m e prove di Percezione basate sulla vista). Il vento forte (es. Ventus) può diradare una porzione della nebbia."
+      }
+    ],
+    "BonusActions": [],
+    "Reactions": [],
+    "LegendaryActions": []
   }
 ];

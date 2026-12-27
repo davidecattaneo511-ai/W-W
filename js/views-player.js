@@ -1604,15 +1604,17 @@
   }
 
   function castSpell(sp, c, app) {
-    if (sp.level === 0) {
+    const d = derive(c);
+    const isHouseElf = c.house === 'House-elf' || c.style === 'houseelf';
+    const isInnateFree = isHouseElf && d.lvl >= 3 && sp.name === 'Ventus';
+    if (sp.level === 0 || isInnateFree) {
       if (window.FoundryBridge?.isConnected()) {
         declareSpell(sp, false, c);
       } else {
-        toast(`Lanciato trucchetto ${sp.name}.`);
+        toast(isInnateFree ? `Lanciato ${sp.name} (Magia Innata · 0 slot spesi).` : `Lanciato trucchetto ${sp.name}.`);
       }
       return;
     }
-    const d = derive(c);
     const max = d.slots[sp.level - 1] || 0;
     const used = +(c.slotsUsed?.[sp.level] || 0);
     if (max === 0) { toast(`Non hai ancora slot di ${sp.level}° livello.`); return; }
@@ -1687,9 +1689,11 @@
       return true;
     }).sort((a, b) => (fav.has(b.name) - fav.has(a.name)) || (a.level - b.level) || a.name.localeCompare(b.name));
 
+    const isHouseElf = c.house === 'House-elf' || c.style === 'houseelf';
+    const elfInnate = isHouseElf ? new Set(['Accio', 'Politio', ...(d.lvl >= 3 ? ['Ventus'] : [])]) : new Set();
     const freeSet = new Set(FREE_SPELLS || []);
-    const knownCantrips = allSpells.filter(s => s.level === 0 && known.has(s.name) && !freeSet.has(s.name) && !/Scuola di Magia\s*-/i.test(s.tags || '')).length;
-    const knownLeveled = allSpells.filter(s => s.level > 0 && known.has(s.name) && !/Scuola di Magia\s*-/i.test(s.tags || '')).length;
+    const knownCantrips = allSpells.filter(s => s.level === 0 && known.has(s.name) && !freeSet.has(s.name) && !elfInnate.has(s.name) && (isHouseElf || !/Scuola di Magia\s*-/i.test(s.tags || ''))).length;
+    const knownLeveled = allSpells.filter(s => s.level > 0 && known.has(s.name) && !elfInnate.has(s.name) && (isHouseElf || !/Scuola di Magia\s*-/i.test(s.tags || ''))).length;
 
     root.innerHTML = `
       <section class="card house">
@@ -1744,6 +1748,7 @@
         ${list.length ? list.map(sp => {
           const isFav = fav.has(sp.name);
           const isFree = freeSet.has(sp.name);
+          const isInnate = elfInnate.has(sp.name) && !isFree;
           const tagNote = /Dark|Oscur|Senza Perdono/i.test(sp.tags || '') ? ' · Oscuro' : /Defens|Difens/i.test(sp.tags || '') ? ' · Difensivo' : '';
           const rollNote = /tiro per colpire/i.test(sp.save || '')
             ? ` · Colpire ${fmt(d.atk)}`
@@ -1754,7 +1759,7 @@
             <div class="item">
               <div class="lvlbadge">${sp.level === 0 ? 'T' : sp.level}</div>
               <div class="main" data-sp-open="${esc(sp.name)}">
-                <b>${esc(sp.name)}${isFree ? ' <span class="chip sch-tag" style="font-size:.66rem;padding:1px 6px">Gratuito</span>' : ''}</b>
+                <b>${esc(sp.name)}${isFree ? ' <span class="chip sch-tag" style="font-size:.66rem;padding:1px 6px">Gratuito</span>' : isInnate ? ' <span class="chip sch-tag" style="font-size:.66rem;padding:1px 6px">Innato · 0 slot</span>' : ''}</b>
                 <div class="sub">${esc(SCHOOL_IT[sp.school] || sp.school)} · ${esc(sp.time)}${tagNote}${rollNote}${sp.damage ? ' · ' + esc(sp.damage) : ''}</div>
               </div>
               ${uiState.spellMode === 'learn'

@@ -147,6 +147,7 @@ const state = {
   quickSchool: 'Charm',
   quickMode: 'auto',
   fogActive: false,
+  nessieFogActive: false,
   brazierFlamesOn: false,
   absorbedLights: [],
   overlayDuration: 10,
@@ -2536,6 +2537,60 @@ function getCrannogSceneSpecs() {
   ];
 }
 
+async function triggerNessieAction(kind) {
+  const sc = canvas?.scene;
+  if (!sc) return;
+  if (kind === 'fog') {
+    state.nessieFogActive = !state.nessieFogActive;
+    if (hasSequencer()) {
+      await globalThis.Sequencer.EffectManager.endEffects({ name: 'ww_nessie_fog' });
+      if (state.nessieFogActive) {
+        const fogFile = pickFirstValidFile(['jb2a.ambient_fog.001.loop.small.white', 'jb2a.fog_cloud.01.white']);
+        if (fogFile) {
+          const pts = [
+            { x: 650, y: 380 }, { x: 1150, y: 380 }, { x: 1500, y: 560 },
+            { x: 950, y: 720 }, { x: 1350, y: 760 },
+          ];
+          const seq = new globalThis.Sequence();
+          pts.forEach(pt => {
+            seq.effect().file(fogFile).atLocation(pt).scale(2.8).opacity(0.72).persist(true).fadeIn(900).fadeOut(900).name('ww_nessie_fog').origin(EFFECT_ORIGIN);
+          });
+          seq.play();
+        }
+      }
+    }
+    await sc.update({ darkness: state.nessieFogActive ? 0.85 : 0.6 }, { animateDarkness: 1200 });
+    ui.notifications?.info(state.nessieFogActive
+      ? 'Mostro di Loch Ness — Sbuffo della Nebbia! Visibilità ridotta a 3 m.'
+      : 'La nebbia fitta del Loch Ness si dirada.');
+    renderConsoleBody();
+    return;
+  }
+
+  const targetTok = canvas?.tokens?.controlled?.[0] || Array.from(game.user?.targets || [])[0];
+  const pt = targetTok?.center || (await pickCanvasPoint(`Mostro di Loch Ness (${kind === 'tail' ? 'Codata' : 'Morso'}): clicca il punto sulla mappa`));
+  if (!pt) return;
+
+  if (kind === 'tail') {
+    triggerSceneFx('quake');
+    if (hasSequencer()) {
+      const f = pickFirstValidFile(['jb2a.water_splash.cone.01.blue', 'jb2a.impact.ground_crack.blue.01', 'jb2a.impact.010.blue']);
+      if (f) {
+        new globalThis.Sequence().effect().file(f).atLocation(pt).scale(1.8).tint('#38bdf8').origin(EFFECT_ORIGIN).play();
+      }
+    }
+    ui.notifications?.info('Mostro di Loch Ness — Codata Distruttiva! (TS DES CD 14, 2d8+3 contundenti + Prono / danneggia mappa)');
+  } else if (kind === 'bite') {
+    if (hasSequencer()) {
+      const f = pickFirstValidFile(['jb2a.bite.400px.red', 'jb2a.water_splash.cone.01.blue', 'jb2a.impact.010.blue']);
+      if (f) {
+        new globalThis.Sequence().effect().file(f).atLocation(pt).scale(1.3).origin(EFFECT_ORIGIN).play();
+      }
+    }
+    ui.notifications?.info('Mostro di Loch Ness — Morso e Presa! (+7, 2d6+4 perforanti + Afferrato CD 14, trascinato 3 m verso l\'acqua)');
+  }
+}
+
 async function repairCurrentCrannogScene() {
   const sc = canvas?.scene;
   if (!sc) return;
@@ -4468,6 +4523,13 @@ function renderRegiaTab(body) {
         <button class="ww-btn" style="flex:1" id="ww-r-repair-crannog" title="Rimuove i tile di distruzione e ripristina i muri senza toccare luci personalizzate né token">Ripara Scena</button>
       </div>
       <button class="ww-btn ${(state.brazierFlamesOn || hasActiveBrazierFlames()) ? 'primary' : ''} block" id="ww-r-brazier-flames" style="margin-bottom:5px" title="Aggiunge o rimuove le fiamme violette animate sopra tutti i bracieri accesi (si spengono automaticamente col Deluminatore!)">Fiamme Bracieri: ${(state.brazierFlamesOn || hasActiveBrazierFlames()) ? 'ON (Violette)' : 'Off'}</button>
+      ${['crannog_1', 'crannog_2', 'crannog_3'].includes(canvas?.scene?.getFlag?.(MODULE_ID, 'crannogKey') || '') ? `
+        <div class="ww-meta" style="margin:2px 0">Mostro di Loch Ness (Iniziativa 20):</div>
+        <div class="ww-btn-row" style="margin-bottom:5px">
+          <button class="ww-btn danger" style="flex:1" id="ww-n-tail" title="Codata distruttiva (TS DES CD 14, 2d8+3 + danneggia mappa)">Codata</button>
+          <button class="ww-btn danger" style="flex:1" id="ww-n-bite" title="Morso + Afferrare (+7, 2d6+4, Afferrato CD 14)">Morso</button>
+          <button class="ww-btn ${state.nessieFogActive ? 'primary' : ''}" style="flex:1" id="ww-n-fog" title="Sbuffo di nebbia fittissima (visibilità 3 m)">Nebbia: ${state.nessieFogActive ? 'ON' : 'Off'}</button>
+        </div>` : ''}
       ${(() => {
         const cloneLightBtn = body.querySelector('#ww-c-clone-light');
   if (cloneLightBtn) cloneLightBtn.onclick = () => cloneSelectedLightToCrannogBraziers();
@@ -4620,6 +4682,12 @@ function renderRegiaTab(body) {
   if (rCrannog) rCrannog.onclick = () => repairCurrentCrannogScene();
   const fCrannog = body.querySelector('#ww-r-brazier-flames');
   if (fCrannog) fCrannog.onclick = () => toggleCrannogBrazierFlames();
+  const nTail = body.querySelector('#ww-n-tail');
+  if (nTail) nTail.onclick = () => triggerNessieAction('tail');
+  const nBite = body.querySelector('#ww-n-bite');
+  if (nBite) nBite.onclick = () => triggerNessieAction('bite');
+  const nFog = body.querySelector('#ww-n-fog');
+  if (nFog) nFog.onclick = () => triggerNessieAction('fog');
 
   const cloneLightBtn = body.querySelector('#ww-c-clone-light');
   if (cloneLightBtn) cloneLightBtn.onclick = () => cloneSelectedLightToCrannogBraziers();

@@ -223,7 +223,8 @@
       footBtns.push(`<button class="btn ${opts.isKnown ? 'ghost' : blocked ? 'ghost' : 'house'}" id="spKnownBtn" ${blocked ? 'disabled' : ''}>${opts.isKnown ? 'Nei tuoi incantesimi' : blocked ? 'Non apprendibile' : '+ Impara incantesimo'}</button>`);
     }
     if (opts.onCast) {
-      const castLabel = sp.level > 0 ? `Lancia (slot ${sp.level}°)` : 'Lancia (Trucchetto)';
+      const isElfInnate = caster && (caster.house === 'House-elf' || caster.style === 'houseelf') && (d?.lvl || 1) >= 3 && sp.name === 'Ventus';
+      const castLabel = isElfInnate ? 'Lancia (Innato · 0 slot)' : (sp.level > 0 ? `Lancia (slot ${sp.level}°)` : 'Lancia (Trucchetto)');
       footBtns.push(`<button class="btn" id="spCastBtn">${castLabel}</button>`);
     }
     if (opts.onDeclare) {
