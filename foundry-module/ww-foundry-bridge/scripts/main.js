@@ -149,6 +149,7 @@ const state = {
   fogActive: false,
   nessieFogActive: false,
   brazierFlamesOn: false,
+  placedFxStack: [],
   absorbedLights: [],
   overlayDuration: 10,
   overlayTitle: '',
@@ -2962,6 +2963,140 @@ async function syncAllBrazierFlames(sc = canvas?.scene, { wantOn = false } = {})
   }
 }
 
+const CRANNOG_PROPS_DIR = `modules/${MODULE_ID}/assets/props`;
+
+const CRANNOG_PROPS = {
+  chest_fisher: { label: 'Baule Pescatore', file: 'baule_pescatore_chiuso.webp', w: 96, h: 76, chestKind: 'pescatore' },
+  chest_celtic: { label: 'Baule Celtico', file: 'baule_celtico_chiuso.webp', w: 96, h: 79, chestKind: 'celtico' },
+  boat_full: { label: 'Barca Intera', file: 'barca_intera.webp', w: 230, h: 106 },
+  boat_wreck: { label: 'Carcassa Barca', file: 'barca_carcassa.webp', w: 230, h: 102 },
+  barrel_fish: { label: 'Barile Pesce', file: 'barile_pesce.webp', w: 66, h: 68 },
+  barrel_empty: { label: 'Barile Vuoto', file: 'barile_vuoto.webp', w: 66, h: 68 },
+  crate_lantern: { label: 'Cassa Lanterna', file: 'cassa_lanterna.webp', w: 78, h: 64 },
+};
+
+async function placeCrannogProp(propKey) {
+  const sc = canvas?.scene;
+  const spec = CRANNOG_PROPS[propKey];
+  if (!sc || !spec) return;
+  const pt = await pickCanvasPoint(`Piazza ${spec.label}: clicca il punto sulla mappa (ESC annulla)`);
+  if (!pt) return;
+  const flags = { [MODULE_ID]: { isCrannogProp: true, propKey } };
+  if (spec.chestKind) {
+    flags[MODULE_ID].chestKind = spec.chestKind;
+    flags[MODULE_ID].chestOpen = false;
+  }
+  await sc.createEmbeddedDocuments('Tile', [{
+    x: Math.round(pt.x - spec.w / 2),
+    y: Math.round(pt.y - spec.h / 2),
+    width: spec.w,
+    height: spec.h,
+    overhead: false,
+    z: 35,
+    texture: { src: `${CRANNOG_PROPS_DIR}/${spec.file}` },
+    flags,
+  }]);
+  ui.notifications?.info(`Piazzato ${spec.label}! (Puoi spostarlo o ruotarlo con lo strumento Tile a sinistra.)`);
+}
+
+async function toggleSelectedChest() {
+  const sc = canvas?.scene;
+  if (!sc) return;
+  const ctrl = (canvas?.tiles?.controlled || []).map(t => t.document).filter(d => d?.getFlag?.(MODULE_ID, 'chestKind'));
+  let targets = ctrl;
+  if (!targets.length) {
+    const allChests = Array.from(sc.tiles || []).filter(d => d.getFlag?.(MODULE_ID, 'chestKind'));
+    if (allChests.length === 1) {
+      targets = allChests;
+    } else if (allChests.length > 1) {
+      const selTok = canvas?.tokens?.controlled?.[0];
+      if (selTok) {
+        allChests.sort((a, b) => Math.hypot(a.x - selTok.center.x, a.y - selTok.center.y) - Math.hypot(b.x - selTok.center.x, b.y - selTok.center.y));
+        targets = [allChests[0]];
+      } else {
+        ui.notifications?.warn('Seleziona il baule (strumento Tile) oppure un token vicino al baule, poi premi Apri/Chiudi.');
+        return;
+      }
+    } else {
+      ui.notifications?.warn('Nessun baule piazzato in questa scena.');
+      return;
+    }
+  }
+  for (const td of targets) {
+    const kind = td.getFlag(MODULE_ID, 'chestKind');
+    const nextOpen = !td.getFlag(MODULE_ID, 'chestOpen');
+    await td.update({
+      'texture.src': `${CRANNOG_PROPS_DIR}/baule_${kind}_${nextOpen ? 'aperto' : 'chiuso'}.webp`,
+      [`flags.${MODULE_ID}.chestOpen`]: nextOpen,
+    });
+    if (nextOpen && hasSequencer()) {
+      const f = pickFirstValidFile(['jb2a.glint.yellow.many', 'jb2a.twinkling_stars.points04.orange']);
+      if (f) {
+        new globalThis.Sequence()
+          .effect()
+          .file(f)
+          .atLocation({ x: td.x + td.width / 2, y: td.y + td.height / 2 })
+          .scale(0.65)
+          .tint('#fde047')
+          .origin(EFFECT_ORIGIN)
+          .play();
+      }
+    }
+    ui.notifications?.info(nextOpen ? `Baule (${kind}) APERTO!` : `Baule (${kind}) chiuso.`);
+  }
+}
+
+async function placeCustomLoopFx(kind) {
+  if (!hasSequencer()) {
+    ui.notifications?.warn('Sequencer + JB2A necessari.');
+    return;
+  }
+  const labels = {
+    fireflies: 'Lucciole / Hinkypunk',
+    chimney: 'Fumo Comignolo',
+    flame_orange: 'Fiamma Arancione',
+    flame_purple: 'Fiamma Viola',
+  };
+  const pt = await pickCanvasPoint(`Piazza ${labels[kind] || 'FX'}: clicca il punto sulla mappa (ESC annulla)`);
+  if (!pt) return;
+
+  const fxName = `ww_placed_fx_${Date.now()}`;
+  const seq = new globalThis.Sequence();
+
+  if (kind === 'fireflies') {
+    const f = pickFirstValidFile(['jb2a.fireflies.many.01.green', 'jb2a.fireflies.few.01.green']);
+    if (!f) return;
+    seq.effect().file(f).atLocation(pt).scale(0.85).tint('#93c5fd').opacity(0.9).persist(true).fadeIn(500).fadeOut(500).name(fxName).origin(EFFECT_ORIGIN);
+  } else if (kind === 'chimney') {
+    const f = pickFirstValidFile(['jb2a.smoke.plumes_loop.01.grey', 'jb2a.ambient_fog.001.loop.small.white']);
+    if (!f) return;
+    seq.effect().file(f).atLocation(pt).scale(0.45).opacity(0.68).persist(true).fadeIn(600).fadeOut(600).name(fxName).origin(EFFECT_ORIGIN);
+  } else if (kind === 'flame_orange') {
+    const f = pickFirstValidFile(['jb2a.flaming_sphere.200px.orange.02', 'jb2a.flaming_sphere.200px.orange.01']);
+    if (!f) return;
+    seq.effect().file(f).atLocation(pt).size(42).opacity(0.95).persist(true).name(fxName).origin(EFFECT_ORIGIN);
+  } else if (kind === 'flame_purple') {
+    const f = pickFirstValidFile(['jb2a.flaming_sphere.200px.purple', 'jb2a.flaming_sphere.purple']);
+    if (!f) return;
+    seq.effect().file(f).atLocation(pt).size(38).opacity(0.95).persist(true).name(fxName).origin(EFFECT_ORIGIN);
+  }
+
+  seq.play();
+  state.placedFxStack.push(fxName);
+  ui.notifications?.info(`Piazzato ${labels[kind]} sulla mappa!`);
+}
+
+async function undoLastPlacedFx() {
+  if (!hasSequencer()) return;
+  const last = state.placedFxStack.pop();
+  if (!last) {
+    ui.notifications?.info('Nessun FX piazzato da rimuovere.');
+    return;
+  }
+  await globalThis.Sequencer.EffectManager.endEffects({ name: last });
+  ui.notifications?.info('Ultimo FX piazzato rimosso.');
+}
+
 async function toggleCrannogBrazierFlames() {
   if (!hasSequencer()) {
     ui.notifications?.warn('Sequencer + JB2A necessari per le fiamme animate.');
@@ -4619,6 +4754,31 @@ function renderRegiaTab(body) {
         <button class="ww-btn" style="flex:1" id="ww-r-bolt">Lampo</button>
         <button class="ww-btn ${state.fogActive ? 'primary' : ''}" style="flex:1" id="ww-r-fog">Nebbia: ${state.fogActive ? 'ON' : 'Off'}</button>
       </div>
+      <div class="ww-meta" style="margin-top:6px;margin-bottom:2px">Piazza FX animati su mappa (clicca dove vuoi):</div>
+      <div class="ww-btn-row">
+        <button class="ww-btn" style="flex:1" data-place-fx="fireflies">Lucciole / Hinkypunk</button>
+        <button class="ww-btn" style="flex:1" data-place-fx="chimney">Fumo Comignolo</button>
+      </div>
+      <div class="ww-btn-row" style="margin-top:4px">
+        <button class="ww-btn" style="flex:1" data-place-fx="flame_orange">Fiamma Arancio</button>
+        <button class="ww-btn" style="flex:1" data-place-fx="flame_purple">Fiamma Viola</button>
+        <button class="ww-btn" id="ww-r-undo-fx" title="Rimuovi l'ultimo FX piazzato">Annulla</button>
+      </div>
+      <div class="ww-meta" style="margin-top:6px;margin-bottom:2px">Piazza Props &amp; Bauli spostabili (clicca dove vuoi):</div>
+      <div class="ww-btn-row">
+        <button class="ww-btn" style="flex:1" data-place-prop="chest_fisher">+ Baule Pescat.</button>
+        <button class="ww-btn" style="flex:1" data-place-prop="chest_celtic">+ Baule Celtico</button>
+      </div>
+      <button class="ww-btn primary block" id="ww-r-toggle-chest" style="margin-top:4px" title="Apre o chiude il baule selezionato (strumento Tile) o quello più vicino al token selezionato">Apri / Chiudi Baule</button>
+      <div class="ww-btn-row" style="margin-top:4px">
+        <button class="ww-btn" style="flex:1" data-place-prop="boat_full">+ Barca</button>
+        <button class="ww-btn" style="flex:1" data-place-prop="boat_wreck">+ Carcassa</button>
+        <button class="ww-btn" style="flex:1" data-place-prop="crate_lantern">+ Cassa</button>
+      </div>
+      <div class="ww-btn-row" style="margin-top:4px">
+        <button class="ww-btn" style="flex:1" data-place-prop="barrel_fish">+ Barile Pesce</button>
+        <button class="ww-btn" style="flex:1" data-place-prop="barrel_empty">+ Barile Vuoto</button>
+      </div>
       <button class="ww-btn danger block" id="ww-r-stopfx" style="margin-top:5px">Ferma Tutti gli FX Persistenti</button>
       <button class="ww-btn block" id="ww-r-frame-sel" style="margin-top:5px" title="Applica la cornice tonda dorata ai token attualmente selezionati sulla mappa">Incornicia Token Selezionato</button>
     </div>
@@ -4666,6 +4826,16 @@ function renderRegiaTab(body) {
   body.querySelector('#ww-r-quake').onclick = () => triggerSceneFx('quake');
   body.querySelector('#ww-r-bolt').onclick = () => triggerSceneFx('lightning');
   body.querySelector('#ww-r-fog').onclick = () => triggerSceneFx('fog');
+  body.querySelectorAll('[data-place-fx]').forEach(b => {
+    b.onclick = () => placeCustomLoopFx(b.dataset.placeFx);
+  });
+  const undoFxBtn = body.querySelector('#ww-r-undo-fx');
+  if (undoFxBtn) undoFxBtn.onclick = () => undoLastPlacedFx();
+  body.querySelectorAll('[data-place-prop]').forEach(b => {
+    b.onclick = () => placeCrannogProp(b.dataset.placeProp);
+  });
+  const togChestBtn = body.querySelector('#ww-r-toggle-chest');
+  if (togChestBtn) togChestBtn.onclick = () => toggleSelectedChest();
   body.querySelector('#ww-r-stopfx').onclick = async () => {
     if (hasSequencer()) {
       await globalThis.Sequencer.EffectManager.endEffects({ origin: EFFECT_ORIGIN });
