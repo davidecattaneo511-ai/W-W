@@ -609,15 +609,15 @@
     }
     if (/^bacchetta$/i.test(it.name || '') && c?.wand?.img) return c.wand.img;
     const nm = String(it.name || '');
-    if (/spezie indiane/i.test(nm)) return 'assets/gear/spezie_indiane.webp';
+    if (/spezie indiane/i.test(nm)) return 'assets/gear/spezie_indiane.webp?v=2';
     if (/chiav.*biblioteca/i.test(nm)) return 'assets/gear/chiavi_biblioteca.webp';
-    if (/cioccoran|carte dei maghi|figurin/i.test(nm)) return 'assets/gear/figurine_cioccorane.webp';
+    if (/cioccoran|carte dei maghi|figurin/i.test(nm)) return 'assets/gear/figurine_cioccorane.webp?v=2';
     if (/squam.*basilisc/i.test(nm)) return 'assets/gear/squama_basilisco.webp';
-    if (/oracolo lunare/i.test(nm)) return 'assets/gear/oracolo_lunare.webp';
+    if (/oracolo lunare/i.test(nm)) return 'assets/gear/oracolo_lunare.webp?v=2';
     if (/whisky incendiario|firewhisky/i.test(nm)) return 'assets/gear/whisky_incendiario.webp';
-    if (/fiabe di beda/i.test(nm)) return 'assets/gear/fiabe_beda_bardo.webp';
-    if (/de wulver magnificentia/i.test(nm)) return 'assets/gear/de_wulver_magnificentia.webp';
-    if (/diario.*padhold|steven padhold/i.test(nm)) return 'assets/gear/diario_steven_padhold.webp';
+    if (/fiabe di beda/i.test(nm)) return 'assets/gear/fiabe_beda_bardo.webp?v=2';
+    if (/de wulver magnificentia/i.test(nm)) return 'assets/gear/de_wulver_magnificentia.webp?v=2';
+    if (/diario.*padhold|steven padhold/i.test(nm)) return 'assets/gear/diario_steven_padhold.webp?v=2';
     if (/pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico|fiala|boccett/i.test(`${it.cat || ''} ${it.name || ''}`)) {
       return potionImage(it.name);
     }

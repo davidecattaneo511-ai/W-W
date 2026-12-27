@@ -113,6 +113,41 @@
             if (defProph) c.inventory.push({ ...defProph });
           }
         }
+        // Assicura i nuovi oggetti/libri ufficiali anche su zaini già salvati in locale/Cloud
+        const ensureItem = (rx) => {
+          const defIt = dpl?.char?.inventory?.find(i => rx.test(i.name || ''));
+          if (!defIt) return;
+          const hit = c.inventory.find(i => rx.test(i.name || ''));
+          if (!hit) {
+            c.inventory.push({ ...defIt });
+          } else {
+            if (defIt.img) hit.img = defIt.img;
+            if (defIt.pdf && !hit.pdf) hit.pdf = defIt.pdf;
+          }
+        };
+        if (p.id === 'p1') ensureItem(/spezie indiane/i);
+        if (p.id === 'p4') ensureItem(/fiabe di beda/i);
+        if (p.id === 'p6') {
+          ensureItem(/de wulver magnificentia/i);
+          ensureItem(/diario.*padhold|steven padhold/i);
+        }
+        // Forza cache-bust (?v=2) sulle immagini scontornate trasparenti anche su salvataggi precedenti
+        const refreshedImgs = [
+          [/spezie indiane/i, 'assets/gear/spezie_indiane.webp?v=2'],
+          [/chiav.*biblioteca/i, 'assets/gear/chiavi_biblioteca.webp'],
+          [/cioccoran|carte dei maghi|figurin/i, 'assets/gear/figurine_cioccorane.webp?v=2'],
+          [/squam.*basilisc/i, 'assets/gear/squama_basilisco.webp'],
+          [/oracolo lunare/i, 'assets/gear/oracolo_lunare.webp?v=2'],
+          [/whisky incendiario|firewhisky/i, 'assets/gear/whisky_incendiario.webp'],
+          [/fiabe di beda/i, 'assets/gear/fiabe_beda_bardo.webp?v=2'],
+          [/de wulver magnificentia/i, 'assets/gear/de_wulver_magnificentia.webp?v=2'],
+          [/diario.*padhold|steven padhold/i, 'assets/gear/diario_steven_padhold.webp?v=2'],
+        ];
+        c.inventory.forEach(i => {
+          for (const [rx, imgPath] of refreshedImgs) {
+            if (rx.test(i.name || '')) { i.img = imgPath; break; }
+          }
+        });
         // Aggiorna pesi realistici per gli oggetti noti
         const weightMap = [
           [/^bacchetta$/i, 0.2],
