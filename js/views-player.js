@@ -785,7 +785,7 @@
       ${imgSrc ? `<img class="pot-hero ${isSpecialHero ? 'centered' : ''}" src="${esc(imgSrc)}" alt="${esc(it.name)}">` : ''}
       ${pdfHref ? `
         <a class="btn house block sm" href="${esc(pdfHref)}" target="_blank" rel="noopener" style="margin:6px 0 10px;text-decoration:none;text-align:center">
-          Sfoglia il Diario (Apri PDF)
+          Sfoglia il Diario
         </a>` : ''}
       ${isLute && window.FoundryBridge?.isConnected?.() ? (it.equipped ? `
         <button class="btn house block sm" id="dtPlayLute" style="margin:6px 0 10px">
