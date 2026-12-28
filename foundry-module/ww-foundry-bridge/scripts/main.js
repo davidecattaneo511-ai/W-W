@@ -3442,9 +3442,32 @@ async function toggleCrannogRoofs() {
   if (!sc) return;
   const roofs = Array.from(sc.tiles || []).filter(t => t.getFlag?.(MODULE_ID, 'isCrannogRoof'));
   if (!roofs.length) return;
-  const anyVisible = roofs.some(t => !t.hidden);
-  await sc.updateEmbeddedDocuments('Tile', roofs.map(t => ({ _id: t.id, hidden: anyVisible })));
-  ui.notifications?.info(anyVisible ? 'Tetti delle 3 capanne nascosti.' : 'Tetti delle 3 capanne visibili (Better Roofs attivo).');
+  const anyFullVisible = roofs.some(t => !t.hidden && (t.alpha ?? 1) >= 0.95);
+  if (anyFullVisible) {
+    // Nascondi i tetti
+    await sc.updateEmbeddedDocuments('Tile', roofs.map(t => ({ _id: t.id, hidden: true })));
+    ui.notifications?.info('Tetti delle 3 capanne nascosti.');
+  } else {
+    // Ripristina i tetti a opacita completa 100% (resetta alpha + occlusione + refresh canvas)
+    await sc.updateEmbeddedDocuments('Tile', roofs.map(t => ({
+      _id: t.id,
+      hidden: false,
+      alpha: 1,
+      'occlusion.mode': 1,
+      'occlusion.alpha': 0,
+    })));
+    // Forza aggiornamento visivo immediato dei mesh e dell'occlusione (evita tetti rimasti semitrasparenti)
+    for (const td of roofs) {
+      const obj = canvas?.tiles?.get?.(td.id);
+      if (obj) {
+        obj.occluded = false;
+        if (obj.mesh) obj.mesh.alpha = 1;
+        obj.renderFlags?.set?.({ refreshState: true, refreshMesh: true });
+      }
+    }
+    canvas?.perception?.update?.({ refreshVision: true, refreshOcclusion: true }, true);
+    ui.notifications?.info('Tetti delle 3 capanne ripristinati a opacità completa (100%).');
+  }
   renderConsoleBody();
 }
 
