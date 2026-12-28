@@ -1264,14 +1264,106 @@
       v: 8,
       current: null,
       players,
-      gm: { pin: 'ruiu69', levelUpActive: false, notes: '', session: '', party: {}, init: [], round: 1, turn: 0, npcs: [] },
+      gm: { pin: 'ruiu69', levelUpActive: false, notes: '', session: '', party: {}, init: [], round: 1, turn: 0, npcs: [], garmun: newGarmunPlayer() },
       cloud: { mode: 'drive', driveUrl: '', token: '', autoSync: true, binId: '', apiKey: '' },
       rollLog: [],
     };
   }
 
+  function newGarmunPlayer() {
+    const ch = newCharacter('Garmun', '');
+    ch.id = 'garmun';
+    ch.isBoss = true;
+    ch.autoApproveFoundry = true;
+    ch.metamorphForm = 'garmun';
+    ch.player = 'Boss · Preside';
+    ch.style = 'willpower';
+    ch.school = 'jhc';
+    ch.spec = 'Mago Oscuro Metamorfomagus';
+    ch.background = 'Anarchico dei Licantropi';
+    ch.level = 9;
+    ch.year = 7;
+    ch.age = 34;
+    ch.portrait = 'assets/portraits/garmun.webp';
+    ch.abilities = { str: 12, dex: 16, con: 16, int: 16, wis: 13, cha: 16 };
+    ch.hp = { max: 148, cur: 148, temp: 0 };
+    ch.acOverride = 15;
+    ch.speed = 9;
+    ch.corruption = 8;
+    ch.skills = { deception: 1, intimidation: 1, magic: 1, perception: 1, survival: 1 };
+    ch.metamagic = ['Incantesimo Rapido', 'Incantesimo Potenziato', 'Incantesimo Sottile'];
+    ch.wand = {
+      wood: 'Tasso',
+      core: 'Corda di Cuore di Drago',
+      length: '13 pollici',
+      flex: 'Inflessibile',
+      maker: 'Sconosciuto',
+      notes: 'Bacchetta scura incisa con rune lupine; sprigiona scintille arancioni crepitanti.',
+    };
+    ch.spells = {
+      known: [
+        'Politio',
+        'Bombarda', 'Devicto', 'Furnunculus', 'Carpe Retractum', 'Lumos/Nox',
+        'Diffindo', 'Flipendo', 'Incendio', 'Nebulus', 'Obscuro', 'Protego',
+        'Expelliarmus', 'Finite Incantatem', 'Incarceramus', 'Protego Maxima', 'Stupeficium', 'Ventus',
+        'Confringo', 'Expulso', 'Impedimenta', 'Conjunctivia', 'Revelio', 'Oppugno Patronum',
+        'Reducto', 'Sectumsempra', 'Levicorpus/Liberacorpus',
+        'Omnifracto', 'Nullum Effugium',
+      ],
+      fav: ['Bombarda', 'Oppugno Patronum', 'Revelio', 'Protego', 'Confringo', 'Sectumsempra'],
+    };
+    ch.talents = [
+      {
+        name: 'Metamorfomagus (Dante Ulimpi / Garmun)',
+        source: 'Abilità Boss (Azione Bonus)',
+        desc: 'Può mutare aspetto tra Dante Ulimpi e Garmun o applicare 1 Mutazione Parziale fino al turno successivo: (1) Occhi del Lupo (Scurovisione 36 m, vede attraverso nebbia/invisibilità); (2) Artigli e Pelle di Corno (+2 CA -> 17, attacco mischia +7, 1d8+3 taglienti); (3) Passo Ferino / Volto Mutevole (non provoca AdO).',
+      },
+      {
+        name: 'Magia Oscura Corrosiva',
+        source: 'Tratto Mago Oscuro',
+        desc: 'Bombarda, Incendio, Confringo e Sectumsempra infliggono +1d4 danni oscuri extra e il bersaglio recupera solo metà PF dalle cure fino alla fine del proprio turno successivo.',
+      },
+      {
+        name: 'Occlumanzia & Incantesimo Non Verbale (2/Combattimento)',
+        source: 'Tratto Mago Oscuro',
+        desc: 'Immune alla lettura della mente; vantaggio ai TS contro Affascinato e Spaventato. 2/combattimento lancia un incantesimo senza formula né gesto (non contrastabile).',
+      },
+      {
+        name: 'Braccatore dei Menhir',
+        source: 'Obiettivo Crannog',
+        desc: 'Ogni Menhir ha 18 PF e CA 12. Gli incantesimi di Garmun infliggono danni doppi alla pietra. Ogni Menhir abbattuto gli conferisce +10 PF temporanei.',
+      },
+      {
+        name: 'Azioni Leggendarie (2/Turno)',
+        source: 'Boss Finale',
+        desc: 'Alla fine del turno di un\'altra creatura: Passo del Branco (1 az., 6 m o scambio con Lupo Patronus); Sferzata / Colpo sul Menhir (1 az., attacco Lupo o Bombarda); Ululato di Luna Nuova (2 az., 6 m, TS COS CD 14, 2d6 forza e spinto 3 m).',
+      },
+    ];
+    ch.inventory = [
+      { id: uid(), name: 'Bacchetta', cat: 'Equipaggiamento', qty: 1, w: 0.2, equipped: true, note: 'Tasso · Corda di Cuore di Drago · 13"' },
+      { id: uid(), name: 'Mantello con Pelliccia di Lupo', cat: 'Mantello', qty: 1, w: 5, equipped: true, note: 'CA 15 (fissa)' },
+    ];
+    ch.bio = {
+      appearance: 'Sotto le spoglie di Dante Ulimpi: uomo riccio in cappotto nero dai risvolti rosso cremisi. Come Garmun: mantello scuro con cappuccio, pelliccia di lupo sulle spalle e scintille arancioni sulla bacchetta.',
+      personality: 'Anarchico, feroce e brillante. Difende gli interessi dei licantropi con metodi violenti e spietati.',
+      ideals: 'Spezzare il giogo imposto ai licantropi conquistando l\'antico Incanto di Luna.',
+      bonds: 'I branchi emarginati delle Highlands.',
+      flaws: 'Ossessionato dall\'abbattere gli 8 Menhir e sconfiggere il Wulver.',
+      backstory: 'Mago oscuro Metamorfomagus infiltrato tra i maghi sotto l\'identità di Dante Ulimpi per giungere al Crannog di Loch Ness e impadronirsi dell\'Incanto di Luna.',
+    };
+    ch.notes = 'Scheda Boss Lv.9 · 14 Slot (4/3/3/3/1) + 9 PS · CD 15 · Attacco +7 · CA 15 (17 con Protego o Pelle di Corno).\nTutti gli incantesimi lanciati da questa scheda vengono eseguiti IMMEDIATAMENTE su Foundry senza richiesta di conferma.';
+    return {
+      id: 'garmun',
+      label: 'Garmun (Boss)',
+      pin: 'ruiu69',
+      color: 'h-slytherin',
+      gmOnly: true,
+      char: ch,
+    };
+  }
+
   window.WW = {
     ABILITIES, SKILLS, SLOTS, STYLES, SCHOOLS, HOUSE_STYLE, HOUSE_COLORS, CONDITIONS, CORRUPTION, SCHOOL_IT, CATALOG, ACTIONS, METAMAGIC, MANUAL_TALENTS,
-    FREE_SPELLS, ROSTER, DEFAULT_PETS, potionImage, findPotion, itemImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, derive, spellEligibility, cesuraThreshold, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
+    FREE_SPELLS, ROSTER, DEFAULT_PETS, potionImage, findPotion, itemImage, uid, mod, fmt, profBonus, clamp, esc, newCharacter, newGarmunPlayer, derive, spellEligibility, cesuraThreshold, getManualFeatures, availableMetamagic, walletKnuts, knutsToWallet, fmtMoney, KNUT, Store, defaultState,
   };
 })();

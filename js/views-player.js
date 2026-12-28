@@ -248,6 +248,21 @@
           </section>`;
       })() : ''}
 
+      <!-- METAMORFOMAGUS (SOLO GARMUN / DANTE ULIMPI) -->
+      ${(c.isBoss || c.id === 'garmun') ? (() => {
+        const isDante = c.metamorphForm === 'dante';
+        return `
+          <section class="card dark" style="border:1px solid rgba(212,175,55,.45)">
+            <div class="row nowrap" style="justify-content:space-between;align-items:center;gap:8px">
+              <div>
+                <div class="small muted">Metamorfomagus · Auto-Foundry attivo</div>
+                <b>${isDante ? 'Aspetto: Dante Ulimpi (Veste Rossa)' : 'Aspetto: Garmun (Incappucciato)'}</b>
+              </div>
+              <button class="btn sm house" id="garmunMorphBtn">${isDante ? 'Rivela Garmun' : 'Torna Dante'}</button>
+            </div>
+          </section>`;
+      })() : ''}
+
       <!-- PUNTI FERITA & RIPOSO -->
       <section class="card">
         <h2>Punti Ferita
@@ -487,6 +502,21 @@
       cesSave.onclick = () => {
         const thr = cesuraThreshold(d.lvl);
         rollCheck(`TS Costituzione · Cesura (soglia ${thr}+ danni)`, d.saves.con.val, 'normal', app);
+      };
+    }
+
+    const gmMorphBtn = root.querySelector('#garmunMorphBtn');
+    if (gmMorphBtn) {
+      gmMorphBtn.onclick = async () => {
+        const nextForm = c.metamorphForm === 'dante' ? 'garmun' : 'dante';
+        c.metamorphForm = nextForm;
+        c.portrait = nextForm === 'dante' ? 'assets/portraits/dante_ulimpi.webp' : 'assets/portraits/garmun.webp';
+        c.name = nextForm === 'dante' ? 'Dante Ulimpi' : 'Garmun';
+        app.save();
+        if (window.FoundryBridge?.isConnected?.()) {
+          await window.FoundryBridge.sendMetamorphGarmun(nextForm);
+        }
+        toast(nextForm === 'garmun' ? 'Metamorfomagus: Garmun rivelato!' : 'Metamorfomagus: aspetto di Dante Ulimpi.');
       };
     }
 

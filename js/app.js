@@ -54,6 +54,17 @@
     ensurePartyMigrations() {
       const def = defaultState();
       const free = window.WW.FREE_SPELLS || [];
+      this.state.gm = this.state.gm || defaultState().gm;
+      if (!this.state.gm.garmun || !this.state.gm.garmun.char) {
+        this.state.gm.garmun = window.WW.newGarmunPlayer();
+      } else {
+        const gc = this.state.gm.garmun.char;
+        gc.isBoss = true;
+        gc.autoApproveFoundry = true;
+        gc.spells = gc.spells || { known: [], fav: [] };
+        if (!gc.spells.known.includes('Revelio')) gc.spells.known.push('Revelio');
+        if (!gc.spells.known.includes('Oppugno Patronum')) gc.spells.known.push('Oppugno Patronum');
+      }
       this.state.players.forEach(p => {
         const dpl = def.players.find(x => x.id === p.id);
         const c = p.char;
@@ -396,6 +407,7 @@
 
     currentPlayer() {
       if (!this.state.current || this.state.current === 'gm') return null;
+      if (this.state.current === 'garmun') return this.state.gm?.garmun || null;
       return this.state.players.find(p => p.id === this.state.current) || null;
     },
 
@@ -406,7 +418,9 @@
     },
 
     openProfile(id, skipPin = false) {
-      const target = id === 'gm' ? this.state.gm : this.state.players.find(p => p.id === id);
+      const target = id === 'gm'
+        ? this.state.gm
+        : (id === 'garmun' ? this.state.gm?.garmun : this.state.players.find(p => p.id === id));
       if (!target) return;
       if (!skipPin && target.pin) {
         openModal({
@@ -515,6 +529,7 @@
         : `${hs ? hs.it + ' · ' : ''}${(STYLES[p.char.style] || STYLES.willpower).it} Lv.${p.char.level || 1}`;
 
       const foundryOn = !!window.FoundryBridge?.isConnected();
+      const isBossSheet = this.state.current === 'garmun';
       top.innerHTML = `
         <div class="crest">${crest}</div>
         <div class="title">
@@ -522,9 +537,9 @@
           <span>${esc(sub)}${foundryOn ? ' <span class="foundry-dot" title="Collegato al tavolo Foundry">● Tavolo Live</span>' : ''}</span>
         </div>
         <button class="iconbtn" id="profilePinBtn" title="Password e Backup">${I.lock()}</button>
-        <button class="iconbtn" id="switchBtn" title="Cambia profilo">${I.users()}</button>
+        <button class="iconbtn" id="switchBtn" title="${isBossSheet ? 'Torna all\'Area Preside' : 'Cambia profilo'}">${isBossSheet ? I.gm() : I.users()}</button>
       `;
-      top.querySelector('#switchBtn').onclick = () => this.logout();
+      top.querySelector('#switchBtn').onclick = () => isBossSheet ? this._enterProfile('gm') : this.logout();
       top.querySelector('#profilePinBtn').onclick = () => this.openSettingsModal();
 
       const tabs = isGM ? GM_TABS : PLAYER_TABS;

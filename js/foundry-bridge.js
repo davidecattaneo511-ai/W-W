@@ -128,6 +128,7 @@
       save: action.save || '',
       note: action.note || '',
       spentSlot: !!action.spentSlot,
+      autoApprove: !!(action.autoApprove || ch?.autoApproveFoundry || pl?.id === 'garmun'),
       playerId: isGM ? 'gm' : (pl?.id || ''),
       character: isGM ? 'Preside' : (ch?.name || pl?.label || 'Giocatore'),
       house: isGM ? 'GM' : (ch?.house || ''),
@@ -709,6 +710,22 @@
     }
   }
 
+  async function sendMetamorphGarmun(targetForm = 'toggle') {
+    const cfg = getConfig();
+    if (!cfg.dbUrl || !cfg.room) return false;
+    const id = 'm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    try {
+      const res = await fetch(`${cfg.dbUrl}/ww_table/${encodeURIComponent(cfg.room)}/pings/${encodeURIComponent(id)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'metamorph_garmun', form: targetForm, at: Date.now() }),
+      });
+      return res.ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // =========================================================
   // 3. Test & Link Invito
   // =========================================================
@@ -748,6 +765,7 @@
     sendRangePing,
     sendInstantLumos,
     sendInstantDeluminator,
+    sendMetamorphGarmun,
     spawnMonster,
     refreshTurnBanner,
     pushTokenState,

@@ -2119,9 +2119,11 @@ function buildMonsterBioHtml(m) {
 
 async function resolveMonsterArtPath(m) {
   const n = norm(`${m?.Name || ''} ${m?.OriginalName || ''}`);
-  if (n.includes('garmun')) {
-    const p = `modules/${MODULE_ID}/assets/tokens/garmun_framed.png`;
-    return { origImg: p, tokenImg: p, disposition: -1 };
+  if (n.includes('garmun') || n.includes('dante ulimpi')) {
+    const p = n.includes('dante')
+      ? `modules/${MODULE_ID}/assets/tokens/dante_ulimpi_framed.png`
+      : `modules/${MODULE_ID}/assets/tokens/garmun_framed.png`;
+    return { origImg: p, tokenImg: p, disposition: n.includes('dante') ? 0 : -1 };
   }
   if (n.includes('wulver')) {
     const p = `modules/${MODULE_ID}/assets/tokens/wulver_framed.png`;
@@ -3878,6 +3880,14 @@ function findTokenByCharacter(characterName) {
     const byFlag = tokens.find(t => t.actor?.getFlag?.(MODULE_ID, 'playerId') === pid);
     if (byFlag) return byFlag;
   }
+  // Garmun / Dante Ulimpi sono lo stesso Metamorfomagus
+  if (q.includes('garmun') || q.includes('dante')) {
+    const morphTok = tokens.find(t => {
+      const tn = norm(`${t.name || ''} ${t.actor?.name || ''}`);
+      return tn.includes('garmun') || tn.includes('dante') || t.actor?.getFlag?.(MODULE_ID, 'wwBoss') === 'garmun';
+    });
+    if (morphTok) return morphTok;
+  }
   let found = tokens.find(t => norm(t.name) === q || norm(t.actor?.name) === q);
   if (found) return found;
   found = tokens.find(t => norm(t.name).startsWith(first) || norm(t.actor?.name).startsWith(first));
@@ -4215,9 +4225,191 @@ function disconnectBridge() {
   }
 }
 
+async function toggleGarmunMetamorph(targetForm = 'toggle') {
+  if (!canvas?.scene) {
+    ui.notifications?.warn('Apri prima una scena in Foundry.');
+    return;
+  }
+  const DANTE_IMG = `modules/${MODULE_ID}/assets/tokens/dante_ulimpi_framed.png`;
+  const GARMUN_IMG = `modules/${MODULE_ID}/assets/tokens/garmun_framed.png`;
+
+  const findMorphToken = () => (canvas.tokens?.placeables || []).find(t => {
+    const tn = norm(`${t.name || ''} ${t.actor?.name || ''}`);
+    return tn.includes('garmun') || tn.includes('dante') || t.actor?.getFlag?.(MODULE_ID, 'wwBoss') === 'garmun';
+  });
+
+  let tok = findMorphToken();
+  if (!tok) {
+    // Evoca Dante Ulimpi pronto per la rivelazione
+    let folder = Array.from(game.folders || []).find(f => f.type === 'Actor' && f.name === 'Bestiario W&W');
+    if (!folder) {
+      folder = await Folder.create({ name: 'Bestiario W&W', type: 'Actor', color: '#7f1d1d' });
+    }
+    let actor = Array.from(game.actors || []).find(a =>
+      a.getFlag?.(MODULE_ID, 'wwBoss') === 'garmun' || norm(a.name).includes('garmun') || norm(a.name).includes('dante ulimpi')
+    );
+    const displayHover = globalThis.CONST?.TOKEN_DISPLAY_MODES?.HOVER ?? 30;
+    const startAsGarmun = targetForm === 'garmun';
+    const initName = startAsGarmun ? 'Garmun' : 'Dante Ulimpi';
+    const initImg = startAsGarmun ? GARMUN_IMG : DANTE_IMG;
+    if (!actor) {
+      actor = await Actor.create({
+        name: initName,
+        type: 'npc',
+        img: initImg,
+        folder: folder?.id || null,
+        flags: { [MODULE_ID]: { wwBoss: 'garmun', metamorphForm: startAsGarmun ? 'garmun' : 'dante' } },
+        system: {
+          attributes: {
+            hp: { value: 148, max: 148, temp: 0 },
+            ac: { flat: 15, calc: 'flat' },
+            movement: { walk: 30, units: 'ft' },
+          },
+          details: { cr: 7 },
+        },
+        prototypeToken: {
+          name: initName,
+          texture: { src: initImg },
+          width: 1,
+          height: 1,
+          disposition: startAsGarmun ? -1 : 0,
+          displayName: displayHover,
+          displayBars: displayHover,
+          bar1: { attribute: 'attributes.hp' },
+          actorLink: true,
+        },
+      });
+    }
+    const viewCenter = canvas.stage?.pivot || { x: (canvas.dimensions?.width || 1600) / 2, y: (canvas.dimensions?.height || 900) / 2 };
+    const snapped = canvas.grid?.getSnappedPosition ? canvas.grid.getSnappedPosition(viewCenter.x, viewCenter.y) : { x: Math.round(viewCenter.x), y: Math.round(viewCenter.y) };
+    const td = await actor.getTokenDocument({
+      x: snapped.x,
+      y: snapped.y,
+      name: initName,
+      texture: { src: initImg },
+      disposition: startAsGarmun ? -1 : 0,
+    });
+    await canvas.scene.createEmbeddedDocuments('Token', [td.toObject()]);
+    ui.notifications?.info(`${initName} evocato sulla mappa! Premi di nuovo Metamorfomagus per trasformarlo.`);
+    return;
+  }
+
+  const curTex = String(tok.document.texture?.src || '');
+  const currentlyDante = curTex.includes('dante_ulimpi') || norm(tok.name).includes('dante');
+  let nextForm = targetForm === 'dante' || targetForm === 'garmun'
+    ? targetForm
+    : (currentlyDante ? 'garmun' : 'dante');
+
+  const nextName = nextForm === 'garmun' ? 'Garmun' : 'Dante Ulimpi';
+  const nextImg = nextForm === 'garmun' ? GARMUN_IMG : DANTE_IMG;
+  const nextDisp = nextForm === 'garmun' ? -1 : 0;
+  const pos = tok.center;
+
+  if (hasSequencer()) {
+    try {
+      const seq = new globalThis.Sequence();
+      const swirl = resolveFirstJB2A([
+        'jb2a.swirling_sparkles.01.blue',
+        'jb2a.detect_magic.circle.blue',
+      ]);
+      const burst = resolveFirstJB2A([
+        'jb2a.explosion.01.orange',
+        'jb2a.impact.010.orange',
+        'jb2a.fireball.explosion.orange',
+      ]);
+      const mist = resolveFirstJB2A([
+        'jb2a.fog_cloud.01.white',
+        'jb2a.smoke.puff.centered.dark_black',
+      ]);
+      seq.sound()
+        .file(`modules/${MODULE_ID}/sounds/default_transfiguration.ogg`)
+        .volume(0.8);
+      if (mist) {
+        seq.effect()
+          .file(mist)
+          .atLocation(pos)
+          .scale(0.55)
+          .tint(nextForm === 'garmun' ? '#1e1b2e' : '#7f1d1d')
+          .opacity(0.85)
+          .duration(1400)
+          .fadeIn(150)
+          .fadeOut(450);
+      }
+      if (swirl) {
+        seq.effect()
+          .file(swirl)
+          .atLocation(pos)
+          .scaleToObject(2.2)
+          .tint(nextForm === 'garmun' ? '#fb923c' : '#dc2626')
+          .fadeIn(100)
+          .fadeOut(350);
+      }
+      if (burst) {
+        seq.effect()
+          .file(burst)
+          .atLocation(pos)
+          .delay(380)
+          .scale(0.65)
+          .tint(nextForm === 'garmun' ? '#fb923c' : '#ef4444');
+      }
+      seq.play();
+    } catch (e) {
+      console.warn(`[${MODULE_ID}] Errore FX Metamorfomagus:`, e);
+    }
+  }
+
+  // Scambia aspetto al picco del bagliore (420 ms)
+  await new Promise(r => setTimeout(r, 420));
+  try {
+    await tok.document.update({
+      name: nextName,
+      'texture.src': nextImg,
+      disposition: nextDisp,
+    });
+    if (tok.actor) {
+      await tok.actor.update({
+        name: nextName,
+        img: nextImg,
+        'prototypeToken.name': nextName,
+        'prototypeToken.texture.src': nextImg,
+        'prototypeToken.disposition': nextDisp,
+        [`flags.${MODULE_ID}.wwBoss`]: 'garmun',
+        [`flags.${MODULE_ID}.metamorphForm`]: nextForm,
+      });
+    }
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore aggiornamento token Metamorfomagus:`, e);
+  }
+
+  const msg = nextForm === 'garmun'
+    ? 'Dante Ulimpi si avvolge in un turbine oscuro e arancione: le sue fattezze mutano, rivelando il volto incappucciato di Garmun!'
+    : 'Un fremito magico attraversa Garmun: il suo aspetto torna quello di Dante Ulimpi.';
+  await ChatMessage.create({
+    speaker: { alias: nextName, token: tok.id },
+    content: `<div class="ww-chat-card"><div class="ww-cc-title">Metamorfomagus · ${esc(nextName)}</div><div class="ww-cc-meta">${esc(msg)}</div></div>`,
+  });
+  ui.notifications?.info(`Metamorfomagus: token trasformato in ${nextName}.`);
+}
+
 function handleNewIncoming(id, item) {
   if (!item || typeof item !== 'object') return;
   const isFresh = state.initialLoaded && !state.queue.has(id);
+  const isAutoBoss = !!(item.autoApprove || item.playerId === 'garmun' || /garmun|dante ulimpi/i.test(item.character || ''));
+  if (isFresh && isAutoBoss) {
+    // Esecuzione immediata senza conferma GM per la scheda di Garmun
+    const action = { id, ...item };
+    (async () => {
+      try {
+        await playActionFX(action, { missed: false });
+        await postChatCard(action, { missed: false });
+      } catch (e) {
+        console.warn(`[${MODULE_ID}] Errore auto-esecuzione Garmun:`, e);
+      } finally {
+        await deleteQueueItem(id);
+      }
+    })();
+    return;
+  }
   state.queue.set(id, { id, ...item });
   if (isFresh) {
     playGmChime();
@@ -4540,6 +4732,8 @@ function connectPingsBridge(dbUrl, room) {
               sub: data.sub || (data.mode === 'release' ? 'Rilascia luce' : 'Assorbi luce'),
               character: data.character || 'Robert Flint',
             });
+          } else if (data.type === 'metamorph_garmun') {
+            await toggleGarmunMetamorph(data.form || 'toggle');
           } else if (data.type === 'spawn_monster' && data.monster) {
             await spawnBestiaryMonster(data.monster, data.count || 1);
           }
@@ -4878,6 +5072,9 @@ function renderRegiaTab(body) {
 
     <div class="ww-regia-sec">
       <div class="ww-regia-lbl">Atmosfera &amp; Effetti Scenici</div>
+      <div class="ww-btn-row" style="margin-bottom:5px">
+        <button class="ww-btn primary" style="flex:1" id="ww-r-metamorph" title="Trasforma con animazione il token tra Dante Ulimpi (veste rossa) e Garmun (incappucciato), o evoca Dante se assente">Metamorfomagus: Dante ↔ Garmun</button>
+      </div>
       <div class="ww-btn-row">
         <button class="ww-btn" style="flex:1" id="ww-r-quake">Terremoto</button>
         <button class="ww-btn" style="flex:1" id="ww-r-bolt">Lampo</button>
@@ -4923,6 +5120,7 @@ function renderRegiaTab(body) {
     };
   });
   body.querySelector('#ww-r-nox-all').onclick = () => extinguishAllLumos();
+  body.querySelector('#ww-r-metamorph').onclick = () => toggleGarmunMetamorph('toggle');
 
   const dz = body.querySelector('#ww-dropzone');
   const df = body.querySelector('#ww-drop-file');

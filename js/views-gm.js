@@ -79,6 +79,31 @@
             </div>`).join('') : '<div class="empty">Nessun oggetto trovato.</div>'}
         </section>` : ''}
 
+      ${(() => {
+        const garm = app.state.gm?.garmun;
+        if (!garm?.char) return '';
+        const gc = garm.char;
+        const gd = derive(gc);
+        const gHpPct = Math.round(((gc.hp.cur || 0) / Math.max(1, gc.hp.max || 1)) * 100);
+        const formLbl = gc.metamorphForm === 'dante' ? 'Forma: Dante Ulimpi' : 'Forma: Garmun';
+        return `
+          <section class="card dark" style="border:1px solid rgba(212,175,55,.45)">
+            <div class="row nowrap" style="justify-content:space-between;align-items:flex-start">
+              <div class="grow">
+                <h3 style="margin:0">Boss · ${esc(gc.name || 'Garmun')}</h3>
+                <div class="small muted">Mago Oscuro Metamorfomagus · Lv.${gd.lvl} · ${esc(formLbl)} · Auto-Foundry</div>
+              </div>
+              <button class="btn sm house" data-gm-open="garmun">Apri Scheda</button>
+            </div>
+            <div class="grid3" style="margin:8px 0 6px">
+              <div class="stat"><div class="v">${gc.hp.cur}/${gc.hp.max}</div><div class="l">PF</div></div>
+              <div class="stat"><div class="v">${gd.ac}</div><div class="l">CA</div></div>
+              <div class="stat"><div class="v">CD ${gd.dc} / +${gd.atk}</div><div class="l">Magia</div></div>
+            </div>
+            <div class="hpbar"><div style="width:${Math.max(0, Math.min(100, gHpPct))}%"></div></div>
+          </section>`;
+      })()}
+
       ${players.map(p => {
         const c = p.char;
         const d = derive(c);
