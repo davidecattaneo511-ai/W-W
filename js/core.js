@@ -191,6 +191,7 @@
     },
     {
       name: 'Polvere Buiopesto Peruviana', cat: 'Oggetto Magico', rarity: 'Raro (Alta)', qty: 2, w: 0.3, price: '30 g',
+      img: 'assets/gear/polvere_buiopesto.webp',
       note: '2 dosi · Oscurita magica impenetrabile (raggio 4,5 m, 1 min)',
       desc: 'Importata dal Peru e resa celebre dai Tiri Vispi Weasley. Come azione puoi gettare una manciata di polvere ai tuoi piedi: sprigiona istantaneamente una densa nuvola di buio magico del raggio di 4,5 m che dura 1 minuto e oscura completamente l\'area, bloccando sia la vista normale sia Lumos.',
     },
@@ -648,6 +649,7 @@
     if (/diario.*padhold|steven padhold/i.test(nm)) return 'assets/gear/diario_steven_padhold.webp?v=2';
     if (/mantello celtico/i.test(nm)) return 'assets/gear/mantello_celtico_rune.webp';
     if (/guanti.*cercatore/i.test(nm)) return 'assets/gear/guanti_cercatore_tesori.webp';
+    if (/buiopesto/i.test(nm)) return 'assets/gear/polvere_buiopesto.webp';
     if (/pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico|fiala|boccett/i.test(`${it.cat || ''} ${it.name || ''}`)) {
       return potionImage(it.name);
     }
