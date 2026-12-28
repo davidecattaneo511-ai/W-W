@@ -3095,6 +3095,69 @@ async function checkMoloPuzzleSolved(sc = canvas?.scene) {
   }
 }
 
+async function triggerRevelioMoloBraziers(originPos, revelioFile, tint = '#fde047') {
+  const sc = canvas?.scene;
+  if (!sc || sc.getFlag?.(MODULE_ID, 'crannogKey') !== 'crannog_1' || !hasSequencer()) return;
+  const raw = String(getSetting('moloPuzzleSolution') || '').trim();
+  if (!raw) {
+    ui.notifications?.warn('Revelio lanciato sul Molo, ma nessuna combinazione segreta è salvata (premi "Salva Sol." in Regia).');
+    return;
+  }
+  let solution;
+  try { solution = JSON.parse(raw); } catch { return; }
+
+  const moloLights = Array.from(sc.lights || []).filter(l => l.getFlag?.(MODULE_ID, 'wwLightGroup') === 'crannog_molo');
+  const correctPoints = [];
+  for (const b of CRANNOG_MOLO_BRAZIERS) {
+    if (!solution[b.key]) continue;
+    const l = moloLights.find(x => x.getFlag?.(MODULE_ID, 'brazierKey') === b.key || Math.hypot(x.x - b.x, x.y - b.y) < 80);
+    correctPoints.push({
+      label: b.label,
+      x: l ? l.x : b.x,
+      y: l ? l.y : b.y,
+    });
+  }
+  if (!correctPoints.length) return;
+
+  const waveFile = revelioFile || pickFirstValidFile(['jb2a.detect_magic.circle.blue', 'jb2a.swirling_sparkles.01.blue']);
+  const glintFile = pickFirstValidFile(['jb2a.glint.yellow.many', 'jb2a.twinkling_stars.points04.orange']);
+  if (!waveFile && !glintFile) return;
+
+  const ox = originPos?.center?.x ?? originPos?.x ?? 1000;
+  const oy = originPos?.center?.y ?? originPos?.y ?? 560;
+  const seq = new globalThis.Sequence();
+
+  for (const pt of correctPoints) {
+    const dist = Math.hypot(pt.x - ox, pt.y - oy);
+    const delayMs = Math.round(280 + Math.min(1100, (dist / 650) * 550));
+    if (waveFile) {
+      seq.effect()
+        .file(waveFile)
+        .atLocation({ x: pt.x, y: pt.y })
+        .delay(delayMs)
+        .scale(0.55)
+        .tint(tint)
+        .duration(3800)
+        .fadeIn(220)
+        .fadeOut(750)
+        .origin(EFFECT_ORIGIN);
+    }
+    if (glintFile) {
+      seq.effect()
+        .file(glintFile)
+        .atLocation({ x: pt.x, y: pt.y })
+        .delay(delayMs + 80)
+        .scale(0.65)
+        .tint(tint)
+        .duration(3500)
+        .fadeIn(200)
+        .fadeOut(700)
+        .origin(EFFECT_ORIGIN);
+    }
+  }
+  seq.play();
+}
+
 async function placeCrannogProp(propKey) {
   const sc = canvas?.scene;
   const spec = CRANNOG_PROPS[propKey];
@@ -4297,6 +4360,10 @@ async function playActionFX(action, { missed = false, forceMode = 'auto' } = {})
     }
 
     await seq.play();
+    if (action.type === 'spell' && norm(action.name) === 'revelio') {
+      const originPos = caster?.center || point || null;
+      triggerRevelioMoloBraziers(originPos, animFile, fx.tint || '#fde047');
+    }
     return true;
   } catch (e) {
     console.error(`[${MODULE_ID}] Errore Sequencer:`, e);
