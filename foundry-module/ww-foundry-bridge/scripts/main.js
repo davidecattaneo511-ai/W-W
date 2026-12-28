@@ -3116,17 +3116,133 @@ async function placeCrannogProp(propKey) {
     texture: { src: `${CRANNOG_PROPS_DIR}/${spec.file}` },
     flags,
   }]);
-  if (created) await syncPropWalls(created, sc);
-  ui.notifications?.info(`Piazzato ${spec.label} con muri blocca-luce! (Spostando il Tile si spostano anche i suoi muri.)`);
+  if (created) {
+    await syncPropWalls(created, sc);
+    if (propKey === 'crate_lantern') {
+      await ensureLanternCrateLight(created, sc);
+    }
+  }
+  ui.notifications?.info(propKey === 'crate_lantern'
+    ? 'Piazzata Cassa con Lanterna! Accendi la sua luce (o premi Apri/Chiudi Baule) per generare la luce dorata e spalancarla automaticamente.'
+    : `Piazzato ${spec.label} con muri blocca-luce! (Spostando il Tile si spostano anche i suoi muri.)`);
+}
+
+function getLanternLightPos(td) {
+  return {
+    x: Math.round(td.x + td.width * 0.80),
+    y: Math.round(td.y + td.height * 0.35),
+  };
+}
+
+async function ensureLanternCrateLight(td, sc = td?.parent || canvas?.scene) {
+  if (!td || !sc) return null;
+  const existing = Array.from(sc.lights || []).find(l => l.getFlag?.(MODULE_ID, 'lanternCrateTileId') === td.id);
+  const pos = getLanternLightPos(td);
+  if (existing) {
+    if (existing.x !== pos.x || existing.y !== pos.y) {
+      await existing.update({ x: pos.x, y: pos.y });
+    }
+    return existing;
+  }
+  const [created] = await sc.createEmbeddedDocuments('AmbientLight', [{
+    x: pos.x,
+    y: pos.y,
+    hidden: true,
+    config: {
+      dim: 16,
+      bright: 8,
+      color: '#ffbe3d',
+      alpha: 0.52,
+      angle: 360,
+      attenuation: 0.5,
+      luminosity: 0.55,
+      animation: { type: 'torch', speed: 4, intensity: 4 },
+    },
+    flags: {
+      [MODULE_ID]: {
+        isLanternCrateLight: true,
+        lanternCrateTileId: td.id,
+      },
+    },
+  }]);
+  return created || null;
+}
+
+async function syncLanternCrateFromLight(lightDoc) {
+  const sc = lightDoc?.parent || canvas?.scene;
+  const tileId = lightDoc?.getFlag?.(MODULE_ID, 'lanternCrateTileId');
+  if (!sc || !tileId) return;
+  const td = sc.tiles?.get?.(tileId);
+  if (!td) return;
+  const isLit = !lightDoc.hidden;
+  const center = { x: td.x + td.width / 2, y: td.y + td.height / 2 };
+
+  if (isLit) {
+    // 1) Accende la lanterna sulla cassa chiusa
+    await td.update({
+      'texture.src': `${CRANNOG_PROPS_DIR}/cassa_lanterna_accesa.png`,
+      [`flags.${MODULE_ID}.lanternLit`]: true,
+    });
+    if (hasSequencer()) {
+      const f = pickFirstValidFile(['jb2a.glint.yellow.many', 'jb2a.twinkling_stars.points04.orange']);
+      const seq = new globalThis.Sequence();
+      seq.sound().file(`modules/${MODULE_ID}/sounds/default_charm.ogg`).volume(0.7);
+      if (f) {
+        seq.effect()
+          .file(f)
+          .atLocation(getLanternLightPos(td))
+          .scale(0.6)
+          .tint('#fde047')
+          .origin(EFFECT_ORIGIN);
+      }
+      seq.play();
+    }
+    // 2) Dopo 550 ms la serratura magica scatta e la cassa si spalanca
+    await new Promise(r => setTimeout(r, 550));
+    const latestLight = sc.lights?.get?.(lightDoc.id);
+    if (!latestLight || latestLight.hidden) return;
+    await td.update({
+      'texture.src': `${CRANNOG_PROPS_DIR}/cassa_lanterna_aperta.png`,
+      [`flags.${MODULE_ID}.chestOpen`]: true,
+      [`flags.${MODULE_ID}.lanternLit`]: true,
+    });
+    if (hasSequencer()) {
+      const f2 = pickFirstValidFile(['jb2a.twinkling_stars.points04.orange', 'jb2a.glint.yellow.many']);
+      if (f2) {
+        new globalThis.Sequence()
+          .effect()
+          .file(f2)
+          .atLocation(center)
+          .scale(0.85)
+          .tint('#ffbe3d')
+          .origin(EFFECT_ORIGIN)
+          .play();
+      }
+    }
+    await ChatMessage.create({
+      speaker: { alias: 'Crannog di Loch Ness' },
+      content: '<div class="ww-chat-card"><div class="ww-cc-title">Cassa con Lanterna Aperta</div><div class="ww-cc-meta">La lanterna risplende di una calda luce dorata: la serratura incantata scatta e il coperchio della cassa si spalanca!</div></div>',
+    });
+    ui.notifications?.info('Luce dorata accesa: la Cassa con Lanterna si e spalancata!');
+  } else {
+    // Spenta: richiude e spegne la lanterna
+    await td.update({
+      'texture.src': `${CRANNOG_PROPS_DIR}/cassa_lanterna.webp`,
+      [`flags.${MODULE_ID}.chestOpen`]: false,
+      [`flags.${MODULE_ID}.lanternLit`]: false,
+    });
+    ui.notifications?.info('Lanterna spenta: la Cassa con Lanterna si richiude.');
+  }
 }
 
 async function toggleSelectedChest() {
   const sc = canvas?.scene;
   if (!sc) return;
-  const ctrl = (canvas?.tiles?.controlled || []).map(t => t.document).filter(d => d?.getFlag?.(MODULE_ID, 'chestKind'));
+  const isInteractiveChest = (d) => !!(d?.getFlag?.(MODULE_ID, 'chestKind') || d?.getFlag?.(MODULE_ID, 'propKey') === 'crate_lantern');
+  const ctrl = (canvas?.tiles?.controlled || []).map(t => t.document).filter(isInteractiveChest);
   let targets = ctrl;
   if (!targets.length) {
-    const allChests = Array.from(sc.tiles || []).filter(d => d.getFlag?.(MODULE_ID, 'chestKind'));
+    const allChests = Array.from(sc.tiles || []).filter(isInteractiveChest);
     if (allChests.length === 1) {
       targets = allChests;
     } else if (allChests.length > 1) {
@@ -3135,15 +3251,22 @@ async function toggleSelectedChest() {
         allChests.sort((a, b) => Math.hypot(a.x - selTok.center.x, a.y - selTok.center.y) - Math.hypot(b.x - selTok.center.x, b.y - selTok.center.y));
         targets = [allChests[0]];
       } else {
-        ui.notifications?.warn('Seleziona il baule (strumento Tile) oppure un token vicino al baule, poi premi Apri/Chiudi.');
+        ui.notifications?.warn('Seleziona il baule/cassa (strumento Tile) oppure un token vicino, poi premi Apri/Chiudi.');
         return;
       }
     } else {
-      ui.notifications?.warn('Nessun baule piazzato in questa scena.');
+      ui.notifications?.warn('Nessun baule o cassa piazzato in questa scena.');
       return;
     }
   }
   for (const td of targets) {
+    if (td.getFlag?.(MODULE_ID, 'propKey') === 'crate_lantern') {
+      const light = await ensureLanternCrateLight(td, sc);
+      if (light) {
+        await light.update({ hidden: !light.hidden });
+      }
+      continue;
+    }
     const kind = td.getFlag(MODULE_ID, 'chestKind');
     const nextOpen = !td.getFlag(MODULE_ID, 'chestOpen');
     await td.update({
@@ -5855,6 +5978,9 @@ Hooks.on('updateAmbientLight', (doc, changes) => {
   if (isBrazierLightDoc(doc) && ('hidden' in changes || 'x' in changes || 'y' in changes)) {
     syncSingleBrazierFlame(doc);
   }
+  if ('hidden' in changes && doc?.getFlag?.(MODULE_ID, 'isLanternCrateLight')) {
+    syncLanternCrateFromLight(doc);
+  }
   if ('hidden' in changes && doc?.parent?.getFlag?.(MODULE_ID, 'crannogKey') === 'crannog_1') {
     setTimeout(() => checkMoloPuzzleSolved(doc.parent), 120);
   }
@@ -5868,6 +5994,9 @@ Hooks.on('updateTile', (td, changes) => {
   if (!game.user?.isGM || !td?.getFlag?.(MODULE_ID, 'isCrannogProp')) return;
   if ('x' in changes || 'y' in changes || 'width' in changes || 'height' in changes) {
     syncPropWalls(td, td.parent);
+    if (td.getFlag?.(MODULE_ID, 'propKey') === 'crate_lantern') {
+      ensureLanternCrateLight(td, td.parent);
+    }
   }
 });
 Hooks.on('deleteTile', async (td) => {
@@ -5878,6 +6007,10 @@ Hooks.on('deleteTile', async (td) => {
     .filter(w => w.getFlag?.(MODULE_ID, 'propTileId') === td.id)
     .map(w => w.id);
   if (wallIds.length) await sc.deleteEmbeddedDocuments('Wall', wallIds);
+  const lightIds = Array.from(sc.lights || [])
+    .filter(l => l.getFlag?.(MODULE_ID, 'lanternCrateTileId') === td.id)
+    .map(l => l.id);
+  if (lightIds.length) await sc.deleteEmbeddedDocuments('AmbientLight', lightIds);
 });
 
 // Rinfresca stato collegamento token quando si cambia scena
