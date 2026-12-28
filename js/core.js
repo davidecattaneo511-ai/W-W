@@ -175,8 +175,30 @@
     { name: 'Mantello invernale', cat: 'Mantello', w: 20, price: '5 g', note: 'CA 11 + DES (max 2), svantaggio Furtività' },
     { name: 'Mantello di seta', cat: 'Mantello', w: 12, price: '12 g', note: 'CA 11 + DES' },
     { name: 'Mantello scudo', cat: 'Mantello', w: 12, price: '35 g', note: 'CA 12 + DES' },
+    {
+      name: 'Mantello Celtico con Rune', cat: 'Mantello', rarity: 'Non Comune (Media)', w: 4, price: '45 g',
+      img: 'assets/gear/mantello_celtico_rune.webp',
+      note: 'CA 12 + DES · Vantaggio a 1 TS vs Magia Oscura (1/riposo lungo)',
+      desc: 'Elegante mantello verde bosco foderato in pelle morbida e ricamato con antiche rune celtiche argentate. Leggero, caldo e resistente all\'umidita delle Highlands: fornisce CA 12 + mod. DES senza ostacolare la Furtivita.\n\nUna volta per riposo lungo, quando stai per effettuare un Tiro Salvezza contro una Maledizione o un effetto di Magia Oscura, le rune si illuminano brevemente concedendoti Vantaggio al tiro.',
+    },
     { name: 'Mantello di Demiguise', cat: 'Mantello', w: 18, price: '150 g', note: 'CA 13 + DES (max 2), vantaggio Furtività' },
     { name: 'Mantello dell\'Illusione', cat: 'Mantello', w: 10, price: '280 g', note: 'CA 14 + DES, vantaggio Furtività' },
+    {
+      name: 'Guanti del Cercatore di Tesori', cat: 'Oggetto Magico', rarity: 'Raro (Alta)', w: 0.5, price: '120 g',
+      img: 'assets/gear/guanti_cercatore_tesori.webp',
+      note: '+1 Tiri per Colpire Incantesimi · Vantaggio Indagare/Rapidità di Mano · Resistenza Fuoco',
+      desc: 'Pregiati guanti in pelle scura trapuntata indossati dai leggendari Cercatori di Tesori del Mondo Magico (lore Hogwarts Legacy), rinforzati contro trappole e maledizioni antiche.\n\nFinche li indossi:\n- Presa Runica: ottieni +1 ai Tiri per Colpire con gli incantesimi (calcolato automaticamente in scheda).\n- Mano Esperta: hai Vantaggio alle prove di Indagare e Rapidita di Mano per scoprire passaggi segreti, esaminare meccanismi o forzare serrature.\n- Cuoio Ignifugo: ottieni Resistenza ai danni da Fuoco.',
+    },
+    {
+      name: 'Polvere Buiopesto Peruviana', cat: 'Oggetto Magico', rarity: 'Raro (Alta)', qty: 2, w: 0.3, price: '30 g',
+      note: '2 dosi · Oscurita magica impenetrabile (raggio 4,5 m, 1 min)',
+      desc: 'Importata dal Peru e resa celebre dai Tiri Vispi Weasley. Come azione puoi gettare una manciata di polvere ai tuoi piedi: sprigiona istantaneamente una densa nuvola di buio magico del raggio di 4,5 m che dura 1 minuto e oscura completamente l\'area, bloccando sia la vista normale sia Lumos.',
+    },
+    {
+      name: 'Rubino Gringott', cat: 'Tesoro', rarity: 'Raro', w: 0.1, price: '20 g',
+      note: 'Gemma pregiata dal valore di 20 Galeoni',
+      desc: 'Rubino tagliato con maestria goblin, scambiabile presso la Gringott per 20 Galeoni d\'oro (o impiegabile in alchimia e incantamenti di alto livello).',
+    },
     { name: 'Strumenti dell\'Astronomo', cat: 'Strumenti', w: 3, price: '5 g' },
     { name: 'Strumenti dello Spezzamaledizioni', cat: 'Strumenti', w: 3, price: '10 g', note: '+competenza a prove con Finite Incantatem / rimuovere maledizioni' },
     { name: 'Kit del Divinatore', cat: 'Strumenti', w: 4, price: '6 g', note: 'Necessario per le Abilità di Divinazione' },
@@ -460,6 +482,12 @@
     if (hasBag) {
       equipMods.push({ kind: 'bonus', label: 'Valigia Espandibile: capienza 500 lb (225 kg)' });
     }
+    let atkBonus = 0;
+    const gloves = equipped.find(i => /\+1\s+Tiri per Colpire/i.test(i.note || '') || /guanti del cercatore/i.test(i.name || ''));
+    if (gloves) {
+      atkBonus += 1;
+      equipMods.push({ kind: 'bonus', label: `${gloves.name}: +1 Colpire Incantesimi, Vantaggio Indagare/Rapidità di Mano, Resistenza Fuoco` });
+    }
     if (c.acOverride !== '' && c.acOverride != null) ac = +c.acOverride;
     const isHouseElf = c.house === 'House-elf' || c.style === 'houseelf';
     const rawSlots = SLOTS[lvl] || [];
@@ -476,7 +504,7 @@
     const carry = (c.abilities.str || 10) * carryMult;
     return {
       st, lvl, pb, m, castMod, saves, skills, ac, slots, row, equipped, equipMods, stealthMode, hasBag, bagWeight,
-      dc: 8 + pb + castMod, atk: pb + castMod,
+      dc: 8 + pb + castMod, atk: pb + castMod + atkBonus,
       init: m.dex + (+c.initMisc || 0), passive: 10 + skills.perception.val,
       spMax: row.sp, weight, carry, encumbered: weight > carry, corr,
     };
@@ -618,6 +646,8 @@
     if (/fiabe di beda/i.test(nm)) return 'assets/gear/fiabe_beda_bardo.webp?v=2';
     if (/de wulver magnificentia/i.test(nm)) return 'assets/gear/de_wulver_magnificentia.webp?v=2';
     if (/diario.*padhold|steven padhold/i.test(nm)) return 'assets/gear/diario_steven_padhold.webp?v=2';
+    if (/mantello celtico/i.test(nm)) return 'assets/gear/mantello_celtico_rune.webp';
+    if (/guanti.*cercatore/i.test(nm)) return 'assets/gear/guanti_cercatore_tesori.webp';
     if (/pozion|essenza|elisir|antidoto|unguento|filtro|siero|balsamo|tonico|fiala|boccett/i.test(`${it.cat || ''} ${it.name || ''}`)) {
       return potionImage(it.name);
     }

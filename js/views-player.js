@@ -806,9 +806,9 @@
         <dt>Categoria</dt><dd>${esc(it.cat || 'Oggetto')}</dd>
         <dt>Quantità</dt><dd>${qtyNum}</dd>
         <dt>Peso</dt><dd>${esc(wTxt)}</dd>
-        ${potRef?.rarity ? `<dt>Rarità</dt><dd>${esc(potRef.rarity)}</dd>` : ''}
+        ${(potRef?.rarity || it.rarity) ? `<dt>Rarità</dt><dd>${esc(potRef?.rarity || it.rarity)}</dd>` : ''}
         ${potRef?.year ? `<dt>Anno</dt><dd>${esc(potRef.year)}</dd>` : ''}
-        ${potRef?.price ? `<dt>Prezzo</dt><dd>${esc(potRef.price)} Galeoni</dd>` : ''}
+        ${potRef?.price ? `<dt>Prezzo</dt><dd>${esc(potRef.price)} Galeoni</dd>` : (it.price ? `<dt>Valore</dt><dd>${esc(it.price)}</dd>` : '')}
         ${it.container ? `<dt>Contenitore</dt><dd>${esc(it.container)}</dd>` : ''}
         <dt>Stato</dt><dd>${esc(stateTxt)}</dd>
       </dl>
