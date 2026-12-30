@@ -395,6 +395,205 @@ async function linkSelectedTokenToPlayer(pid) {
   renderConsoleBody();
 }
 
+function countIntactMenhirs(sc = canvas?.scene) {
+  if (!sc) return 0;
+  let up = 0;
+  for (const mh of CRANNOG_MENHIRS) {
+    if (Array.from(sc.walls || []).some(w => w.getFlag?.(MODULE_ID, 'menhirIndex') === mh.idx)) up++;
+  }
+  return up;
+}
+
+async function toggleMoonlight() {
+  const sc = canvas?.scene;
+  if (!sc) return;
+  let moon = Array.from(sc.lights || []).find(l => l.getFlag?.(MODULE_ID, 'isMoonLight'));
+  if (!moon) {
+    const w = sc.width || canvas?.dimensions?.sceneWidth || 2000;
+    const h = sc.height || canvas?.dimensions?.sceneHeight || 1125;
+    const [created] = await sc.createEmbeddedDocuments('AmbientLight', [{
+      x: Math.round(w * 0.88),
+      y: Math.round(h * 0.08),
+      hidden: false,
+      walls: false,
+      config: {
+        dim: 130,
+        bright: 55,
+        color: '#bcd7ff',
+        alpha: 0.34,
+        angle: 360,
+        attenuation: 0.65,
+        luminosity: 0.45,
+        animation: { type: 'pulse', speed: 2, intensity: 2 },
+      },
+      flags: { [MODULE_ID]: { isMoonLight: true } },
+    }]);
+    moon = created;
+    ui.notifications?.info('Luce lunare lontana ACCESA (bagliore argenteo sulla scena).');
+  } else {
+    const nextHidden = !moon.hidden;
+    await moon.update({ hidden: nextHidden });
+    ui.notifications?.info(nextHidden ? 'Luce lunare SPENTA.' : 'Luce lunare lontana ACCESA.');
+  }
+  renderConsoleBody();
+}
+
+async function runWulverMenhirHeal() {
+  const sc = canvas?.scene;
+  if (!sc) return;
+  const intact = countIntactMenhirs(sc);
+  const healAmt = intact * 2;
+  if (healAmt <= 0) {
+    ui.notifications?.warn('Nessun Menhir intatto rimasto: il Wulver non può usare Linfa dei Menhir!');
+    return;
+  }
+  const wulverTok = (canvas.tokens?.placeables || []).find(t => norm(`${t.name || ''} ${t.actor?.name || ''}`).includes('wulver'));
+  if (wulverTok?.actor) {
+    const hp = wulverTok.actor.system?.attributes?.hp || {};
+    const cur = Number(hp.value) || 0;
+    const max = Number(hp.max) || 82;
+    const next = Math.min(max, cur + healAmt);
+    await wulverTok.actor.update({ 'system.attributes.hp.value': next });
+    if (hasSequencer()) {
+      const f = pickFirstValidFile(['jb2a.cure_wounds.400px.blue', 'jb2a.detect_magic.circle.blue', 'jb2a.swirling_sparkles.01.blue']);
+      if (f) {
+        new globalThis.Sequence()
+          .sound().file(`modules/${MODULE_ID}/sounds/default_healing.ogg`).volume(0.75)
+          .effect().file(f).atLocation(wulverTok.center).scale(0.65).tint('#c084fc').origin(EFFECT_ORIGIN)
+          .play();
+      }
+    }
+    ui.notifications?.info(`Linfa dei Menhir (${intact}/8): Il Wulver recupera +${healAmt} PF (${cur} -> ${next}/${max}).`);
+  } else {
+    ui.notifications?.info(`Linfa dei Menhir (${intact}/8): +${healAmt} PF (token Wulver non trovato sulla scena).`);
+  }
+  await ChatMessage.create({
+    speaker: { alias: 'Il Wulver' },
+    content: `<div class="ww-chat-card"><div class="ww-cc-title">Linfa dei Menhir (+${healAmt} PF)</div><div class="ww-cc-meta">Il Wulver attinge all'energia lunare dei ${intact}/8 Menhir ancora intatti recuperando ${healAmt} Punti Ferita.</div></div>`,
+  });
+}
+
+async function runWulverHinkypunkFlame() {
+  const sc = canvas?.scene;
+  if (!sc) return;
+  const targets = getTargetTokens();
+  const dest = targets[0]?.center || await pickCanvasPoint('Fiamma Hinkypunk (Wulver): clicca il BERSAGLIO (ESC annulla)');
+  if (!dest) return;
+
+  // Trova il braciere acceso piu vicino al bersaglio (o sulla scena)
+  const litBraziers = Array.from(sc.lights || []).filter(l => !l.hidden && isBrazierLightDoc(l));
+  if (!litBraziers.length) {
+    ui.notifications?.warn('Nessun braciere acceso disponibile per la Fiamma degli Hinkypunk!');
+    return;
+  }
+  litBraziers.sort((a, b) => Math.hypot(a.x - dest.x, a.y - dest.y) - Math.hypot(b.x - dest.x, b.y - dest.y));
+  const brazier = litBraziers[0];
+
+  // Spegne il braciere utilizzato (spegne anche la sua fiamma animata viola)
+  await brazier.update({ hidden: true });
+
+  if (hasSequencer()) {
+    const bolt = pickFirstValidFile(['jb2a.fire_bolt.purple.30ft', 'jb2a.fire_bolt.orange.30ft', 'jb2a.eldritch_blast.purple']);
+    const boom = pickFirstValidFile(['jb2a.explosion.01.orange', 'jb2a.impact.010.orange']);
+    const seq = new globalThis.Sequence();
+    seq.sound().file(`modules/${MODULE_ID}/sounds/incendio.ogg`).volume(0.75);
+    if (bolt) {
+      seq.effect()
+        .file(bolt)
+        .atLocation({ x: brazier.x, y: brazier.y })
+        .stretchTo(dest)
+        .tint('#c084fc')
+        .origin(EFFECT_ORIGIN);
+    }
+    if (boom) {
+      seq.effect()
+        .file(boom)
+        .atLocation(dest)
+        .delay(220)
+        .scale(0.55)
+        .tint('#a855f7')
+        .origin(EFFECT_ORIGIN);
+    }
+    seq.play();
+  }
+
+  await ChatMessage.create({
+    speaker: { alias: 'Il Wulver' },
+    content: '<div class="ww-chat-card"><div class="ww-cc-title">Fiamma degli Hinkypunk</div><div class="ww-cc-meta">Un braciere si spegne scagliando una fiammata viola: +6 a colpire o TS DES CD 14 · 9 (2d6 + 2) danni da fuoco/forza e spinto 1,5 m.</div></div>',
+  });
+  ui.notifications?.info('Fiamma degli Hinkypunk scagliata! Il braciere usato si è spento.');
+}
+
+async function summonOrangePatronusWolf() {
+  const sc = canvas?.scene;
+  if (!sc) return;
+  const activeWolves = (canvas.tokens?.placeables || []).filter(t => norm(`${t.name || ''} ${t.actor?.name || ''}`).includes('lupo patronus'));
+  if (activeWolves.length >= 2) {
+    ui.notifications?.warn('Ci sono già 2 Lupi Patronus Arancioni attivi sulla mappa (limite massimo di Oppugno Patronum)!');
+  }
+  const pt = await pickCanvasPoint('Oppugno Patronum: clicca dove evocare il Lupo Patronus Arancione (ESC annulla)');
+  if (!pt) return;
+
+  const wolfImg = `modules/${MODULE_ID}/assets/tokens/lupo_patronus_framed.png`;
+  let folder = Array.from(game.folders || []).find(f => f.type === 'Actor' && f.name === 'Bestiario W&W');
+  if (!folder) {
+    folder = await Folder.create({ name: 'Bestiario W&W', type: 'Actor', color: '#7f1d1d' });
+  }
+  let actor = Array.from(game.actors || []).find(a => a.type === 'npc' && norm(a.name).includes('lupo patronus'));
+  const displayHover = globalThis.CONST?.TOKEN_DISPLAY_MODES?.HOVER ?? 30;
+  if (!actor) {
+    actor = await Actor.create({
+      name: 'Lupo Patronus Arancione',
+      type: 'npc',
+      img: wolfImg,
+      folder: folder?.id || null,
+      system: {
+        attributes: {
+          hp: { value: 14, max: 14, temp: 0 },
+          ac: { flat: 13, calc: 'flat' },
+          movement: { walk: 40, units: 'ft' },
+        },
+        details: { cr: 1 },
+      },
+      prototypeToken: {
+        name: 'Lupo Patronus',
+        texture: { src: wolfImg },
+        width: 1,
+        height: 1,
+        disposition: -1,
+        displayName: displayHover,
+        displayBars: displayHover,
+        bar1: { attribute: 'attributes.hp' },
+        actorLink: false,
+      },
+    });
+  }
+  const snapped = canvas.grid?.getSnappedPosition ? canvas.grid.getSnappedPosition(pt.x, pt.y) : { x: Math.round(pt.x), y: Math.round(pt.y) };
+  const td = await actor.getTokenDocument({
+    x: snapped.x,
+    y: snapped.y,
+    name: `Lupo Patronus #${activeWolves.length + 1}`,
+    texture: { src: wolfImg },
+    disposition: -1,
+  });
+  await sc.createEmbeddedDocuments('Token', [td.toObject()]);
+
+  if (hasSequencer()) {
+    const boom = pickFirstValidFile(['jb2a.explosion.01.orange', 'jb2a.impact.010.orange']);
+    if (boom) {
+      new globalThis.Sequence()
+        .sound().file(`modules/${MODULE_ID}/sounds/default_curse.ogg`).volume(0.75)
+        .effect().file(boom).atLocation(pt).scale(0.6).tint('#fb923c').origin(EFFECT_ORIGIN)
+        .play();
+    }
+  }
+  await ChatMessage.create({
+    speaker: { alias: 'Garmun' },
+    content: '<div class="ww-chat-card"><div class="ww-cc-title">Oppugno Patronum · Lupo Arancione</div><div class="ww-cc-meta">Evocato un Lupo Patronus di energia arancione (CA 13, 14 PF, 12 m · Morso +6, 1d8+3 forza + TS FOR CD 13 o Prono).</div></div>',
+  });
+  ui.notifications?.info('Lupo Patronus Arancione evocato sulla mappa!');
+}
+
 // =========================================================
 // Smart Tokens — Lettura / Scrittura PF, Condizioni & Cesura
 // =========================================================
@@ -3120,8 +3319,7 @@ async function triggerRevelioMoloBraziers(originPos, revelioFile, tint = '#fde04
   if (!correctPoints.length) return;
 
   const waveFile = revelioFile || pickFirstValidFile(['jb2a.detect_magic.circle.blue', 'jb2a.swirling_sparkles.01.blue']);
-  const glintFile = pickFirstValidFile(['jb2a.glint.yellow.many', 'jb2a.twinkling_stars.points04.orange']);
-  if (!waveFile && !glintFile) return;
+  if (!waveFile) return;
 
   const ox = originPos?.center?.x ?? originPos?.x ?? 1000;
   const oy = originPos?.center?.y ?? originPos?.y ?? 560;
@@ -3129,31 +3327,18 @@ async function triggerRevelioMoloBraziers(originPos, revelioFile, tint = '#fde04
 
   for (const pt of correctPoints) {
     const dist = Math.hypot(pt.x - ox, pt.y - oy);
-    const delayMs = Math.round(280 + Math.min(1100, (dist / 650) * 550));
-    if (waveFile) {
-      seq.effect()
-        .file(waveFile)
-        .atLocation({ x: pt.x, y: pt.y })
-        .delay(delayMs)
-        .scale(0.55)
-        .tint(tint)
-        .duration(3800)
-        .fadeIn(220)
-        .fadeOut(750)
-        .origin(EFFECT_ORIGIN);
-    }
-    if (glintFile) {
-      seq.effect()
-        .file(glintFile)
-        .atLocation({ x: pt.x, y: pt.y })
-        .delay(delayMs + 80)
-        .scale(0.65)
-        .tint(tint)
-        .duration(3500)
-        .fadeIn(200)
-        .fadeOut(700)
-        .origin(EFFECT_ORIGIN);
-    }
+    const delayMs = Math.round(240 + Math.min(900, (dist / 700) * 480));
+    seq.effect()
+      .file(waveFile)
+      .atLocation({ x: pt.x, y: pt.y })
+      .delay(delayMs)
+      .scale(0.24)
+      .opacity(0.42)
+      .tint(tint)
+      .duration(1100)
+      .fadeIn(140)
+      .fadeOut(380)
+      .origin(EFFECT_ORIGIN);
   }
   seq.play();
 }
@@ -3746,7 +3931,25 @@ async function triggerCrannogDestruction(action) {
     if (rTileIds.length) await sc.deleteEmbeddedDocuments('Tile', rTileIds);
     await dropExactTile(target.x - 95, target.y - 95, 190, 190, `dmg_3_menhir_${target.idx}.png`, `menhir_${target.idx}`);
     await boomFx(target.x, target.y, ['jb2a.impact.ground_crack.orange.01', 'jb2a.explosion.01.orange'], '#94a3b8', 1.4);
-    ui.notifications?.info(`Menhir #${target.idx} (${target.label}) abbattuto! Muro rimosso e macerie posizionate.`);
+    const leftCount = countIntactMenhirs(sc);
+    // Braccatore dei Menhir: +10 PF temporanei a Garmun per ogni Menhir abbattuto
+    const garmunTok = (canvas.tokens?.placeables || []).find(t => {
+      const tn = norm(`${t.name || ''} ${t.actor?.name || ''}`);
+      return tn.includes('garmun') || tn.includes('dante') || t.actor?.getFlag?.(MODULE_ID, 'wwBoss') === 'garmun';
+    });
+    let garmunNote = '';
+    if (garmunTok?.actor) {
+      const curTemp = Number(garmunTok.actor.system?.attributes?.hp?.temp) || 0;
+      await garmunTok.actor.update({ 'system.attributes.hp.temp': curTemp + 10 });
+      garmunNote = ` Garmun ottiene +10 PF temporanei (tot. ${curTemp + 10}t).`;
+    }
+    ui.notifications?.info(`Menhir #${target.idx} (${target.label}) abbattuto! Restano ${leftCount}/8 Menhir.${garmunNote}`);
+    if (leftCount === 0) {
+      await ChatMessage.create({
+        speaker: { alias: 'Crannog di Loch Ness' },
+        content: '<div class="ww-chat-card"><div class="ww-cc-title">Tutti gli 8 Menhir sono crollati!</div><div class="ww-cc-meta">Il cerchio sacro e infranto: l\'Incanto di Luna e ormai alla portata di Garmun!</div></div>',
+      });
+    }
   } else if (action === 'altar_crack') {
     const alIds = Array.from(sc.lights || []).filter(l => l.getFlag?.(MODULE_ID, 'isAltarRune')).map(l => l.id);
     if (alIds.length) await sc.updateEmbeddedDocuments('AmbientLight', alIds.map(id => ({ _id: id, hidden: true })));
@@ -5147,7 +5350,10 @@ function renderRegiaTab(body) {
         <button class="ww-btn" style="flex:1" data-dark="0.85">Notte</button>
         <button class="ww-btn danger" style="flex:1" data-dark="1">Buio 100%</button>
       </div>
-      <button class="ww-btn block" id="ww-r-nox-all" style="margin-top:5px">Spegni tutti i Lumos (Nox globale)</button>
+      <div class="ww-btn-row" style="margin-top:5px">
+        <button class="ww-btn ${Array.from(canvas?.scene?.lights || []).some(l => l.getFlag?.(MODULE_ID, 'isMoonLight') && !l.hidden) ? 'primary' : ''}" style="flex:1" id="ww-r-moon" title="Accende o spegne una luce lunare lontana color argento-azzurro che illumina dolcemente la scena">Luna: ${Array.from(canvas?.scene?.lights || []).some(l => l.getFlag?.(MODULE_ID, 'isMoonLight') && !l.hidden) ? 'ACCESA' : 'Spenta'}</button>
+        <button class="ww-btn" style="flex:1" id="ww-r-nox-all">Nox Globale</button>
+      </div>
     </div>
 
     <div class="ww-regia-sec">
@@ -5257,7 +5463,12 @@ function renderRegiaTab(body) {
         }
         if (ck === 'crannog_3') {
           const shortLbls = { 1: '1 N', 2: '2 NE', 3: '3 E', 4: '4 SE', 5: '5 S', 6: '6 SO', 7: '7 O', 8: '8 NO' };
+          const intactM = countIntactMenhirs(canvas?.scene);
           return `
+            <div class="ww-meta" style="margin-bottom:5px;padding:4px 6px;border:1px solid rgba(212,175,55,.35);border-radius:4px;background:rgba(212,175,55,.08);display:flex;justify-content:space-between;align-items:center">
+              <span>Menhir intatti: <b>${intactM}/8</b></span>
+              <span>Linfa Wulver: <b>+${intactM * 2} PF</b></span>
+            </div>
             <div class="ww-btn-row">
               <button class="ww-btn" style="flex:1" id="ww-c-lights">10 Bracieri Sacri</button>
               <button class="ww-btn primary" style="flex:1" id="ww-c-runes">Rune Violette ON/Off</button>
@@ -5267,11 +5478,15 @@ function renderRegiaTab(body) {
               <button class="ww-btn primary" style="flex:1" id="ww-c-summon" title="10 fiammelle violette convergono dai bracieri sull'Altare e rivelano il Wulver nascosto">Rituale Evocazione</button>
             </div>
             <div class="ww-btn-row" style="margin-top:4px">
+              <button class="ww-btn" style="flex:1" id="ww-c-wulver-heal" title="Cura automaticamente il Wulver di 2 PF per ogni Menhir intatto">Linfa Menhir (+${intactM * 2})</button>
+              <button class="ww-btn" style="flex:1" id="ww-c-hinkypunk" title="Spegne il braciere acceso piu vicino e scaglia una fiammata viola verso il bersaglio">Fiamma Hinkypunk</button>
+            </div>
+            <div class="ww-btn-row" style="margin-top:4px">
               <button class="ww-btn" style="flex:1" id="ww-c-clone-light" title="Clona l'ultima luce modificata su tutti i bracieri di tutte e 3 le scene del Crannog">Clona Luce (3 Scene)</button>
               <button class="ww-btn danger" style="flex:1" id="ww-c-bridge-s">Ponte Pietra</button>
               <button class="ww-btn danger" style="flex:1" id="ww-c-altar">Spacca Altare</button>
             </div>
-            <div class="ww-meta" style="margin-top:5px;margin-bottom:2px">Abbatti singolo Menhir:</div>
+            <div class="ww-meta" style="margin-top:5px;margin-bottom:2px">Abbatti singolo Menhir (+10 PF temp a Garmun):</div>
             <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px">
               ${CRANNOG_MENHIRS.map(mh => {
                 const up = Array.from(canvas?.scene?.walls || []).some(w => w.getFlag?.(MODULE_ID, 'menhirIndex') === mh.idx);
@@ -5286,7 +5501,8 @@ function renderRegiaTab(body) {
     <div class="ww-regia-sec">
       <div class="ww-regia-lbl">Atmosfera &amp; Effetti Scenici</div>
       <div class="ww-btn-row" style="margin-bottom:5px">
-        <button class="ww-btn primary" style="flex:1" id="ww-r-metamorph" title="Trasforma con animazione il token tra Dante Ulimpi (veste rossa) e Garmun (incappucciato), o evoca Dante se assente">Metamorfomagus: Dante ↔ Garmun</button>
+        <button class="ww-btn primary" style="flex:1" id="ww-r-metamorph" title="Trasforma con animazione il token tra Dante Ulimpi (veste rossa) e Garmun (incappucciato), o evoca Dante se assente">Dante ↔ Garmun</button>
+        <button class="ww-btn" style="flex:1" id="ww-r-patronus-wolf" title="Evoca un Lupo Patronus Arancione (Oppugno Patronum) nel punto cliccato">Evoca Lupo Patronus</button>
       </div>
       <div class="ww-btn-row">
         <button class="ww-btn" style="flex:1" id="ww-r-quake">Terremoto</button>
@@ -5332,8 +5548,10 @@ function renderRegiaTab(body) {
       renderConsoleBody();
     };
   });
+  body.querySelector('#ww-r-moon').onclick = () => toggleMoonlight();
   body.querySelector('#ww-r-nox-all').onclick = () => extinguishAllLumos();
   body.querySelector('#ww-r-metamorph').onclick = () => toggleGarmunMetamorph('toggle');
+  body.querySelector('#ww-r-patronus-wolf').onclick = () => summonOrangePatronusWolf();
 
   const dz = body.querySelector('#ww-dropzone');
   const df = body.querySelector('#ww-drop-file');
@@ -5443,6 +5661,8 @@ function renderRegiaTab(body) {
     body.querySelector('#ww-c-runes').onclick = () => toggleCrannogVioletRunes();
     body.querySelector('#ww-c-prep-wulver').onclick = () => prepareWulverHiddenOnAltar();
     body.querySelector('#ww-c-summon').onclick = () => runCrannogAltarSummonRitual();
+    body.querySelector('#ww-c-wulver-heal').onclick = () => runWulverMenhirHeal();
+    body.querySelector('#ww-c-hinkypunk').onclick = () => runWulverHinkypunkFlame();
     body.querySelector('#ww-c-bridge-s').onclick = () => triggerCrannogDestruction('bridge_stone');
     body.querySelector('#ww-c-altar').onclick = () => triggerCrannogDestruction('altar_crack');
     body.querySelectorAll('[data-c-menhir]').forEach(btn => {
