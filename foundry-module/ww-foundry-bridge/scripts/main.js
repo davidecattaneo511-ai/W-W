@@ -595,6 +595,376 @@ async function summonOrangePatronusWolf() {
 }
 
 // =========================================================
+// Feature 11: Acqua Viva (PIXI.DisplacementFilter nativo + maschera alpha)
+// =========================================================
+let activeWaterContainer = null;
+let activeWaterTicker = null;
+
+function removeCrannogWaterFx() {
+  try {
+    if (activeWaterTicker && canvas?.app?.ticker) {
+      canvas.app.ticker.remove(activeWaterTicker);
+    }
+    if (activeWaterContainer) {
+      if (activeWaterContainer.parent) activeWaterContainer.parent.removeChild(activeWaterContainer);
+      activeWaterContainer.destroy({ children: true, texture: false, baseTexture: false });
+    }
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore rimozione Acqua Viva:`, e);
+  }
+  activeWaterContainer = null;
+  activeWaterTicker = null;
+}
+
+function getCrannogWaterMaskPath(sc = canvas?.scene) {
+  const ck = sc?.getFlag?.(MODULE_ID, 'crannogKey');
+  if (ck === 'crannog_1') return `${CRANNOG_MAPS_DIR}/water_mask_1.png`;
+  if (ck === 'crannog_2') return `${CRANNOG_MAPS_DIR}/water_mask_2.png`;
+  if (ck === 'crannog_3') return `${CRANNOG_MAPS_DIR}/water_mask_3.png`;
+  return null;
+}
+
+async function applyCrannogWaterFxForScene(sc = canvas?.scene) {
+  removeCrannogWaterFx();
+  if (!sc || !canvas?.ready) return;
+  const enabled = !!sc.getFlag?.(MODULE_ID, 'waterFxOn');
+  if (!enabled) return;
+  const maskPath = getCrannogWaterMaskPath(sc);
+  const bgSrc = sc.background?.src;
+  if (!maskPath || !bgSrc || !globalThis.PIXI?.DisplacementFilter) return;
+
+  try {
+    const PIXI = globalThis.PIXI;
+    const scRect = canvas.dimensions?.sceneRect || { x: 0, y: 0, width: sc.width || 2000, height: sc.height || 1125 };
+    const dispPath = `${CRANNOG_MAPS_DIR}/water_disp.png`;
+
+    const [bgTex, maskTex, dispTex] = await Promise.all([
+      loadTexture(bgSrc),
+      loadTexture(maskPath),
+      loadTexture(dispPath),
+    ]);
+    if (!bgTex || !maskTex || !dispTex) return;
+    if (canvas?.scene?.id !== sc.id || !sc.getFlag?.(MODULE_ID, 'waterFxOn')) return;
+
+    dispTex.baseTexture.wrapMode = PIXI.WRAP_MODES.REPEAT;
+
+    const container = new PIXI.Container();
+    container.name = 'ww-crannog-water-fx';
+    container.eventMode = 'none';
+    container.interactiveChildren = false;
+    // Sopra il background (sortLayer 0) e SOTTO tutti i Tile (500) e Token (700)
+    const tilesLayer = globalThis.PrimaryCanvasGroup?.SORT_LAYERS?.TILES ?? 500;
+    container.sortLayer = tilesLayer - 10;
+    container.elevation = 0;
+    container.zIndex = 0;
+
+    const waterSprite = new PIXI.Sprite(bgTex);
+    waterSprite.x = scRect.x;
+    waterSprite.y = scRect.y;
+    waterSprite.width = scRect.width;
+    waterSprite.height = scRect.height;
+
+    const maskSprite = new PIXI.Sprite(maskTex);
+    maskSprite.x = scRect.x;
+    maskSprite.y = scRect.y;
+    maskSprite.width = scRect.width;
+    maskSprite.height = scRect.height;
+
+    const dispSprite = new PIXI.Sprite(dispTex);
+    dispSprite.x = scRect.x;
+    dispSprite.y = scRect.y;
+    dispSprite.scale.set(2.0, 2.0);
+    dispSprite.renderable = false;
+
+    const dispFilter = new PIXI.DisplacementFilter(dispSprite, 16);
+    waterSprite.filters = [dispFilter];
+    waterSprite.mask = maskSprite;
+
+    container.addChild(waterSprite, maskSprite, dispSprite);
+
+    // Scena 1 (Molo): anima le 2 barche ormeggiate facendole ondeggiare dolcemente sulle onde (lasciando intatte le corde)
+    const animatedBoats = [];
+    if (sc.getFlag?.(MODULE_ID, 'crannogKey') === 'crannog_1') {
+      const boatSpecs = [
+        { id: 'boat_1', x: 425, y: 638, w: 302, h: 113, ampY: 2.2, ampX: 1.0, ampRot: 0.014, spd: 1.4, phase: 0.0 },
+        { id: 'boat_2', x: 568, y: 924, w: 406, h: 90, ampY: 2.4, ampX: 0.9, ampRot: 0.013, spd: 1.65, phase: 2.2 },
+      ];
+      const sxScale = scRect.width / 2000;
+      const syScale = scRect.height / 1125;
+      for (const bs of boatSpecs) {
+        try {
+          const [patchTex, hullTex] = await Promise.all([
+            loadTexture(`${CRANNOG_MAPS_DIR}/${bs.id}_water.png`),
+            loadTexture(`${CRANNOG_MAPS_DIR}/${bs.id}.png`),
+          ]);
+          if (patchTex && hullTex) {
+            const bx = scRect.x + bs.x * sxScale;
+            const by = scRect.y + bs.y * syScale;
+            const bw = bs.w * sxScale;
+            const bh = bs.h * syScale;
+
+            const patchSp = new PIXI.Sprite(patchTex);
+            patchSp.x = bx;
+            patchSp.y = by;
+            patchSp.width = bw;
+            patchSp.height = bh;
+
+            const hullSp = new PIXI.Sprite(hullTex);
+            hullSp.anchor.set(0.5, 0.5);
+            hullSp.x = bx + bw / 2;
+            hullSp.y = by + bh / 2;
+            hullSp.width = bw;
+            hullSp.height = bh;
+
+            container.addChild(patchSp, hullSp);
+            animatedBoats.push({
+              sp: hullSp,
+              baseX: hullSp.x,
+              baseY: hullSp.y,
+              ampX: bs.ampX * sxScale,
+              ampY: bs.ampY * syScale,
+              ampRot: bs.ampRot,
+              spd: bs.spd,
+              phase: bs.phase,
+            });
+          }
+        } catch {}
+      }
+    }
+
+    canvas.primary.addChild(container);
+    canvas.primary.sortChildren?.();
+    activeWaterContainer = container;
+
+    let elapsed = 0;
+    const tick = (delta) => {
+      if (!dispSprite || dispSprite.destroyed) return;
+      dispSprite.x += 0.75 * delta;
+      dispSprite.y += 0.35 * delta;
+      if (animatedBoats.length) {
+        elapsed += delta / 60;
+        for (const b of animatedBoats) {
+          if (!b.sp || b.sp.destroyed) continue;
+          b.sp.y = b.baseY + Math.sin(elapsed * b.spd + b.phase) * b.ampY;
+          b.sp.x = b.baseX + Math.cos(elapsed * (b.spd * 0.68) + b.phase + 0.7) * b.ampX;
+          b.sp.rotation = Math.sin(elapsed * (b.spd * 0.82) + b.phase + 1.1) * b.ampRot;
+        }
+      }
+    };
+    activeWaterTicker = tick;
+    canvas.app?.ticker?.add(tick);
+    console.log(`[${MODULE_ID}] Acqua Viva attiva su ${sc.name}`, { scRect, tilesLayer });
+  } catch (e) {
+    console.warn(`[${MODULE_ID}] Errore attivazione Acqua Viva:`, e);
+  }
+}
+
+async function toggleCrannogWaterFx() {
+  const sc = canvas?.scene;
+  if (!sc) return;
+  const maskPath = getCrannogWaterMaskPath(sc);
+  if (!maskPath) {
+    ui.notifications?.warn('Apri una delle 3 scene del Crannog per attivare Acqua Viva.');
+    return;
+  }
+  const next = !sc.getFlag?.(MODULE_ID, 'waterFxOn');
+  await sc.setFlag(MODULE_ID, 'waterFxOn', next);
+  applyCrannogWaterFxForScene(sc);
+  ui.notifications?.info(next ? 'Acqua Viva ATTIVA (onde WebGL solo sull\'acqua, sincronizzata su TV)!' : 'Acqua Viva disattivata.');
+  renderConsoleBody();
+}
+
+// =========================================================
+// Feature 12: Galletto Segnavento (Traballio vento + Vortice Ventus)
+// =========================================================
+let activeVaneTicker = null;
+const vaneRuntime = {
+  idleAngle: 0.3,
+  targetIdleAngle: 0.3,
+  nextShiftAt: 0,
+  elapsed: 0,
+  lastSpinAt: 0,
+  spinStartPerf: 0,
+  spinStartAngle: 0,
+  spinAngles: [],
+};
+
+function stopWeathervaneTicker() {
+  if (activeVaneTicker && canvas?.app?.ticker) {
+    try { canvas.app.ticker.remove(activeVaneTicker); } catch {}
+  }
+  activeVaneTicker = null;
+}
+
+function normAngleDiff(from, to) {
+  let d = (to - from) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+function startWeathervaneTicker(sc = canvas?.scene) {
+  stopWeathervaneTicker();
+  if (!sc || !canvas?.ready) return;
+  const hasVane = Array.from(sc.tiles || []).some(t => t.getFlag?.(MODULE_ID, 'isWeathervane'));
+  if (!hasVane) return;
+
+  vaneRuntime.nextShiftAt = performance.now() + 5500;
+  const tick = (delta) => {
+    const dt = delta / 60;
+    vaneRuntime.elapsed += dt;
+    const now = performance.now();
+    const tiles = (canvas?.tiles?.placeables || []).filter(t => t.document?.getFlag?.(MODULE_ID, 'isWeathervane'));
+    if (!tiles.length) return;
+
+    let angle = vaneRuntime.idleAngle;
+    const spinAngles = vaneRuntime.spinAngles;
+    if (spinAngles.length > 0) {
+      const se = (now - vaneRuntime.spinStartPerf) / 1000;
+      const spinDur = 1.75;
+      const holdPerTarget = 2.6;
+      const totalDur = spinDur + spinAngles.length * holdPerTarget;
+      if (se < spinDur) {
+        // Vortice rapido (3.5 giri) con decelerazione morbida verso il 1o braciere
+        const p = se / spinDur;
+        const ease = 1 - Math.pow(1 - p, 3);
+        const firstTarget = spinAngles[0];
+        const totalSpin = Math.PI * 2 * 3 + normAngleDiff(vaneRuntime.spinStartAngle, firstTarget);
+        angle = vaneRuntime.spinStartAngle + totalSpin * ease;
+      } else if (se < totalDur) {
+        const sub = se - spinDur;
+        const idx = Math.min(spinAngles.length - 1, Math.floor(sub / holdPerTarget));
+        const localT = sub - idx * holdPerTarget;
+        const targetA = spinAngles[idx];
+        if (idx === 0) {
+          // Piccolo assestamento metallico sul 1o bersaglio
+          const settle = Math.exp(-localT * 5.0) * Math.sin(localT * 18) * 0.08;
+          angle = targetA + settle;
+        } else {
+          const prevA = spinAngles[idx - 1];
+          const moveDur = 0.45;
+          if (localT < moveDur) {
+            const p = localT / moveDur;
+            const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+            angle = prevA + normAngleDiff(prevA, targetA) * ease;
+          } else {
+            const settle = Math.exp(-(localT - moveDur) * 5.0) * Math.sin((localT - moveDur) * 18) * 0.07;
+            angle = targetA + settle;
+          }
+        }
+      } else {
+        // Fine sequenza: torna al traballio del vento
+        vaneRuntime.idleAngle = spinAngles[spinAngles.length - 1];
+        vaneRuntime.targetIdleAngle = vaneRuntime.idleAngle;
+        vaneRuntime.spinAngles = [];
+        vaneRuntime.nextShiftAt = now + 5000;
+        angle = vaneRuntime.idleAngle;
+      }
+    } else {
+      // Traballio continuo al vento + cambio direzione periodico
+      if (now >= vaneRuntime.nextShiftAt) {
+        vaneRuntime.targetIdleAngle = (Math.random() * Math.PI * 2) - Math.PI;
+        vaneRuntime.nextShiftAt = now + 6500 + Math.random() * 5500;
+      }
+      vaneRuntime.idleAngle += normAngleDiff(vaneRuntime.idleAngle, vaneRuntime.targetIdleAngle) * Math.min(1, dt * 1.4);
+      const gust = Math.sin(vaneRuntime.elapsed * 2.3) * 0.065 + Math.sin(vaneRuntime.elapsed * 5.1) * 0.028;
+      angle = vaneRuntime.idleAngle + gust;
+    }
+
+    for (const tile of tiles) {
+      if (tile.mesh) tile.mesh.rotation = angle;
+    }
+  };
+
+  activeVaneTicker = tick;
+  canvas.app?.ticker?.add(tick);
+}
+
+function consumeWeathervaneSpinFlag(sc = canvas?.scene) {
+  const data = sc?.getFlag?.(MODULE_ID, 'vaneSpin');
+  if (!data || !data.at || data.at === vaneRuntime.lastSpinAt) return;
+  if (Date.now() - data.at > 15000) {
+    vaneRuntime.lastSpinAt = data.at;
+    return;
+  }
+  vaneRuntime.lastSpinAt = data.at;
+  if (!Array.isArray(data.angles) || !data.angles.length) return;
+  vaneRuntime.spinStartPerf = performance.now();
+  vaneRuntime.spinStartAngle = vaneRuntime.idleAngle;
+  vaneRuntime.spinAngles = data.angles;
+  if (!activeVaneTicker) startWeathervaneTicker(sc);
+}
+
+async function placeWeathervaneOnMolo() {
+  const sc = canvas?.scene;
+  if (!sc) return;
+  const pt = await pickCanvasPoint('Piazza Galletto Segnavento: clicca su uno dei 4 piloni della torretta (ESC annulla)');
+  if (!pt) return;
+  const size = 68;
+  await sc.createEmbeddedDocuments('Tile', [{
+    x: Math.round(pt.x - size / 2),
+    y: Math.round(pt.y - size / 2),
+    width: size,
+    height: size,
+    overhead: true,
+    z: 120,
+    texture: { src: `${CRANNOG_PROPS_DIR}/galletto_segnavento.png` },
+    flags: { [MODULE_ID]: { isWeathervane: true } },
+  }]);
+  setTimeout(() => startWeathervaneTicker(sc), 200);
+  ui.notifications?.info('Galletto Segnavento piazzato! Traballa al vento; con Ventus (o Vortice Galletto) indica i bracieri giusti.');
+  renderConsoleBody();
+}
+
+async function triggerWeathervaneSpin(sc = canvas?.scene) {
+  if (!sc || sc.getFlag?.(MODULE_ID, 'crannogKey') !== 'crannog_1') return;
+  const vaneDoc = Array.from(sc.tiles || []).find(t => t.getFlag?.(MODULE_ID, 'isWeathervane'));
+  if (!vaneDoc) {
+    ui.notifications?.warn('Piazza prima il Galletto Segnavento sulla mappa (pulsante "Piazza Galletto").');
+    return;
+  }
+  const raw = String(getSetting('moloPuzzleSolution') || '').trim();
+  if (!raw) {
+    ui.notifications?.warn('Salva prima una combinazione segreta dei bracieri ("Salva Sol.")!');
+    return;
+  }
+  let solution;
+  try { solution = JSON.parse(raw); } catch { return; }
+
+  const vx = vaneDoc.x + vaneDoc.width / 2;
+  const vy = vaneDoc.y + vaneDoc.height / 2;
+  const moloLights = Array.from(sc.lights || []).filter(l => l.getFlag?.(MODULE_ID, 'wwLightGroup') === 'crannog_molo');
+  const angles = [];
+  for (const b of CRANNOG_MOLO_BRAZIERS) {
+    if (!solution[b.key]) continue;
+    const l = moloLights.find(x => x.getFlag?.(MODULE_ID, 'brazierKey') === b.key || Math.hypot(x.x - b.x, x.y - b.y) < 80);
+    const bx = l ? l.x : b.x;
+    const by = l ? l.y : b.y;
+    angles.push(Math.atan2(by - vy, bx - vx));
+  }
+  if (!angles.length) {
+    ui.notifications?.warn('La combinazione salvata non ha bracieri accesi da indicare!');
+    return;
+  }
+  // Ordina gli angoli in senso orario per una scansione naturale
+  angles.sort((a, b) => a - b);
+
+  if (hasSequencer()) {
+    const glint = pickFirstValidFile(['jb2a.swirling_sparkles.01.blue', 'jb2a.glint.yellow.many']);
+    const seq = new globalThis.Sequence();
+    seq.sound().file(`modules/${MODULE_ID}/sounds/default_charm.ogg`).volume(0.6);
+    if (glint) {
+      seq.effect().file(glint).atLocation({ x: vx, y: vy }).scale(0.35).opacity(0.6).tint('#fde047').duration(1600).origin(EFFECT_ORIGIN);
+    }
+    seq.play();
+  }
+
+  await sc.setFlag(MODULE_ID, 'vaneSpin', { at: Date.now(), angles });
+  consumeWeathervaneSpinFlag(sc);
+  ui.notifications?.info(`Il Galletto Segnavento vortica e punta i ${angles.length} bracieri della combinazione corretta!`);
+}
+
+// =========================================================
 // Smart Tokens — Lettura / Scrittura PF, Condizioni & Cesura
 // =========================================================
 function readActorHp(actor) {
@@ -4606,6 +4976,11 @@ async function playActionFX(action, { missed = false, forceMode = 'auto' } = {})
     if (action.type === 'spell' && norm(action.name) === 'revelio') {
       const originPos = caster?.center || point || null;
       triggerRevelioMoloBraziers(originPos, animFile, fx.tint || '#fde047');
+    } else if (action.type === 'spell' && /^(ventus|wingardium leviosa|politio)$/.test(norm(action.name))) {
+      if (canvas?.scene?.getFlag?.(MODULE_ID, 'crannogKey') === 'crannog_1') {
+        const hasVane = Array.from(canvas.scene.tiles || []).some(t => t.getFlag?.(MODULE_ID, 'isWeathervane'));
+        if (hasVane) triggerWeathervaneSpin(canvas.scene);
+      }
     }
     return true;
   } catch (e) {
@@ -5470,6 +5845,10 @@ function renderRegiaTab(body) {
                 return `<div class="ww-meta" style="opacity:.85;margin-bottom:4px">Soluzione attiva (accesi): <b>${esc(onL.length ? onL.join(', ') : 'tutti spenti')}</b></div>`;
               } catch { return ''; }
             })()}
+            <div class="ww-btn-row" style="margin-top:4px;margin-bottom:4px">
+              <button class="ww-btn" style="flex:1" id="ww-c-place-vane" title="Piazza il Galletto Segnavento su uno dei 4 piloni della torretta">Piazza Galletto</button>
+              <button class="ww-btn primary" style="flex:1" id="ww-c-spin-vane" title="Fa vorticare il Galletto Segnavento facendogli indicare i bracieri corretti (si attiva anche con Ventus!)">Vortice Galletto</button>
+            </div>
             <div class="ww-btn-row">
               <button class="ww-btn danger" style="flex:1" id="ww-c-bridge">Passerella</button>
               <button class="ww-btn danger" style="flex:1" id="ww-c-palisade">Palizzata</button>
@@ -5547,6 +5926,7 @@ function renderRegiaTab(body) {
       <div class="ww-btn-row">
         <button class="ww-btn" style="flex:1" id="ww-r-quake">Terremoto</button>
         <button class="ww-btn" style="flex:1" id="ww-r-bolt">Lampo</button>
+        <button class="ww-btn ${canvas?.scene?.getFlag?.(MODULE_ID, 'waterFxOn') ? 'primary' : ''}" style="flex:1" id="ww-r-water" title="Anima solo l'acqua del Loch Ness con shader WebGL (sincronizzato anche sulla TV)">Acqua: ${canvas?.scene?.getFlag?.(MODULE_ID, 'waterFxOn') ? 'ON' : 'Off'}</button>
       </div>
       <div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:11px;color:#e7dfc8">
         <span style="white-space:nowrap">Nebbia: <b id="ww-r-fog-val">${state.fogLevel || 0}</b>/10</span>
@@ -5592,6 +5972,8 @@ function renderRegiaTab(body) {
   body.querySelector('#ww-r-nox-all').onclick = () => extinguishAllLumos();
   body.querySelector('#ww-r-metamorph').onclick = () => toggleGarmunMetamorph('toggle');
   body.querySelector('#ww-r-patronus-wolf').onclick = () => summonOrangePatronusWolf();
+  const waterBtn = body.querySelector('#ww-r-water');
+  if (waterBtn) waterBtn.onclick = () => toggleCrannogWaterFx();
 
   const dz = body.querySelector('#ww-dropzone');
   const df = body.querySelector('#ww-drop-file');
@@ -5679,6 +6061,10 @@ function renderRegiaTab(body) {
     });
     const savePuz = body.querySelector('#ww-c-save-puzzle');
     if (savePuz) savePuz.onclick = () => saveMoloPuzzleSolution();
+    const placeVane = body.querySelector('#ww-c-place-vane');
+    if (placeVane) placeVane.onclick = () => placeWeathervaneOnMolo();
+    const spinVane = body.querySelector('#ww-c-spin-vane');
+    if (spinVane) spinVane.onclick = () => triggerWeathervaneSpin(canvas?.scene);
     body.querySelector('#ww-c-bridge').onclick = () => triggerCrannogDestruction('bridge_collapse');
     body.querySelector('#ww-c-palisade').onclick = () => triggerCrannogDestruction('palisade_breach');
     body.querySelector('#ww-c-tower').onclick = () => triggerCrannogDestruction('tower_collapse');
@@ -6363,8 +6749,10 @@ Hooks.on('deleteTile', async (td) => {
   if (lightIds.length) await sc.deleteEmbeddedDocuments('AmbientLight', lightIds);
 });
 
-// Rinfresca stato collegamento token quando si cambia scena
+// Rinfresca stato collegamento token quando si cambia scena + attiva Acqua Viva su TUTTI i client (GM e TV)
 Hooks.on('canvasReady', () => {
+  applyCrannogWaterFxForScene(canvas?.scene);
+  startWeathervaneTicker(canvas?.scene);
   if (!game.user?.isGM) return;
   for (const p of PARTY_ROSTER) {
     const a = findActorForPlayer(p.id);
@@ -6372,6 +6760,23 @@ Hooks.on('canvasReady', () => {
     if (a && hp) state.actorPrevHp.set(a.id, hp.cur);
   }
   if (state.tab === 'party' || state.tab === 'diag' || state.tab === 'regia') renderConsoleBody();
+});
+
+Hooks.on('updateScene', (sc, changes) => {
+  if (sc?.id === canvas?.scene?.id && changes?.flags?.[MODULE_ID]) {
+    if ('waterFxOn' in changes.flags[MODULE_ID]) {
+      applyCrannogWaterFxForScene(sc);
+    }
+    if ('vaneSpin' in changes.flags[MODULE_ID]) {
+      consumeWeathervaneSpinFlag(sc);
+    }
+  }
+});
+
+Hooks.on('createTile', (td) => {
+  if (td?.getFlag?.(MODULE_ID, 'isWeathervane') && td?.parent?.id === canvas?.scene?.id) {
+    setTimeout(() => startWeathervaneTicker(td.parent), 150);
+  }
 });
 
 Hooks.once('socketlib.ready', () => {
