@@ -3088,6 +3088,46 @@ async function toggleCrannogLightGroup(groupName, { fxName = null, fxPoint = nul
   }
   const anyVisible = lights.some(l => !l.hidden);
   const nextHidden = anyVisible; // se almeno una è accesa, spegni tutte; altrimenti accendi tutte!
+
+  // Accensione sequenziale in senso orario per i 10 Bracieri Sacri del Cerchio di Menhir
+  if (groupName === 'crannog_menhir' && !nextHidden) {
+    const cx = 1148;
+    const cy = 562;
+    const cwAngle = (l) => ((Math.atan2(l.y - cy, l.x - cx) + Math.PI / 2) + Math.PI * 2) % (Math.PI * 2);
+    const ordered = [...lights].sort((a, b) => cwAngle(a) - cwAngle(b));
+    const flareFile = hasSequencer()
+      ? pickFirstValidFile(['jb2a.explosion.01.orange', 'jb2a.impact.010.orange', 'jb2a.fireball.explosion.orange'])
+      : null;
+
+    if (hasSequencer()) {
+      new globalThis.Sequence()
+        .sound().file(`modules/${MODULE_ID}/sounds/incendio.ogg`).volume(0.38)
+        .play();
+    }
+
+    for (let i = 0; i < ordered.length; i++) {
+      const l = ordered[i];
+      if (flareFile && hasSequencer()) {
+        new globalThis.Sequence()
+          .effect()
+          .file(flareFile)
+          .atLocation({ x: l.x, y: l.y })
+          .scale(0.26)
+          .opacity(0.62)
+          .tint('#c084fc')
+          .origin(EFFECT_ORIGIN)
+          .play();
+      }
+      await l.update({ hidden: false });
+      if (i < ordered.length - 1) {
+        await new Promise(r => setTimeout(r, 175));
+      }
+    }
+    ui.notifications?.info(`I ${ordered.length} Bracieri Sacri divampano in senso orario!`);
+    renderConsoleBody();
+    return;
+  }
+
   await sc.updateEmbeddedDocuments('AmbientLight', lights.map(l => ({ _id: l.id, hidden: nextHidden })));
 
   if (fxName && hasSequencer()) {
